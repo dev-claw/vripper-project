@@ -12,6 +12,7 @@ internal interface ImageRepository {
     fun countError(): Int
     fun countByPostEntityIdAndIsError(postEntityId: Long): Int
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity>
+    fun findByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>): List<ImageEntity>
     fun stopByPostEntityIdAndIsNotCompleted(postEntityId: Long): Int
     fun stopByPostEntityIdAndIsNotCompleted(): Int
     fun findByPostEntityIdAndIsError(postEntityId: Long): List<ImageEntity>

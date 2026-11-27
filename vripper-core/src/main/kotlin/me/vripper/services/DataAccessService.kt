@@ -88,8 +88,11 @@ internal class DataAccessService(
         return savedPost
     }
 
-    fun updatePosts(postEntities: List<PostEntity>) {
-        writeTransaction { postRepository.update(postEntities) }
+    private fun persistPosts(postEntities: List<PostEntity>) {
+        postRepository.update(postEntities)
+    }
+
+    private fun notifyPostsUpdated(postEntities: List<PostEntity>) {
         postEntities.forEach { postEntity ->
             postEntityIdCache.put(postEntity.id, postEntity)
         }
@@ -97,13 +100,14 @@ internal class DataAccessService(
         eventBus.publishEvent(PostUpdateEvent(postEntities.map { it.copy() }))
     }
 
+    fun updatePosts(postEntities: List<PostEntity>) {
+        writeTransaction { persistPosts(postEntities) }
+        notifyPostsUpdated(postEntities)
+    }
+
     suspend fun updatePostsAsync(postEntities: List<PostEntity>) {
-        writeTransactionAsync { postRepository.update(postEntities) }
-        postEntities.forEach { postEntity ->
-            postEntityIdCache.put(postEntity.id, postEntity)
-        }
-        log.debug("[{}] Publishing event: PostUpdateEvent for {} posts", System.currentTimeMillis(), postEntities.size)
-        eventBus.publishEvent(PostUpdateEvent(postEntities.map { it.copy() }))
+        writeTransactionAsync { persistPosts(postEntities) }
+        notifyPostsUpdated(postEntities)
     }
 
     fun updatePost(postEntity: PostEntity) {
@@ -182,16 +186,43 @@ internal class DataAccessService(
         return dbQuery { subscriptionRepository.findByThreadId(threadId) }
     }
 
-    fun updateImages(imageEntities: List<ImageEntity>) {
-        writeTransaction { imageRepository.update(imageEntities) }
+    private fun persistImages(imageEntities: List<ImageEntity>) {
+        imageRepository.update(imageEntities)
+    }
+
+    private fun notifyImagesUpdated(imageEntities: List<ImageEntity>) {
         log.debug("[{}] Publishing event: ImageEvent for {} images", System.currentTimeMillis(), imageEntities.size)
         eventBus.publishEvent(ImageEvent(imageEntities))
     }
 
+    fun updateImages(imageEntities: List<ImageEntity>) {
+        writeTransaction { persistImages(imageEntities) }
+        notifyImagesUpdated(imageEntities)
+    }
+
     suspend fun updateImagesAsync(imageEntities: List<ImageEntity>) {
-        writeTransactionAsync { imageRepository.update(imageEntities) }
-        log.debug("[{}] Publishing event: ImageEvent for {} images", System.currentTimeMillis(), imageEntities.size)
-        eventBus.publishEvent(ImageEvent(imageEntities))
+        writeTransactionAsync { persistImages(imageEntities) }
+        notifyImagesUpdated(imageEntities)
+    }
+
+    fun updatePostsAndImages(postEntities: List<PostEntity>, imageEntities: List<ImageEntity>) {
+        if (postEntities.isEmpty() && imageEntities.isEmpty()) {
+            return
+        }
+        writeTransaction {
+            if (postEntities.isNotEmpty()) {
+                persistPosts(postEntities)
+            }
+            if (imageEntities.isNotEmpty()) {
+                persistImages(imageEntities)
+            }
+        }
+        if (postEntities.isNotEmpty()) {
+            notifyPostsUpdated(postEntities)
+        }
+        if (imageEntities.isNotEmpty()) {
+            notifyImagesUpdated(imageEntities)
+        }
     }
 
     fun updateImage(imageEntity: ImageEntity, persist: Boolean = true) {
@@ -546,6 +577,10 @@ internal class DataAccessService(
 
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity> {
         return transaction { imageRepository.findByPostEntityIdAndIsNotCompleted(postEntityId) }
+    }
+
+    fun findByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>): List<ImageEntity> {
+        return transaction { imageRepository.findByPostEntityIdsAndIsNotCompleted(postEntityIds) }
     }
 
     fun countImagesInError(): Int {

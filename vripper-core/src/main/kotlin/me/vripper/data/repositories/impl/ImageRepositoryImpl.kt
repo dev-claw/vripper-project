@@ -77,6 +77,16 @@ internal class ImageRepositoryImpl : ImageRepository {
             }.map(this::transform)
     }
 
+    override fun findByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>): List<ImageEntity> {
+        if (postEntityIds.isEmpty()) {
+            return emptyList()
+        }
+        return ImageTable
+            .selectAll().where {
+                (ImageTable.postIdRef inList postEntityIds) and (ImageTable.status neq Status.FINISHED.name)
+            }.map(this::transform)
+    }
+
     override fun stopByPostEntityIdAndIsNotCompleted(postEntityId: Long): Int {
         return ImageTable.update({ (ImageTable.postIdRef eq postEntityId) and (ImageTable.status neq Status.FINISHED.name) }) {
             it[status] = Status.STOPPED.name

@@ -10,7 +10,6 @@ import me.vripper.services.DataAccessService
 import me.vripper.services.SettingsService
 import me.vripper.services.download.SharedLock.downloadManagerCondition
 import me.vripper.services.download.SharedLock.downloadManagerLock
-import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -112,8 +111,9 @@ internal class DownloadService(
                 queueManager.detachRunning()
             }
             queueManager.stopAndAwait(toStop)
-            dataAccessService.findAllNonCompletedPostEntityIds().forEach {
-                dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
+            val postEntityIds = dataAccessService.findAllNonCompletedPostEntityIds()
+            dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted()
+            postEntityIds.forEach {
                 dataAccessService.finishPost(it)
             }
             log.debug("[{}] Publishing event: StoppedAllEvent", System.currentTimeMillis())
@@ -122,13 +122,14 @@ internal class DownloadService(
     }
 
     fun restartAll(postEntities: List<PostEntity> = emptyList()) {
-        if (postEntities.isNotEmpty()) {
-            restart(postEntities.associateWith { dataAccessService.findByPostEntityIdAndIsNotCompleted(it.id) })
-        } else {
-            restart(
-                dataAccessService.findAllPosts()
-                    .associateWith { dataAccessService.findByPostEntityIdAndIsNotCompleted(it.id) })
+        val posts = if (postEntities.isNotEmpty()) postEntities else dataAccessService.findAllPosts()
+        if (posts.isEmpty()) {
+            return
         }
+        val imagesByPost = dataAccessService
+            .findByPostEntityIdsAndIsNotCompleted(posts.map { it.id })
+            .groupBy { it.postEntityId }
+        restart(posts.associateWith { imagesByPost[it.id].orEmpty() })
     }
 
     fun move(postEntityId: Long, position: MovePosition) {
@@ -158,14 +159,10 @@ internal class DownloadService(
                 return@withLock
             }
 
-            DatabaseManager.writeTransaction {
-                dataAccessService.updatePosts(
-                    toProcess.keys.toList()
-                )
-                dataAccessService.updateImages(
-                    toProcess.values.flatten()
-                )
-            }
+            dataAccessService.updatePostsAndImages(
+                toProcess.keys.toList(),
+                toProcess.values.flatten()
+            )
 
             downloadManagerLock.withLock {
                 toProcess.entries.sortedBy { it.key.addedOn }.forEach { (post, images) ->
