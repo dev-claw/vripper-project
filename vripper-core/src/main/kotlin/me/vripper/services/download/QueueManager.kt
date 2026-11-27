@@ -98,28 +98,31 @@ internal class QueueManager(
     fun move(postEntityId: Long, position: MovePosition) {
         downloadManagerLock.withLock {
             val index = pending.indexOfFirst { it.first().postEntityId == postEntityId }
+            if (index < 0) {
+                return@withLock
+            }
             when (position) {
                 MovePosition.UP -> {
-                    val newIndex = if (index > 0) index - 1 else index
-                    Collections.swap(pending, index, newIndex)
+                    if (index > 0) {
+                        Collections.swap(pending, index, index - 1)
+                    }
                 }
 
                 MovePosition.DOWN -> {
-                    val newIndex = if (index < pending.size - 1) index + 1 else index
-                    Collections.swap(pending, index, newIndex)
+                    if (index < pending.size - 1) {
+                        Collections.swap(pending, index, index + 1)
+                    }
                 }
 
                 MovePosition.TOP -> {
                     if (index > 0) {
-                        val element = pending.removeAt(index)
-                        pending.addFirst(element)
+                        pending.addFirst(pending.removeAt(index))
                     }
                 }
 
                 MovePosition.BOTTOM -> {
                     if (index < pending.size - 1) {
-                        val element = pending.removeAt(pending.size - 1)
-                        pending.addLast(element)
+                        pending.addLast(pending.removeAt(index))
                     }
                 }
             }

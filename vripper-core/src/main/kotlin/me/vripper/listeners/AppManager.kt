@@ -67,7 +67,7 @@ object AppManager : KoinComponent {
         job?.cancel()
         postActionJob?.cancel()
         downloadService.halt()
-        downloadService.stop()
+        downloadService.stopAll()
         downloadSpeedService.halt()
         watcherService.stop()
         taskService.stop()

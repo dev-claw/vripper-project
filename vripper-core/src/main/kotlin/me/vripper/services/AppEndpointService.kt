@@ -86,13 +86,19 @@ internal class AppEndpointService(
 
     override suspend fun stopAll(postEntityIds: List<Long>) {
         lock.withLock {
-            downloadService.stop(postEntityIds)
+            if (postEntityIds.isEmpty()) {
+                downloadService.stopAll()
+            } else {
+                downloadService.stop(postEntityIds)
+            }
         }
     }
 
     override suspend fun remove(postEntityIds: List<Long>) {
         lock.withLock {
-            downloadService.stop(postEntityIds)
+            if (postEntityIds.isNotEmpty()) {
+                downloadService.stop(postEntityIds)
+            }
             dataAccessService.removeAllAsync(postEntityIds)
         }
     }
@@ -296,8 +302,10 @@ internal class AppEndpointService(
     override fun onUpdateImages(): Flow<Image> =
         EventBus.events.filterIsInstance(ImageEvent::class).flatMapConcat { it.imageEntities.asFlow() }
 
-    override fun onStopped(): Flow<Long> =
-        EventBus.events.filterIsInstance(StoppedEvent::class).flatMapConcat { it.postIds.asFlow() }
+    override fun onStopped(): Flow<Long> = merge(
+        EventBus.events.filterIsInstance<StoppedEvent>().flatMapConcat { it.postIds.asFlow() },
+        EventBus.events.filterIsInstance<StoppedAllEvent>().map { StoppedEvent.ALL_POSTS_ID }
+    )
 
     override fun onUpdatePostActions(): Flow<PostActionEntity> =
         EventBus.events.filterIsInstance(PostActionUpdateEvent::class).map { it.postActionEntity }

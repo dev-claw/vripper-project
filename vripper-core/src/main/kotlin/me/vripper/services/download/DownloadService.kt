@@ -4,6 +4,7 @@ import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
+import me.vripper.event.StoppedAllEvent
 import me.vripper.event.StoppedEvent
 import me.vripper.services.DataAccessService
 import me.vripper.services.SettingsService
@@ -25,20 +26,35 @@ internal class DownloadService(
     private val log by LoggerDelegate()
     private var downloadMonitorThread: Thread? = null
 
+    private companion object {
+        private const val SCHEDULER_RETRY_DELAY_MS = 1_000L
+    }
+
     fun init() {
-        downloadMonitorThread?.interrupt()
+        halt()
         downloadMonitorThread = Thread.ofVirtual().name("Download Monitor").unstarted(Runnable {
             log.info("DownloadManager have been initialized")
             while (!Thread.currentThread().isInterrupted) {
-                downloadManagerLock.withLock {
-                    val candidates = getCandidates()
-                    val canRunPerHost = canRun(candidates.keys)
-                    val accepted = candidates.entries.flatMap {
-                        it.value.take(canRunPerHost[it.key] ?: 0)
+                try {
+                    downloadManagerLock.withLock {
+                        val candidates = getCandidates()
+                        val canRunPerHost = canRun(candidates.keys)
+                        val accepted = candidates.entries.flatMap {
+                            it.value.take(canRunPerHost[it.key] ?: 0)
+                        }
+                        queueManager.accept(accepted)
+                        try {
+                            downloadManagerCondition.await()
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                        }
                     }
-                    queueManager.accept(accepted)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } catch (e: Exception) {
+                    log.error("Unexpected error in download scheduler loop; retrying", e)
                     try {
-                        downloadManagerCondition.await()
+                        Thread.sleep(SCHEDULER_RETRY_DELAY_MS)
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
@@ -50,24 +66,38 @@ internal class DownloadService(
     }
 
     fun halt() {
-        downloadMonitorThread?.interrupt()
+        val thread = downloadMonitorThread ?: return
+        downloadMonitorThread = null
+        if (thread === Thread.currentThread()) {
+            thread.interrupt()
+            return
+        }
+        thread.interrupt()
+        try {
+            thread.join()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
-    fun stop(postEntityIds: List<Long> = emptyList()) {
+    fun stop(postEntityIds: List<Long>) {
+        require(postEntityIds.isNotEmpty()) { "postEntityIds must not be empty; use stopAll() instead" }
         downloadManagerLock.withLock {
-            if (postEntityIds.isNotEmpty()) {
-                stopInternal(postEntityIds)
-                log.debug(
-                    "[{}] Publishing event: StoppedEvent for {} posts",
-                    System.currentTimeMillis(),
-                    postEntityIds.size
-                )
-                eventBus.publishEvent(StoppedEvent(postEntityIds))
-            } else {
-                stopAll()
-                log.debug("[{}] Publishing event: StoppedEvent for all posts", System.currentTimeMillis())
-                eventBus.publishEvent(StoppedEvent(listOf(-1)))
-            }
+            stopInternal(postEntityIds)
+            log.debug(
+                "[{}] Publishing event: StoppedEvent for {} posts",
+                System.currentTimeMillis(),
+                postEntityIds.size
+            )
+            eventBus.publishEvent(StoppedEvent(postEntityIds))
+        }
+    }
+
+    fun stopAll() {
+        downloadManagerLock.withLock {
+            stopAllInternal()
+            log.debug("[{}] Publishing event: StoppedAllEvent", System.currentTimeMillis())
+            eventBus.publishEvent(StoppedAllEvent())
         }
     }
 
@@ -132,7 +162,7 @@ internal class DownloadService(
         }
     }
 
-    private fun stopAll() {
+    private fun stopAllInternal() {
         queueManager.clearPending()
         queueManager.clearRunning()
         dataAccessService.findAllNonCompletedPostEntityIds().forEach {
