@@ -50,7 +50,10 @@ internal class ImageDownloadRunnable(
         }
         val requests = mutableListOf<HttpUriRequestBase>()
         val headers = mutableMapOf<String, String>()
+        @Volatile
         var completed = false
+
+        @Volatile
         var stopped = false
 
         fun init() {
@@ -212,8 +215,12 @@ internal class ImageDownloadRunnable(
         }
     }
 
-    fun stop() {
+    fun markStopped() {
         context.stopped = true
+    }
+
+    fun stop() {
+        markStopped()
         context.clear()
     }
 

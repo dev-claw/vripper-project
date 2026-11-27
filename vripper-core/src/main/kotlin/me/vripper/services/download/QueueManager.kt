@@ -31,6 +31,11 @@ internal class QueueManager(
     private val running: MutableList<ImageDownloadRunnable> = mutableListOf()
     private val pending: MutableList<MutableList<ImageQueueElement>> = mutableListOf()
 
+    private companion object {
+        private const val STOP_POLL_INTERVAL_MS = 50L
+        private const val STOP_TIMEOUT_MS = 30_000L
+    }
+
     fun addPending(imageQueueElementList: List<ImageQueueElement>) {
         pending.add(imageQueueElementList.toMutableList())
         reportQueueState()
@@ -51,14 +56,32 @@ internal class QueueManager(
         }
     }
 
-    fun clearRunning(postEntityId: Long? = null) {
+    fun detachRunning(postEntityId: Long? = null): List<ImageDownloadRunnable> {
         val toProcess =
-            if (postEntityId != null) running.filter { it.context.imageEntity.postEntityId == postEntityId } else running
-        toProcess.forEach { it.stop() }
-        while (toProcess.count { !it.context.completed } > 0) {
-            Thread.sleep(100)
-        }
+            if (postEntityId != null) running.filter { it.context.imageEntity.postEntityId == postEntityId } else running.toList()
+        toProcess.forEach { it.markStopped() }
         running.removeAll(toProcess)
+        return toProcess
+    }
+
+    fun stopAndAwait(runnables: List<ImageDownloadRunnable>) {
+        if (runnables.isEmpty()) {
+            return
+        }
+        runnables.forEach { it.stop() }
+        val deadline = System.currentTimeMillis() + STOP_TIMEOUT_MS
+        while (runnables.any { !it.context.completed }) {
+            if (System.currentTimeMillis() >= deadline) {
+                log.warn("Timed out waiting for {} download(s) to stop", runnables.count { !it.context.completed })
+                return
+            }
+            try {
+                Thread.sleep(STOP_POLL_INTERVAL_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            }
+        }
     }
 
     fun clearRunningRunnable(imageId: Long) {

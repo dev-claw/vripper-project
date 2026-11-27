@@ -12,6 +12,7 @@ import me.vripper.services.download.SharedLock.downloadManagerCondition
 import me.vripper.services.download.SharedLock.downloadManagerLock
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.math.min
 
@@ -25,6 +26,7 @@ internal class DownloadService(
     private val maxPoolSize: Int = 24
     private val log by LoggerDelegate()
     private var downloadMonitorThread: Thread? = null
+    private val operationLock = ReentrantLock()
 
     private companion object {
         private const val SCHEDULER_RETRY_DELAY_MS = 1_000L
@@ -82,8 +84,18 @@ internal class DownloadService(
 
     fun stop(postEntityIds: List<Long>) {
         require(postEntityIds.isNotEmpty()) { "postEntityIds must not be empty; use stopAll() instead" }
-        downloadManagerLock.withLock {
-            stopInternal(postEntityIds)
+        operationLock.withLock {
+            val toStop = downloadManagerLock.withLock {
+                postEntityIds.flatMap { postEntityId ->
+                    queueManager.clearPending(postEntityId)
+                    queueManager.detachRunning(postEntityId)
+                }
+            }
+            queueManager.stopAndAwait(toStop)
+            postEntityIds.forEach {
+                dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
+                dataAccessService.finishPost(it)
+            }
             log.debug(
                 "[{}] Publishing event: StoppedEvent for {} posts",
                 System.currentTimeMillis(),
@@ -94,8 +106,16 @@ internal class DownloadService(
     }
 
     fun stopAll() {
-        downloadManagerLock.withLock {
-            stopAllInternal()
+        operationLock.withLock {
+            val toStop = downloadManagerLock.withLock {
+                queueManager.clearPending()
+                queueManager.detachRunning()
+            }
+            queueManager.stopAndAwait(toStop)
+            dataAccessService.findAllNonCompletedPostEntityIds().forEach {
+                dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
+                dataAccessService.finishPost(it)
+            }
             log.debug("[{}] Publishing event: StoppedAllEvent", System.currentTimeMillis())
             eventBus.publishEvent(StoppedAllEvent())
         }
@@ -116,27 +136,26 @@ internal class DownloadService(
     }
 
     private fun restart(posts: Map<PostEntity, List<ImageEntity>>) {
-        downloadManagerLock.withLock {
-            val toProcess = mutableMapOf<PostEntity, List<ImageEntity>>()
-
-            for ((post, images) in posts) {
-                if (images.isEmpty()) {
-                    continue
+        operationLock.withLock {
+            val toProcess = downloadManagerLock.withLock {
+                val selected = posts.filter { (post, images) ->
+                    images.isNotEmpty() &&
+                        !queueManager.isPending(post.id) &&
+                        !queueManager.isRunning(post.id)
                 }
-                if (queueManager.isPending(post.id) || queueManager.isRunning(post.id)) {
-                    continue
-                }
-                toProcess[post] = images
-            }
 
-            toProcess.forEach { (post, images) ->
-                post.status = Status.PENDING
-                images.forEach { image ->
-                    with(image) {
-                        this.status = Status.PENDING
-                        this.downloaded = 0
+                selected.forEach { (post, images) ->
+                    post.status = Status.PENDING
+                    images.forEach { image ->
+                        image.status = Status.PENDING
+                        image.downloaded = 0
                     }
                 }
+                selected
+            }
+
+            if (toProcess.isEmpty()) {
+                return@withLock
             }
 
             DatabaseManager.writeTransaction {
@@ -148,35 +167,17 @@ internal class DownloadService(
                 )
             }
 
-
-            toProcess.entries.sortedBy { it.key.addedOn }.forEach { (post, images) ->
-                images.map { image ->
-                    log.debug("Enqueuing a job for ${post.url}")
-                    ImageQueueElement(
-                        image.id, image.postEntityId, image.host
-                    )
-                }.also { queueManager.addPending(it) }
+            downloadManagerLock.withLock {
+                toProcess.entries.sortedBy { it.key.addedOn }.forEach { (post, images) ->
+                    images.map { image ->
+                        log.debug("Enqueuing a job for ${post.url}")
+                        ImageQueueElement(
+                            image.id, image.postEntityId, image.host
+                        )
+                    }.also { queueManager.addPending(it) }
+                }
+                downloadManagerCondition.signal()
             }
-
-            downloadManagerCondition.signal()
-        }
-    }
-
-    private fun stopAllInternal() {
-        queueManager.clearPending()
-        queueManager.clearRunning()
-        dataAccessService.findAllNonCompletedPostEntityIds().forEach {
-            dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
-            dataAccessService.finishPost(it)
-        }
-    }
-
-    private fun stopInternal(postEntityIds: List<Long>) {
-        postEntityIds.forEach {
-            queueManager.clearPending(it)
-            queueManager.clearRunning(it)
-            dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
-            dataAccessService.finishPost(it)
         }
     }
 
