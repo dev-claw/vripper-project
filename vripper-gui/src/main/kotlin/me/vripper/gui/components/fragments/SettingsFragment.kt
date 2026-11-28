@@ -206,6 +206,7 @@ class SettingsFragment : Fragment("Settings") {
         target.diskCacheMb = staged.diskCacheMb
         target.fadeAnimation = staged.fadeAnimation
         WidgetSettings.update(widgetsController.currentSettings)
+        DecodedCacheBudget.updateLimit(staged.decodedCacheMb)
         ImageCacheManager.resize(staged.diskCacheMb.toLong() * 1024 * 1024)
     }
 

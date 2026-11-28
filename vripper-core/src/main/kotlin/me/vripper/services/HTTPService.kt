@@ -1,6 +1,7 @@
 package me.vripper.services
 
 import kotlinx.coroutines.*
+import me.vripper.services.download.DownloadService
 import me.vripper.utilities.ApplicationProperties
 import org.apache.hc.client5.http.config.ConnectionConfig
 import org.apache.hc.client5.http.config.RequestConfig
@@ -14,11 +15,19 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuil
 import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.core5.pool.PoolConcurrencyPolicy
 import org.apache.hc.core5.pool.PoolReusePolicy
+import org.apache.hc.core5.util.TimeValue
 import org.apache.hc.core5.util.Timeout
 
 internal class HTTPService {
     companion object {
         val cookieStore = BasicCookieStore()
+
+        // Enough for the download scheduler plus metadata/feed requests, while
+        // still bounding the idle connection pool. Without an explicit cap the
+        // pool grows with every distinct route seen over a long session.
+        private const val MAX_CONN_PER_ROUTE = DownloadService.MAX_POOL_SIZE
+        private const val MAX_CONN_TOTAL = DownloadService.MAX_POOL_SIZE * 2
+        private const val CONNECTION_TTL_MINUTES = 5L
     }
     private var coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -46,8 +55,8 @@ internal class HTTPService {
             .setPoolConcurrencyPolicy(PoolConcurrencyPolicy.LAX)
             .setConnPoolPolicy(PoolReusePolicy.FIFO)
             .setDefaultConnectionConfig(cc)
-            .setMaxConnTotal(Int.MAX_VALUE)
-            .setMaxConnPerRoute(Int.MAX_VALUE)
+            .setMaxConnTotal(MAX_CONN_TOTAL)
+            .setMaxConnPerRoute(MAX_CONN_PER_ROUTE)
             .build().also {
                 connectionExpiryJob = coroutineScope.launch {
                     while (isActive) {
@@ -69,6 +78,7 @@ internal class HTTPService {
         cc = ConnectionConfig.custom()
             .setConnectTimeout(Timeout.ofSeconds(connectionTimeout))
             .setSocketTimeout(Timeout.ofSeconds(connectionTimeout))
+            .setTimeToLive(TimeValue.ofMinutes(CONNECTION_TTL_MINUTES))
             .build()
     }
 

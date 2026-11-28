@@ -1078,7 +1078,7 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             windows = 1,
             decodedFrames = decoded.frames,
             decodedBytes = decoded.bytes,
-            decodedLimitBytes = decoded.maxBytes,
+            decodedLimitBytes = decoded.limitBytes,
             thumbnailCount = thumbs?.count ?: 0,
             thumbnailBytes = thumbs?.bytes ?: 0L,
         )
@@ -1144,7 +1144,6 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             var windows = 0
             var decodedFrames = 0
             var decodedBytes = 0L
-            var decodedLimitBytes = 0L
             var thumbnailCount = 0
             var thumbnailBytes = 0L
             openViewers.values.forEach { viewer ->
@@ -1152,7 +1151,6 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
                 windows++
                 decodedFrames += stats.decodedFrames
                 decodedBytes += stats.decodedBytes
-                decodedLimitBytes += stats.decodedLimitBytes
                 thumbnailCount += stats.thumbnailCount
                 thumbnailBytes += stats.thumbnailBytes
             }
@@ -1160,7 +1158,8 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
                 windows = windows,
                 decodedFrames = decodedFrames,
                 decodedBytes = decodedBytes,
-                decodedLimitBytes = decodedLimitBytes,
+                // One shared budget for all windows, not a per-window sum.
+                decodedLimitBytes = if (windows == 0) 0L else DecodedCacheBudget.currentLimitBytes(),
                 thumbnailCount = thumbnailCount,
                 thumbnailBytes = thumbnailBytes,
             )

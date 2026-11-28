@@ -15,7 +15,6 @@ import me.vripper.gui.utils.ImageDecodeUtils
 import me.vripper.gui.utils.WidgetSettings
 import me.vripper.utilities.LoggerDelegate
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Owns the encoded-bytes fetch, decoded-frame cache and speculative preload
@@ -45,10 +44,11 @@ internal class ImageLoadPipeline(
     private val bytePreloadRadius = viewerSettings.bytePreloadRadius
 
     init {
-        val configured = viewerSettings.decodedCacheMb.coerceIn(64, 4096).toLong() * 1024 * 1024
-        val maxHeap = Runtime.getRuntime().maxMemory()
-        val budget = if (maxHeap == Long.MAX_VALUE) configured else min(configured, maxHeap / 4)
-        decodedCache = DecodedImageCache(budget)
+        // The decoded cache limit is shared by every open viewer. The configured
+        // value is kept as-is; the effective cap (JVM heap / 4) is applied by
+        // the budget itself.
+        DecodedCacheBudget.updateLimit(viewerSettings.decodedCacheMb)
+        decodedCache = DecodedImageCache()
     }
 
     // Limits how many background downloads/decodes run at once so a wide preload
@@ -177,7 +177,7 @@ internal class ImageLoadPipeline(
 
     fun dispose() {
         preloadScope.cancel()
-        decodedCache.clear()
+        decodedCache.dispose()
         synchronized(sourceSizes) { sourceSizes.clear() }
         synchronized(encodedInfos) { encodedInfos.clear() }
     }

@@ -3,15 +3,21 @@ package me.vripper.gui.components.fragments
 import javafx.scene.image.Image
 
 /**
- * LRU cache of decoded frames, bounded by total decoded bytes rather than a
- * fixed count (a single HiDPI frame can be tens of times larger than a
- * windowed one). Keeps the decode scale alongside each frame so the deep-zoom
- * logic knows how much detail is already available.
+ * Per-viewer LRU map of decoded frames. Memory accounting and eviction are
+ * delegated to the process-wide [DecodedCacheBudget], so all open viewers share
+ * one limit instead of each getting a private budget. All access is serialized
+ * on the budget's lock.
  */
-internal class DecodedImageCache(private val maxBytes: Long) {
-    private class Frame(val image: Image, val scale: Double, val bytes: Long)
+internal class DecodedImageCache {
 
-    data class Stats(val frames: Int, val bytes: Long, val maxBytes: Long)
+    private class Frame(
+        val image: Image,
+        val scale: Double,
+        val bytes: Long,
+        var lastAccess: Long,
+    )
+
+    data class Stats(val frames: Int, val bytes: Long, val limitBytes: Long)
 
     private val frames = LinkedHashMap<Int, Frame>(16, 0.75f, true)
     private var totalBytes = 0L
@@ -20,57 +26,111 @@ internal class DecodedImageCache(private val maxBytes: Long) {
     // cannot be dropped by a background preload.
     private var pinned = -1
 
-    @Synchronized
-    fun stats(): Stats = Stats(frames.size, totalBytes, maxBytes)
+    // Set once the owning viewer closes; late decodes must not repopulate it.
+    private var disposed = false
 
-    @Synchronized
-    fun pin(index: Int) {
+    init {
+        DecodedCacheBudget.register(this)
+    }
+
+    fun stats(): Stats = DecodedCacheBudget.withLock {
+        Stats(frames.size, totalBytes, DecodedCacheBudget.limitBytesLocked())
+    }
+
+    fun pin(index: Int) = DecodedCacheBudget.withLock {
         pinned = index
     }
 
-    @Synchronized
-    fun get(index: Int): Image? = frames[index]?.image
-
-    @Synchronized
-    fun scaleOf(index: Int): Double = frames[index]?.scale ?: 0.0
-
-    @Synchronized
-    fun contains(index: Int): Boolean = frames.containsKey(index)
-
-    @Synchronized
-    fun put(index: Int, image: Image, scale: Double) {
-        val bytes = image.width.toLong() * image.height.toLong() * 4L
-        val previous = frames.put(index, Frame(image, scale, bytes))
-        if (previous != null) totalBytes -= previous.bytes
-        totalBytes += bytes
-        evict()
+    fun get(index: Int): Image? = DecodedCacheBudget.withLock {
+        frames[index]?.let { frame ->
+            frame.lastAccess = DecodedCacheBudget.nextAccessLocked()
+            frame.image
+        }
     }
 
-    @Synchronized
-    fun remove(index: Int) {
+    fun scaleOf(index: Int): Double = DecodedCacheBudget.withLock {
+        frames[index]?.scale ?: 0.0
+    }
+
+    fun contains(index: Int): Boolean = DecodedCacheBudget.withLock {
+        frames.containsKey(index)
+    }
+
+    fun put(index: Int, image: Image, scale: Double) = DecodedCacheBudget.withLock {
+        if (disposed) {
+            return@withLock
+        }
+        val bytes = image.width.toLong() * image.height.toLong() * 4L
+        val previous = frames.put(
+            index,
+            Frame(image, scale, bytes, DecodedCacheBudget.nextAccessLocked()),
+        )
+        if (previous != null) {
+            totalBytes -= previous.bytes
+        }
+        totalBytes += bytes
+        DecodedCacheBudget.evictLocked()
+    }
+
+    fun remove(index: Int) = DecodedCacheBudget.withLock {
         frames.remove(index)?.let { totalBytes -= it.bytes }
     }
 
-    @Synchronized
-    fun clear() {
+    fun clear() = DecodedCacheBudget.withLock {
+        clearLocked()
+    }
+
+    /** Clears and unregisters this cache; call when the owning viewer closes. */
+    fun dispose() {
+        DecodedCacheBudget.withLock {
+            clearLocked()
+            disposed = true
+        }
+        DecodedCacheBudget.unregister(this)
+    }
+
+    private fun clearLocked() {
         frames.clear()
         totalBytes = 0L
         pinned = -1
     }
 
-    // Evicts least-recently-used frames, never the pinned one, and always
-    // keeps at least one frame so a single image larger than the budget can
-    // still be shown without being re-decoded on every access.
-    private fun evict() {
-        val iterator = frames.entries.iterator()
-        while (totalBytes > maxBytes && countEvictable() > 1 && iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key == pinned) continue
-            totalBytes -= entry.value.bytes
-            iterator.remove()
+    // ---- called by DecodedCacheBudget with its lock held -------------------
+
+    fun bytesLocked(): Long = totalBytes
+
+    /**
+     * Access stamp of the least-recently-used frame that may be evicted, or
+     * null when this cache has nothing to give (only its last frame remains).
+     */
+    fun oldestEvictableAccessLocked(): Long? {
+        if (frames.size <= 1) return null
+        var oldest: Long? = null
+        for ((key, frame) in frames) {
+            if (key == pinned) continue
+            val current = oldest
+            if (current == null || frame.lastAccess < current) {
+                oldest = frame.lastAccess
+            }
         }
+        return oldest
     }
 
-    private fun countEvictable(): Int =
-        frames.size - if (frames.containsKey(pinned)) 1 else 0
+    /** Evicts this cache's least-recently-used evictable frame. */
+    fun evictLruLocked(): Boolean {
+        if (frames.size <= 1) return false
+        var victimKey: Int? = null
+        var victimAccess = Long.MAX_VALUE
+        for ((key, frame) in frames) {
+            if (key == pinned) continue
+            if (frame.lastAccess < victimAccess) {
+                victimKey = key
+                victimAccess = frame.lastAccess
+            }
+        }
+        val key = victimKey ?: return false
+        val removed = frames.remove(key) ?: return false
+        totalBytes -= removed.bytes
+        return true
+    }
 }

@@ -39,7 +39,6 @@ internal data class PostSnapshot(
     val metadata: MetadataEntity?,
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class DataAccessService(
     private val settingsService: SettingsService,
     private val postRepository: PostRepository,
@@ -54,10 +53,17 @@ internal class DataAccessService(
     private val log by LoggerDelegate()
     private val newPostsMutex = Mutex()
 
+    private companion object {
+        private const val MAX_CACHED_POSTS = 10_000L
+    }
+
     private val postEntityIdCache: LoadingCache<Long, PostEntity> =
-        Caffeine.newBuilder().expireAfterAccess(5, TimeUnit.MINUTES).build { id ->
-            transaction { postRepository.findById(id) }
-        }
+        Caffeine.newBuilder()
+            .expireAfterAccess(5, TimeUnit.MINUTES)
+            .maximumSize(MAX_CACHED_POSTS)
+            .build { id ->
+                transaction { postRepository.findById(id) }
+            }
 
     private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T =
         newSuspendedTransaction(Dispatchers.IO) { block() }

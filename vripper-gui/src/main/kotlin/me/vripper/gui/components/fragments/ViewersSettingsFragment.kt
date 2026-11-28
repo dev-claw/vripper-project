@@ -1,7 +1,11 @@
 package me.vripper.gui.components.fragments
 
+import atlantafx.base.theme.Styles
 import atlantafx.base.util.IntegerStringConverter
+import javafx.geometry.Insets
+import javafx.scene.control.Label
 import javafx.scene.control.Spinner
+import javafx.scene.layout.HBox
 import javafx.util.StringConverter
 import me.vripper.gui.components.gridTileSizeSelector
 import me.vripper.gui.controller.WidgetsController
@@ -97,12 +101,20 @@ class ViewersSettingsFragment : Fragment("Viewers") {
                         )
                     }
                     field("Decoded frames cache (MB)") {
+                        val hint = Label(effectiveLimitText(imageViewerSettingsModel.decodedCacheMb)).apply {
+                            styleClass.addAll(Styles.TEXT_SMALL, Styles.TEXT_MUTED)
+                            HBox.setMargin(this, Insets(0.0, 0.0, 0.0, 8.0))
+                        }
                         add(
                             Spinner<Int>(64, 4096, imageViewerSettingsModel.decodedCacheMb).apply {
-                                valueProperty().onChange { imageViewerSettingsModel.decodedCacheMb = it!! }
+                                valueProperty().onChange {
+                                    imageViewerSettingsModel.decodedCacheMb = it!!
+                                    hint.text = effectiveLimitText(it)
+                                }
                                 isEditable = true
                                 IntegerStringConverter.createFor(this)
                             })
+                        add(hint)
                     }
                     field("Disk cache (MB)") {
                         add(
@@ -139,5 +151,12 @@ class ViewersSettingsFragment : Fragment("Viewers") {
                 }
             }
         }
+    }
+
+    private fun effectiveLimitText(configuredMb: Int): String {
+        val configured = configuredMb.coerceAtLeast(0).toLong()
+        val effectiveMb = DecodedCacheBudget.effectiveLimitMb(configuredMb)
+        val cap = if (effectiveMb < configured) " (JVM heap cap)" else ""
+        return "Effective limit: $effectiveMb MB$cap, shared by all open viewers"
     }
 }
