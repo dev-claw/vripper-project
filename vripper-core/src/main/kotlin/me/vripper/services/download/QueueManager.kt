@@ -38,6 +38,13 @@ internal class QueueManager(
 
     fun addPending(imageQueueElementList: List<ImageQueueElement>) {
         pending.add(imageQueueElementList.toMutableList())
+        log.info(
+            "addPending: {} image(s) for post(s) {} (perHost={}); pending={}",
+            imageQueueElementList.size,
+            imageQueueElementList.map { it.postEntityId }.distinct(),
+            imageQueueElementList.groupingBy { it.host }.eachCount(),
+            pending.flatten().size
+        )
         reportQueueState()
     }
 
@@ -89,18 +96,34 @@ internal class QueueManager(
     }
 
     fun accept(accepted: List<ImageQueueElement>) {
+        if (accepted.isEmpty()) {
+            return
+        }
         downloadManagerLock.withLock {
+            log.info(
+                "accept: launching {} image(s) for post(s) {} (perHost={})",
+                accepted.size,
+                accepted.map { it.postEntityId }.distinct(),
+                accepted.groupingBy { it.host }.eachCount()
+            )
             pending.forEach {
                 it.removeAll(accepted)
             }
             pending.removeIf { it.isEmpty() }
-            accepted.map {
-                ImageDownloadRunnable(
-                    dataAccessService.findImageById(it.imageEntityId).orElseThrow(), settingsService.settings.copy()
-                )
-            }.forEach {
-                launch(it)
-                running.add(it)
+            accepted.forEach { element ->
+                try {
+                    val image = dataAccessService.findImageById(element.imageEntityId)
+                        .orElseThrow { NoSuchElementException("Image ${element.imageEntityId} no longer exists") }
+                    val runnable = ImageDownloadRunnable(image, settingsService.settings.copy())
+                    launch(runnable)
+                    running.add(runnable)
+                    log.info(
+                        "accept: launched image {} (post={}, host={}); running={}",
+                        element.imageEntityId, element.postEntityId, element.host, running.size
+                    )
+                } catch (e: Exception) {
+                    log.error("Unable to schedule download for image ${element.imageEntityId}", e)
+                }
             }
             reportQueueState()
         }
@@ -182,15 +205,25 @@ internal class QueueManager(
 
     private fun afterJobFinish(imageDownloadRunnable: ImageDownloadRunnable) {
         downloadManagerLock.withLock {
-            val image = imageDownloadRunnable.context.imageEntity
-            clearRunningRunnable(imageDownloadRunnable.context.imageEntity.id)
-            if (!isPending(image.postEntityId) && !isRunning(image.postEntityId) && !imageDownloadRunnable.context.stopped) {
-                dataAccessService.finishPost(image.postEntityId, true)
+            try {
+                val image = imageDownloadRunnable.context.imageEntity
+                clearRunningRunnable(imageDownloadRunnable.context.imageEntity.id)
+                val finishing = !isPending(image.postEntityId) && !isRunning(image.postEntityId) && !imageDownloadRunnable.context.stopped
+                log.info(
+                    "afterJobFinish: image {} (post={}, host={}, stopped={}); running={}, finishingPost={}",
+                    image.id, image.postEntityId, image.host, imageDownloadRunnable.context.stopped, running.size, finishing
+                )
+                if (finishing) {
+                    dataAccessService.finishPost(image.postEntityId, true)
+                }
+                reportQueueState()
+                log.debug("[{}] Event published: ErrorCountEvent after job finish", System.currentTimeMillis())
+                eventBus.publishEvent(ErrorCountEvent(ErrorCount(dataAccessService.countImagesInError())))
+            } catch (e: Exception) {
+                log.error("Error while finalizing download for ${imageDownloadRunnable.context.imageEntity.url}", e)
+            } finally {
+                downloadManagerCondition.signal()
             }
-            reportQueueState()
-            log.debug("[{}] Event published: ErrorCountEvent after job finish", System.currentTimeMillis())
-            eventBus.publishEvent(ErrorCountEvent(ErrorCount(dataAccessService.countImagesInError())))
-            downloadManagerCondition.signal()
         }
     }
 

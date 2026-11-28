@@ -11,9 +11,9 @@ import me.vripper.services.SettingsService
 import me.vripper.services.download.SharedLock.downloadManagerCondition
 import me.vripper.services.download.SharedLock.downloadManagerLock
 import me.vripper.utilities.LoggerDelegate
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.math.min
 
 internal class DownloadService(
     private val settingsService: SettingsService,
@@ -22,13 +22,54 @@ internal class DownloadService(
     private val eventBus: EventBus
 ) {
 
-    private val maxPoolSize: Int = 24
     private val log by LoggerDelegate()
     private var downloadMonitorThread: Thread? = null
     private val operationLock = ReentrantLock()
 
-    private companion object {
+    companion object {
+        internal const val MAX_POOL_SIZE = 24
         private const val SCHEDULER_RETRY_DELAY_MS = 1_000L
+        private const val SCHEDULER_POLL_MS = 1_000L
+
+        internal fun selectCandidates(
+            pending: List<ImageQueueElement>,
+            running: Map<Byte, Int>,
+            maxGlobalConcurrent: Int,
+            maxConcurrentPerHost: Int,
+        ): List<ImageQueueElement> {
+            if (pending.isEmpty()) {
+                return emptyList()
+            }
+            val runningPerHost = running.toMutableMap()
+            var totalRunning = runningPerHost.values.sum()
+            val globalLimit = if (maxGlobalConcurrent == 0) MAX_POOL_SIZE else maxGlobalConcurrent
+            val accepted = ArrayList<ImageQueueElement>()
+            for (candidate in pending) {
+                if (totalRunning >= globalLimit) {
+                    break
+                }
+                val hostRunning = runningPerHost[candidate.host] ?: 0
+                if (hostRunning >= maxConcurrentPerHost) {
+                    continue
+                }
+                accepted.add(candidate)
+                runningPerHost[candidate.host] = hostRunning + 1
+                totalRunning++
+            }
+            return accepted
+        }
+
+        internal fun restartablePosts(
+            posts: Map<PostEntity, List<ImageEntity>>,
+            isPending: (Long) -> Boolean,
+            isRunning: (Long) -> Boolean,
+        ): Map<PostEntity, List<ImageEntity>> = posts.filter { (post, images) ->
+            images.isNotEmpty() && !isPending(post.id) && !isRunning(post.id)
+        }
+
+        internal fun sortForRestart(
+            posts: Map<PostEntity, List<ImageEntity>>,
+        ): List<Map.Entry<PostEntity, List<ImageEntity>>> = posts.entries.sortedBy { it.key.addedOn }
     }
 
     fun init() {
@@ -38,14 +79,9 @@ internal class DownloadService(
             while (!Thread.currentThread().isInterrupted) {
                 try {
                     downloadManagerLock.withLock {
-                        val candidates = getCandidates()
-                        val canRunPerHost = canRun(candidates.keys)
-                        val accepted = candidates.entries.flatMap {
-                            it.value.take(canRunPerHost[it.key] ?: 0)
-                        }
-                        queueManager.accept(accepted)
+                        queueManager.accept(nextAcceptedCandidates())
                         try {
-                            downloadManagerCondition.await()
+                            downloadManagerCondition.await(SCHEDULER_POLL_MS, TimeUnit.MILLISECONDS)
                         } catch (_: InterruptedException) {
                             Thread.currentThread().interrupt()
                         }
@@ -85,10 +121,12 @@ internal class DownloadService(
         require(postEntityIds.isNotEmpty()) { "postEntityIds must not be empty; use stopAll() instead" }
         operationLock.withLock {
             val toStop = downloadManagerLock.withLock {
-                postEntityIds.flatMap { postEntityId ->
+                val detached = postEntityIds.flatMap { postEntityId ->
                     queueManager.clearPending(postEntityId)
                     queueManager.detachRunning(postEntityId)
                 }
+                downloadManagerCondition.signal()
+                detached
             }
             queueManager.stopAndAwait(toStop)
             postEntityIds.forEach {
@@ -108,7 +146,9 @@ internal class DownloadService(
         operationLock.withLock {
             val toStop = downloadManagerLock.withLock {
                 queueManager.clearPending()
-                queueManager.detachRunning()
+                val detached = queueManager.detachRunning()
+                downloadManagerCondition.signal()
+                detached
             }
             queueManager.stopAndAwait(toStop)
             val postEntityIds = dataAccessService.findAllNonCompletedPostEntityIds()
@@ -139,11 +179,11 @@ internal class DownloadService(
     private fun restart(posts: Map<PostEntity, List<ImageEntity>>) {
         operationLock.withLock {
             val toProcess = downloadManagerLock.withLock {
-                val selected = posts.filter { (post, images) ->
-                    images.isNotEmpty() &&
-                        !queueManager.isPending(post.id) &&
-                        !queueManager.isRunning(post.id)
-                }
+                val selected = restartablePosts(
+                    posts,
+                    queueManager::isPending,
+                    queueManager::isRunning,
+                )
 
                 selected.forEach { (post, images) ->
                     post.status = Status.PENDING
@@ -156,6 +196,10 @@ internal class DownloadService(
             }
 
             if (toProcess.isEmpty()) {
+                log.info(
+                    "Restart: nothing to enqueue (posts={}, pending={}, running={})",
+                    posts.size, queueManager.pending().size, queueManager.runningTotalCount()
+                )
                 return@withLock
             }
 
@@ -165,7 +209,7 @@ internal class DownloadService(
             )
 
             downloadManagerLock.withLock {
-                toProcess.entries.sortedBy { it.key.addedOn }.forEach { (post, images) ->
+                sortForRestart(toProcess).forEach { (post, images) ->
                     images.map { image ->
                         log.debug("Enqueuing a job for ${post.url}")
                         ImageQueueElement(
@@ -173,27 +217,39 @@ internal class DownloadService(
                         )
                     }.also { queueManager.addPending(it) }
                 }
+                log.info(
+                    "Restart: enqueued {} image(s) for {} post(s) {}; pending={}, running={}",
+                    toProcess.values.sumOf { it.size },
+                    toProcess.size,
+                    toProcess.keys.map { it.id },
+                    queueManager.pending().size,
+                    queueManager.runningTotalCount()
+                )
                 downloadManagerCondition.signal()
             }
         }
     }
 
-    private fun canRun(hosts: Set<Byte>): Map<Byte, Int> {
-        val runningSnapshot = queueManager.runningTotalCount().toMutableMap()
-        return hosts.associateWith {
-            val totalRunning = runningSnapshot.values.sum()
-            val canRunGlobally =
-                if (settingsService.settings.connectionSettings.maxGlobalConcurrent == 0) maxPoolSize - totalRunning else settingsService.settings.connectionSettings.maxGlobalConcurrent - totalRunning
-            val canRunPerHost =
-                settingsService.settings.connectionSettings.maxConcurrentPerHost - (runningSnapshot[it] ?: 0)
-            val min = min(canRunGlobally, canRunPerHost)
-            val actual = if (min < 0) 0 else min
-            runningSnapshot[it] = (runningSnapshot[it] ?: 0) + actual
-            actual
-        }
-    }
-
-    private fun getCandidates(): Map<Byte, List<ImageQueueElement>> {
-        return queueManager.pending().groupBy { it.host }
+    private fun nextAcceptedCandidates(): List<ImageQueueElement> {
+        val connectionSettings = settingsService.settings.connectionSettings
+        val pending = queueManager.pending()
+        val running = queueManager.runningTotalCount()
+        val accepted = selectCandidates(
+            pending,
+            running,
+            connectionSettings.maxGlobalConcurrent,
+            connectionSettings.maxConcurrentPerHost,
+        )
+        log.info(
+            "Scheduler tick: pending={} (perHost={}), running={}, limits=(global={}, perHost={}), accepted={} (perHost={})",
+            pending.size,
+            pending.groupingBy { it.host }.eachCount(),
+            running,
+            connectionSettings.maxGlobalConcurrent,
+            connectionSettings.maxConcurrentPerHost,
+            accepted.size,
+            accepted.groupingBy { it.host }.eachCount(),
+        )
+        return accepted
     }
 }

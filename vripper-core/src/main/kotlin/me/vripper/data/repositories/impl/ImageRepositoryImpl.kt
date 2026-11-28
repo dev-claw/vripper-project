@@ -11,6 +11,10 @@ import java.sql.Connection
 import java.util.*
 
 internal class ImageRepositoryImpl : ImageRepository {
+    private companion object {
+        private const val MAX_QUERY_PARAMETERS = 500
+    }
+
     override fun save(imageEntity: ImageEntity): ImageEntity {
         val id = ImageTable.insertAndGetId {
             it[downloaded] = imageEntity.downloaded
@@ -81,10 +85,12 @@ internal class ImageRepositoryImpl : ImageRepository {
         if (postEntityIds.isEmpty()) {
             return emptyList()
         }
-        return ImageTable
-            .selectAll().where {
-                (ImageTable.postIdRef inList postEntityIds) and (ImageTable.status neq Status.FINISHED.name)
-            }.map(this::transform)
+        return postEntityIds.distinct().chunked(MAX_QUERY_PARAMETERS).flatMap { chunk ->
+            ImageTable
+                .selectAll().where {
+                    (ImageTable.postIdRef inList chunk) and (ImageTable.status neq Status.FINISHED.name)
+                }.map(this::transform)
+        }
     }
 
     override fun stopByPostEntityIdAndIsNotCompleted(postEntityId: Long): Int {
