@@ -16,6 +16,7 @@ import me.vripper.gui.utils.WidgetSettings
 import me.vripper.utilities.AppLock
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.LoggingConfig
 import org.koin.core.context.startKoin
 import me.vripper.gui.fx.FX
 import me.vripper.gui.fx.find
@@ -108,6 +109,8 @@ class VripperGuiApplication : Application() {
 }
 
 fun main(args: Array<String>) {
+    LoggingConfig.configure()
+    java.util.logging.Logger.getLogger("javafx.scene.control.skin.VirtualFlow").level = java.util.logging.Level.WARNING
     System.setProperty("prism.lcdtext", "false")
     if (System.getProperty("os.name").contains("mac", ignoreCase = true)) {
         System.setProperty("prism.maxTextureSize", "8192")

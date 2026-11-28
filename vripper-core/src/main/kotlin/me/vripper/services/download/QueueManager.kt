@@ -38,7 +38,7 @@ internal class QueueManager(
 
     fun addPending(imageQueueElementList: List<ImageQueueElement>) {
         pending.add(imageQueueElementList.toMutableList())
-        log.info(
+        log.debug(
             "addPending: {} image(s) for post(s) {} (perHost={}); pending={}",
             imageQueueElementList.size,
             imageQueueElementList.map { it.postEntityId }.distinct(),
@@ -100,7 +100,7 @@ internal class QueueManager(
             return
         }
         downloadManagerLock.withLock {
-            log.info(
+            log.debug(
                 "accept: launching {} image(s) for post(s) {} (perHost={})",
                 accepted.size,
                 accepted.map { it.postEntityId }.distinct(),
@@ -117,7 +117,7 @@ internal class QueueManager(
                     val runnable = ImageDownloadRunnable(image, settingsService.settings.copy())
                     launch(runnable)
                     running.add(runnable)
-                    log.info(
+                    log.debug(
                         "accept: launched image {} (post={}, host={}); running={}",
                         element.imageEntityId, element.postEntityId, element.host, running.size
                     )
@@ -209,7 +209,7 @@ internal class QueueManager(
                 val image = imageDownloadRunnable.context.imageEntity
                 clearRunningRunnable(imageDownloadRunnable.context.imageEntity.id)
                 val finishing = !isPending(image.postEntityId) && !isRunning(image.postEntityId) && !imageDownloadRunnable.context.stopped
-                log.info(
+                log.debug(
                     "afterJobFinish: image {} (post={}, host={}, stopped={}); running={}, finishingPost={}",
                     image.id, image.postEntityId, image.host, imageDownloadRunnable.context.stopped, running.size, finishing
                 )

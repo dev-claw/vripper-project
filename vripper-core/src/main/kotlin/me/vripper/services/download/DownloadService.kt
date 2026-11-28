@@ -196,7 +196,7 @@ internal class DownloadService(
             }
 
             if (toProcess.isEmpty()) {
-                log.info(
+                log.debug(
                     "Restart: nothing to enqueue (posts={}, pending={}, running={})",
                     posts.size, queueManager.pending().size, queueManager.runningTotalCount()
                 )
@@ -217,7 +217,7 @@ internal class DownloadService(
                         )
                     }.also { queueManager.addPending(it) }
                 }
-                log.info(
+                log.debug(
                     "Restart: enqueued {} image(s) for {} post(s) {}; pending={}, running={}",
                     toProcess.values.sumOf { it.size },
                     toProcess.size,
@@ -240,7 +240,7 @@ internal class DownloadService(
             connectionSettings.maxGlobalConcurrent,
             connectionSettings.maxConcurrentPerHost,
         )
-        log.info(
+        log.debug(
             "Scheduler tick: pending={} (perHost={}), running={}, limits=(global={}, perHost={}), accepted={} (perHost={})",
             pending.size,
             pending.groupingBy { it.host }.eachCount(),

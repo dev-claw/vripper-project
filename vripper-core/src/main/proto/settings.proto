@@ -38,6 +38,7 @@ message SystemSettings {
   bool enableClipboardMonitoring = 2;
   int32 clipboardPollingRate = 3;
   int32 maxEventLog = 4;
+  string logLevel = 5;
 }
 
 message HostSettingsMap {

@@ -91,7 +91,8 @@ class SettingsController : Controller() {
                             systemSettingsModel.tempPath,
                             systemSettingsModel.enable,
                             systemSettingsModel.pollingRate,
-                            systemSettingsModel.logEntries
+                            systemSettingsModel.logEntries,
+                            systemSettingsModel.logLevel
                         ),
                     automationSettings = AutomationSettings(
                         enabled = automationSettingsModel.enabled,

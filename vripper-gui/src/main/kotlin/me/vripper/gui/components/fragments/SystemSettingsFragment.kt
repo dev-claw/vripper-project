@@ -2,9 +2,11 @@ package me.vripper.gui.components.fragments
 
 import atlantafx.base.controls.ToggleSwitch
 import atlantafx.base.util.IntegerStringConverter
+import javafx.collections.FXCollections
 import javafx.scene.control.Spinner
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.model.settings.SystemSettingsModel
+import me.vripper.model.LogLevel
 import me.vripper.model.SystemSettings
 import me.vripper.gui.fx.*
 
@@ -19,6 +21,7 @@ class SystemSettingsFragment : Fragment("System Settings") {
     init {
         systemSettingsModel.tempPath = systemSettings.tempPath
         systemSettingsModel.logEntries = systemSettings.maxEventLog
+        systemSettingsModel.logLevel = systemSettings.logLevel
         systemSettingsModel.enable = systemSettings.enableClipboardMonitoring
         systemSettingsModel.pollingRate = systemSettings.clipboardPollingRate
         with(root) {
@@ -48,6 +51,12 @@ class SystemSettingsFragment : Fragment("System Settings") {
                             isEditable = true
                             IntegerStringConverter.createFor(this)
                         })
+                    }
+                    field("Log level") {
+                        combobox<LogLevel> {
+                            items = FXCollections.observableArrayList(LogLevel.entries)
+                            valueProperty().bindBidirectional(systemSettingsModel.logLevelProperty)
+                        }
                     }
                 }
                 fieldset("Clipboard") {

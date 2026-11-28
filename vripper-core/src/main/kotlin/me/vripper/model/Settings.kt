@@ -65,11 +65,17 @@ data class ConnectionSettings(
 )
 
 @Serializable
+enum class LogLevel {
+    TRACE, DEBUG, INFO, WARN, ERROR, OFF
+}
+
+@Serializable
 data class SystemSettings(
     val tempPath: String = VRIPPER_DIR.resolve("temp").also { Files.createDirectories(it) }.pathString,
     val enableClipboardMonitoring: Boolean = false,
     val clipboardPollingRate: Int = 500,
     val maxEventLog: Int = 1_000,
+    val logLevel: LogLevel = LogLevel.INFO,
 )
 
 @Serializable

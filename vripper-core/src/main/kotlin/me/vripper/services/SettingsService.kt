@@ -10,6 +10,7 @@ import me.vripper.exception.ValidationException
 import me.vripper.model.Settings
 import me.vripper.model.TriggerAction
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
+import me.vripper.utilities.LoggingConfig
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.md5Hex
 import java.io.FileWriter
@@ -27,12 +28,14 @@ class SettingsService(private val eventBus: EventBus) {
         encodeDefaults = true
         prettyPrint = true
         ignoreUnknownKeys = true
+        coerceInputValues = true
     }
     var settings = Settings()
 
     fun init() {
         loadViperProxies()
         restore()
+        LoggingConfig.setLevel(settings.systemSettings.logLevel)
         eventBus.publishEvent(SettingsUpdateEvent(settings))
     }
 
@@ -92,6 +95,7 @@ class SettingsService(private val eventBus: EventBus) {
         }
         this.settings = settings.copy(viperSettings = viperSettings)
         save()
+        LoggingConfig.setLevel(this.settings.systemSettings.logLevel)
         eventBus.publishEvent(SettingsUpdateEvent(this@SettingsService.settings))
     }
 

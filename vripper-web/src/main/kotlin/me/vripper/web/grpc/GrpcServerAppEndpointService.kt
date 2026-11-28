@@ -328,6 +328,9 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     enableClipboardMonitoring = request.systemSettings.enableClipboardMonitoring,
                     clipboardPollingRate = request.systemSettings.clipboardPollingRate,
                     maxEventLog = request.systemSettings.maxEventLog,
+                    logLevel = runCatching {
+                        LogLevel.valueOf(request.systemSettings.logLevel)
+                    }.getOrDefault(LogLevel.INFO),
                 ), automationSettings = AutomationSettings(
                     enabled = request.automationSettings.enabled,
                     mode = AutomationMode.valueOf(request.automationSettings.mode.ifBlank { AutomationMode.REVIEW.name }),
@@ -462,6 +465,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             enableClipboardMonitoring = settings.systemSettings.enableClipboardMonitoring
             clipboardPollingRate = settings.systemSettings.clipboardPollingRate
             maxEventLog = settings.systemSettings.maxEventLog
+            logLevel = settings.systemSettings.logLevel.name
             build()
         }
 

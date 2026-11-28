@@ -405,6 +405,9 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             enableClipboardMonitoring = settings.systemSettings.enableClipboardMonitoring,
             clipboardPollingRate = settings.systemSettings.clipboardPollingRate,
             maxEventLog = settings.systemSettings.maxEventLog,
+            logLevel = runCatching {
+                LogLevel.valueOf(settings.systemSettings.logLevel)
+            }.getOrDefault(LogLevel.INFO),
         ),
         automationSettings = AutomationSettings(
             enabled = settings.automationSettings.enabled,
@@ -472,6 +475,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             enableClipboardMonitoring = this@toProto.systemSettings.enableClipboardMonitoring
             clipboardPollingRate = this@toProto.systemSettings.clipboardPollingRate
             maxEventLog = this@toProto.systemSettings.maxEventLog
+            logLevel = this@toProto.systemSettings.logLevel.name
             build()
         }
 
