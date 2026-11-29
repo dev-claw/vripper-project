@@ -80,27 +80,14 @@ internal class FetchMetadataTask(
             }
 
             val document = HtmlUtils.clean(response)
-            val postNode: Node = XpathUtils.getAsNode(
-                document,
-                "//li[@id='post_${postEntity.vgPostId}']/div[contains(@class, 'postdetails')]",
-
-                ) ?: throw VripperException("Unable to find post #'${postEntity.vgPostId}'")
-
-            val postedBy: String = XpathUtils.getAsNode(
-                postNode, "./div[contains(@class, 'userinfo')]//a[contains(@class, 'username')]//font"
-            )?.textContent?.trim()
-                ?: throw VripperException("Unable to find the poster for post #'${postEntity.vgPostId}'")
-
-
             val node: Node = XpathUtils.getAsNode(
                 document, java.lang.String.format("//div[@id='post_message_%s']", postEntity.vgPostId)
             ) ?: throw VripperException("Unable to locate post content")
             val titles = findTitleInContent(node)
-            val metadataEntity = MetadataEntity(postEntity.id, MetadataEntity.Data(postedBy, titles))
+            val metadataEntity = MetadataEntity(postEntity.id, MetadataEntity.Data(titles))
             dataAccessService.saveMetadata(metadataEntity)
             status = TaskStatus.SUCCESS
-            result =
-                "Fetched metadata for post #${postEntity.vgPostId}: posted by \"$postedBy\", ${titles.size} title(s)"
+            result = "Fetched metadata for post #${postEntity.vgPostId}: ${titles.size} title(s)"
         } catch (e: Exception) {
             status = TaskStatus.FAILURE
             result = "Failed to fetch metadata for post #${postEntity.vgPostId}: ${e.message ?: e.toString()}"

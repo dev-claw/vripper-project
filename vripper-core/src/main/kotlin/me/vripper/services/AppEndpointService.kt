@@ -49,6 +49,7 @@ internal class AppEndpointService(
 ) : IAppEndpointService {
 
     private val log by LoggerDelegate()
+    private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
 
     override suspend fun scanLinks(postLinks: String, origin: IPostCommandEndpoint.ScanOrigin) {
@@ -271,7 +272,6 @@ internal class AppEndpointService(
             postEntity.size,
             postEntity.downloaded,
             images.map { it.thumbUrl },
-            metadata?.data?.postedBy ?: "",
             metadata?.data?.resolvedNames ?: emptyList(),
             metadata?.data?.customFields ?: emptyList(),
             action?.state ?: ActionState.NONE,
@@ -612,7 +612,7 @@ internal class AppEndpointService(
                             statement.setLong(1, postId)
                             statement.executeQuery().use { set ->
                                 if (set.next()) {
-                                    val data = Json.decodeFromString(set.getString("DATA")) as MetadataEntity.Data
+                                    val data = json.decodeFromString(set.getString("DATA")) as MetadataEntity.Data
                                     val metadata = MetadataEntity(
                                         postIdRef = savedPost.id, data = data
                                     )

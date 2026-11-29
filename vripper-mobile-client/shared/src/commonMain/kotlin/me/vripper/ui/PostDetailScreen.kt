@@ -302,7 +302,7 @@ private fun PostOverviewCard(post: Post) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InfoRow(label = "Forum", value = post.forum)
             InfoRow(label = "Hosts", value = post.hosts.joinToString(", "))
-            InfoRow(label = "Posted by", value = post.postedBy)
+            InfoRow(label = "Author", value = post.author)
             InfoRow(label = "Added", value = formatAddedOn(post.addedOn))
             InfoRow(label = "Folder", value = post.folderName)
             InfoRow(label = "Path", value = post.downloadDirectory)

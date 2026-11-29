@@ -341,7 +341,6 @@ class PostsTabController : Controller() {
                     runLater {
                         val postModel = items.items.find { it.id == metadataEntity.postIdRef } ?: return@runLater
                         postModel.altTitles = FXCollections.observableArrayList(metadataEntity.data.resolvedNames)
-                        postModel.postedBy = metadataEntity.data.postedBy
                     }
                 }
             }

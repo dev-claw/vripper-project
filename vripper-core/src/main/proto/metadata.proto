@@ -7,8 +7,10 @@ message CustomField {
 }
 
 message Metadata {
+  reserved 2;
+  reserved "postedBy";
+
   int64 postId = 1;
-  string postedBy = 2;
   repeated string resolvedNames = 3;
   repeated CustomField customFields = 4;
 }

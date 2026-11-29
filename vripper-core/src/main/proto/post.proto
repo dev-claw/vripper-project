@@ -4,6 +4,9 @@ import "metadata.proto";
 
 
 message Post {
+  reserved 19;
+  reserved "postedBy";
+
   int64 id = 1;
   string postTitle = 2;
   string threadTitle = 3;
@@ -22,7 +25,6 @@ message Post {
   int64 size = 16;
   int64 downloaded = 17;
   repeated string previews = 18;
-  string postedBy = 19;
   repeated string resolvedNames = 20;
   repeated CustomField customFields = 21;
   string actionState = 22;

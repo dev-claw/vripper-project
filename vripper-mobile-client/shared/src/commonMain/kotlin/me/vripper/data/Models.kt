@@ -34,7 +34,7 @@ data class Post(
     val folderName: String,
     val downloadDirectory: String,
     val previews: List<String>,
-    val postedBy: String,
+    val author: String,
     val resolvedNames: List<String>,
 ) {
     val progress: Float
@@ -49,7 +49,6 @@ data class Post(
 
 data class PostMetadata(
     val postId: Long,
-    val postedBy: String,
     val resolvedNames: List<String>,
 )
 
@@ -222,7 +221,7 @@ fun ProtoPost.toDomain(): Post = Post(
     folderName = folderName,
     downloadDirectory = downloadDirectory,
     previews = previews,
-    postedBy = postedBy,
+    author = author,
     resolvedNames = resolvedNames,
 )
 
@@ -234,7 +233,6 @@ fun ProtoQueueState.toDomain(): QueueState = QueueState(
 
 fun ProtoMetadata.toDomain(): PostMetadata = PostMetadata(
     postId = postId,
-    postedBy = postedBy,
     resolvedNames = resolvedNames,
 )
 

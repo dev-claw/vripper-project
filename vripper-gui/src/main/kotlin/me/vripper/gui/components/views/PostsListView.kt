@@ -380,9 +380,9 @@ class PostsListView : View("Posts") {
                 )
             )
             addedOnLabel.textProperty().bind(item.addedOnProperty)
-            authorLabel.textProperty().bind(item.postedByProperty)
+            authorLabel.textProperty().bind(item.authorProperty)
             authorBox.visibleProperty().bind(
-                Bindings.createBooleanBinding({ item.postedBy.isNotBlank() }, item.postedByProperty)
+                Bindings.createBooleanBinding({ item.author.isNotBlank() }, item.authorProperty)
             )
             authorBox.managedProperty().bind(authorBox.visibleProperty())
             progressBar.stopAnimation()

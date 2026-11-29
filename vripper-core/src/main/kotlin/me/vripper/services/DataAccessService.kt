@@ -718,7 +718,7 @@ internal class DataAccessService(
         val metadata = writeTransaction {
             val existing = metadataRepository.findByPostEntityId(postEntityId).orElse(null)
             val data = existing?.data?.copy(customFields = customFields)
-                ?: MetadataEntity.Data("", emptyList(), customFields)
+                ?: MetadataEntity.Data(emptyList(), customFields)
             metadataRepository.save(MetadataEntity(postEntityId, data))
         }
         eventBus.publishEvent(MetadataUpdateEvent(metadata))

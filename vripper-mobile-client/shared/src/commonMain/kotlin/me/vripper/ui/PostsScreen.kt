@@ -380,7 +380,7 @@ private fun PostCard(post: Post, onClick: () -> Unit) {
                 val details = buildList {
                     if (post.forum.isNotBlank()) add(post.forum)
                     if (post.hosts.isNotEmpty()) add(post.hosts.joinToString(", "))
-                    if (post.postedBy.isNotBlank()) add("by ${post.postedBy}")
+                    if (post.author.isNotBlank()) add("by ${post.author}")
                     val addedOn = formatAddedOn(post.addedOn)
                     if (addedOn.isNotBlank()) add(addedOn)
                 }

@@ -36,7 +36,7 @@ class PostDetailsPane(
 ) {
 
     private val link = valueField()
-    private val postedBy = valueField()
+    private val author = valueField()
     private val title = valueField()
     private val altTitles = valueField()
     private val status = valueField()
@@ -65,7 +65,7 @@ class PostDetailsPane(
             HBox(6.0, startButton, stopButton).apply { alignment = Pos.CENTER_LEFT },
         )
         addRow(fieldLabel("Post Link:"), link)
-        addRow(fieldLabel("Posted By:"), postedBy)
+        addRow(fieldLabel("Author:"), author)
         addRow(fieldLabel("Title:"), title)
         addRow(fieldLabel("More titles:"), altTitles)
         addRow(fieldLabel("Status:"), status)
@@ -144,7 +144,7 @@ class PostDetailsPane(
         this.model = model
         if (model == null) {
             listOf(
-                link, postedBy, title, altTitles, status, path, total, hosts, addedOn,
+                link, author, title, altTitles, status, path, total, hosts, addedOn,
                 automation, missingFields, actionError,
             ).forEach {
                 it.text = ""
@@ -154,7 +154,7 @@ class PostDetailsPane(
             return
         }
         link.textProperty().bind(model.urlProperty)
-        postedBy.textProperty().bind(model.postedByProperty)
+        author.textProperty().bind(model.authorProperty)
         title.textProperty().bind(model.titleProperty)
         altTitles.textProperty().bind(
             Bindings.createStringBinding(
@@ -208,7 +208,7 @@ class PostDetailsPane(
 
     private fun clearBindings() {
         listOf(
-            link, postedBy, title, altTitles, status, path, total, hosts, addedOn,
+            link, author, title, altTitles, status, path, total, hosts, addedOn,
             automation, missingFields, actionError,
         ).forEach {
             it.textProperty().unbind()

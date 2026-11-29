@@ -160,7 +160,6 @@ class PostsController(
                     post
                 } else {
                     post.copy(
-                        postedBy = metadata.postedBy,
                         resolvedNames = metadata.resolvedNames,
                     )
                 }

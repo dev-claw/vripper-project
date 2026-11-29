@@ -549,7 +549,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             size = postEntity.size,
             downloaded = postEntity.downloaded,
             previews = postEntity.previewsList.toList(),
-            postedBy = postEntity.postedBy,
             resolvedNames = postEntity.resolvedNamesList.toList(),
             customFields = postEntity.customFieldsList.map { CustomField(it.name, it.value) },
             actionState = if (postEntity.actionState.isBlank()) ActionState.NONE else ActionState.valueOf(postEntity.actionState),
@@ -581,7 +580,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         return Metadata(
             metadata.postId,
             MetadataEntity.Data(
-                metadata.postedBy,
                 metadata.resolvedNamesList,
                 metadata.customFieldsList.map { CustomField(it.name, it.value) }
             )

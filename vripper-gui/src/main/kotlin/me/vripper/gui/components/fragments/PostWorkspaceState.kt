@@ -117,7 +117,6 @@ class PostWorkspaceState(
                 runLater {
                     postModel.get()?.apply {
                         altTitles = FXCollections.observableArrayList(metadata.data.resolvedNames)
-                        postedBy = metadata.data.postedBy
                         customFields = FXCollections.observableArrayList(metadata.data.customFields)
                     }
                 }

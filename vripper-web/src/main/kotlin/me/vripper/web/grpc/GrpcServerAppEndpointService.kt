@@ -534,7 +534,6 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             size = post.size
             downloaded = post.downloaded
             addAllPreviews(post.previews)
-            this.postedBy = post.postedBy
             addAllResolvedNames(post.resolvedNames)
             addAllCustomFields(post.customFields.map {
                 MetadataOuterClass.CustomField.newBuilder().setName(it.name).setValue(it.value).build()
@@ -597,7 +596,6 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     private fun mapper(metadata: Metadata): MetadataOuterClass.Metadata {
         return with(MetadataOuterClass.Metadata.newBuilder()) {
             postId = metadata.postIdRef
-            postedBy = metadata.data.postedBy
             addAllResolvedNames(metadata.data.resolvedNames)
             addAllCustomFields(metadata.data.customFields.map {
                 MetadataOuterClass.CustomField.newBuilder().setName(it.name).setValue(it.value).build()

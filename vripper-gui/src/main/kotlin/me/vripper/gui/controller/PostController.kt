@@ -168,7 +168,6 @@ class PostController : Controller() {
             progressCount(post.total, post.done, post.downloaded),
             post.previews,
             post.resolvedNames,
-            post.postedBy,
             post.threadId,
             post.customFields,
             post.actionState.name,

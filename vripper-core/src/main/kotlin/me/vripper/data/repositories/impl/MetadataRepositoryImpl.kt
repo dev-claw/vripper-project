@@ -16,8 +16,10 @@ import java.util.*
 
 internal class MetadataRepositoryImpl : MetadataRepository {
 
+    private val json = Json { ignoreUnknownKeys = true }
+
     override fun save(metadataEntity: MetadataEntity): MetadataEntity {
-        val encoded = Json.encodeToString(metadataEntity.data)
+        val encoded = json.encodeToString(metadataEntity.data)
         val exists = MetadataTable.selectAll().where {
             MetadataTable.postIdRef eq metadataEntity.postIdRef
         }.any()
@@ -54,7 +56,7 @@ internal class MetadataRepositoryImpl : MetadataRepository {
 
     private fun transform(row: ResultRow): MetadataEntity {
         val postEntityId = row[MetadataTable.postIdRef]
-        val data = Json.decodeFromString(row[MetadataTable.data]) as MetadataEntity.Data
+        val data = json.decodeFromString(row[MetadataTable.data]) as MetadataEntity.Data
         return MetadataEntity(postEntityId, data)
     }
 

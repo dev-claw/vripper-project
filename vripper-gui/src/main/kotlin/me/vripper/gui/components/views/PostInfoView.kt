@@ -21,7 +21,7 @@ class PostInfoView : View() {
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val imagesTableView: ImagesTableView by inject()
     private val postModel: PostModel = PostModel(
-        -1, -1, "", 0.0, "", "", 0, 0, "", "", -1, "", "", "", emptyList(), emptyList(), "", 0
+        -1, -1, "", 0.0, "", "", 0, 0, "", "", -1, "", "", "", emptyList(), emptyList(), 0
     )
 
     @Volatile
@@ -50,9 +50,6 @@ class PostInfoView : View() {
                             }
                             field("Author:") {
                                 label(postModel.authorProperty)
-                            }
-                            field("Posted By:") {
-                                label(postModel.postedByProperty)
                             }
                             field("Posted On:") {
                                 label(postModel.postDateProperty)
@@ -121,7 +118,6 @@ class PostInfoView : View() {
                 this.progressCount = ""
                 this.previewList.clear()
                 this.altTitles.clear()
-                this.postedBy = ""
                 this.author = ""
                 this.postDate = ""
                 this.edited = ""
@@ -154,7 +150,6 @@ class PostInfoView : View() {
                     this.progressCount = model.progressCount
                     this.previewList = model.previewList
                     this.altTitles = model.altTitles
-                    this.postedBy = model.postedBy
                     this.author = model.author
                     this.postDate = model.postDate
                     this.edited = model.edited
@@ -185,7 +180,6 @@ class PostInfoView : View() {
                 runLater {
                     if (token != selectionToken) return@runLater
                     postModel.altTitles = FXCollections.observableArrayList(it.data.resolvedNames)
-                    postModel.postedBy = it.data.postedBy
                 }
             }
         }

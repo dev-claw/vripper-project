@@ -24,7 +24,6 @@ class PostModel(
     progressCount: String,
     previewList: List<String>,
     altTitles: List<String>,
-    postedBy: String,
     var vgThreadId: Long,
     customFields: List<CustomField> = emptyList(),
     actionState: String = "",
@@ -77,9 +76,6 @@ class PostModel(
     val altTitlesProperty =
         SimpleListProperty(FXCollections.observableArrayList(altTitles))
     var altTitles: ObservableList<String> by altTitlesProperty
-
-    val postedByProperty = SimpleStringProperty(postedBy)
-    var postedBy: String by postedByProperty
 
     val authorProperty = SimpleStringProperty(author)
     var author: String by authorProperty
