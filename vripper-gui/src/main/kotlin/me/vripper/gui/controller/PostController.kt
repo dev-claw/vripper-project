@@ -80,17 +80,19 @@ class PostController : Controller() {
         GuiErrorReporter.call("posts.startAll") { currentAppEndpointService().restartAll() }
     }
 
-    suspend fun delete(postEntityIdList: List<Long>) {
-        GuiErrorReporter.call("posts.delete") { currentAppEndpointService().remove(postEntityIdList) }
+    suspend fun delete(postEntityIdList: List<Long>, deleteImages: Boolean = false) {
+        GuiErrorReporter.call("posts.delete") {
+            currentAppEndpointService().remove(postEntityIdList, deleteImages)
+        }
     }
 
     suspend fun stop(postEntityIdList: List<Long>) {
         GuiErrorReporter.call("posts.stop") { currentAppEndpointService().stopAll(postEntityIdList) }
     }
 
-    suspend fun clearPosts(): List<Long> {
+    suspend fun clearPosts(deleteImages: Boolean = false): List<Long> {
         return GuiErrorReporter.call("posts.clearCompleted") {
-            currentAppEndpointService().clearCompleted()
+            currentAppEndpointService().clearCompleted(deleteImages)
         }.getOrDefault(emptyList())
     }
 

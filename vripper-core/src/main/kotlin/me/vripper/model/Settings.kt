@@ -1,6 +1,7 @@
 package me.vripper.model
 
 import kotlinx.serialization.Serializable
+import me.vripper.entities.PostProcessingAction
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import java.nio.file.Files
 import kotlin.io.path.pathString
@@ -93,7 +94,12 @@ data class AutomationSettings(
     val scriptArguments: String = "",
     val requiredCustomFields: List<String> = emptyList(),
 ) {
-    fun isActive(): Boolean = enabled && (compress || action != TriggerAction.NONE)
+    fun isActive(): Boolean = enabled && action != TriggerAction.NONE
+
+    fun hasPostProcessing(): Boolean = compress
+
+    fun postProcessingAction(): PostProcessingAction =
+        if (compress) PostProcessingAction.COMPRESS else PostProcessingAction.NONE
 }
 
 enum class AutomationMode {

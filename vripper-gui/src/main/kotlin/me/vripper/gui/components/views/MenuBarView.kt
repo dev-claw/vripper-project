@@ -66,16 +66,17 @@ class MenuBarView : View() {
                 item("Clear", KeyCodeCombination(KeyCode.DELETE, KeyCombination.CONTROL_DOWN)).apply {
                     graphic = FontIcon.of(Feather.TRASH_2)
                     action {
-                        confirm(
+                        confirmWithOption(
                             "",
                             "Confirm removal of finished posts?",
+                            "Also delete the downloaded images from disk",
                             ButtonType.YES,
                             ButtonType.NO,
                             owner = primaryStage,
                             title = "Clean finished posts"
-                        ) {
+                        ) { deleteImages ->
                             coroutineScope.launch {
-                                val clearPosts = async { postController.clearPosts() }.await()
+                                val clearPosts = async { postController.clearPosts(deleteImages) }.await()
                                 runLater {
                                     postsController.removePostsByIds(clearPosts)
                                 }

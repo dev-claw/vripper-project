@@ -99,7 +99,9 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            postController.updatePostActionsFlow.filter { it.postIdRef == postEntityId }.collect { action ->
+            postController.updatePostActionsFlow
+                .filter { it.postIdRef == postEntityId && it.type == me.vripper.entities.PostActionType.TRIGGER }
+                .collect { action ->
                 runLater {
                     postModel.get()?.apply {
                         actionState = action.state.name

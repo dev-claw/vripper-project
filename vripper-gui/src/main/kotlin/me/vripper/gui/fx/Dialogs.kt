@@ -2,6 +2,9 @@ package me.vripper.gui.fx
 
 import javafx.scene.control.Alert
 import javafx.scene.control.ButtonType
+import javafx.scene.control.CheckBox
+import javafx.scene.control.Label
+import javafx.scene.layout.VBox
 import javafx.stage.DirectoryChooser
 import javafx.stage.FileChooser
 import javafx.stage.Window
@@ -33,6 +36,33 @@ fun confirm(
     alert.buttonTypes.setAll(confirmButton, cancelButton)
     alert.showAndWait().ifPresent { button ->
         if (button == confirmButton) actionFn()
+    }
+}
+
+fun confirmWithOption(
+    header: String,
+    content: String = "",
+    optionText: String,
+    confirmButton: ButtonType = ButtonType.OK,
+    cancelButton: ButtonType = ButtonType.CANCEL,
+    owner: Window? = null,
+    title: String? = null,
+    actionFn: (Boolean) -> Unit,
+) {
+    val alert = Alert(Alert.AlertType.CONFIRMATION)
+    alert.title = title
+    alert.headerText = header
+    if (owner != null) alert.initOwner(owner)
+    alert.buttonTypes.setAll(confirmButton, cancelButton)
+    val option = CheckBox(optionText)
+    val box = VBox(10.0)
+    if (content.isNotBlank()) {
+        box.children.add(Label(content).apply { isWrapText = true })
+    }
+    box.children.add(option)
+    alert.dialogPane.content = box
+    alert.showAndWait().ifPresent { button ->
+        if (button == confirmButton) actionFn(option.isSelected)
     }
 }
 

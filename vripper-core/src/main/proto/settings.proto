@@ -58,6 +58,8 @@ message AutomationSettings {
   string scriptPath = 10;
   string scriptArguments = 11;
   repeated string requiredCustomFields = 12;
+  reserved 13;
+  reserved "move";
 }
 
 message Settings {

@@ -36,6 +36,12 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
 
         with(root) {
             form {
+                fieldset("Post-processing") {
+                    field("Compress post folder") {
+                        checkbox { bind(automationSettingsModel.compressProperty) }
+                    }
+                }
+
                 fieldset("Automation") {
                     field("Enable post automation") {
                         checkbox { bind(automationSettingsModel.enabledProperty) }
@@ -51,16 +57,7 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
                             promptText = "Comma-separated field names"
                         }
                     }
-                }
-
-                fieldset("Post-processing") {
-                    field("Compress post folder") {
-                        checkbox { bind(automationSettingsModel.compressProperty) }
-                    }
-                }
-
-                fieldset("Trigger action") {
-                    label("Only the selected action runs. Compression is applied first when enabled.") {
+                    label("Compression runs first under Post-processing. The selected trigger uses the automation attributes below.") {
                         styleClass.add(Styles.TEXT_MUTED)
                     }
                     field("Action") {
@@ -88,7 +85,6 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
                     }
                     moveOverrideField.visibleWhen(automationSettingsModel.actionProperty.isEqualTo(TriggerAction.MOVE))
                     moveOverrideField.managedWhen(automationSettingsModel.actionProperty.isEqualTo(TriggerAction.MOVE))
-
                     val webhookUrlField = field("Webhook URL") {
                         textfield(automationSettingsModel.webhookUrlProperty)
                     }

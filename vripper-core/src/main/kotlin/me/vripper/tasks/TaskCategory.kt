@@ -8,4 +8,5 @@ enum class TaskCategory(private val str: String) {
     SCAN("Scan"),
     THREAD("Thread"),
     AUTOMATION("Automation"),
+    PROCESSING("Processing"),
 }

@@ -4,12 +4,15 @@ import atlantafx.base.theme.Styles
 import javafx.beans.InvalidationListener
 import javafx.beans.binding.Bindings
 import javafx.collections.ListChangeListener
+import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.image.Image
 import javafx.scene.image.ImageView
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyEvent
+import javafx.scene.layout.HBox
+import javafx.scene.layout.Priority
 import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import kotlinx.coroutines.*
@@ -23,6 +26,9 @@ import me.vripper.gui.utils.AppThemeManager
 import me.vripper.gui.utils.ImageCacheManager
 import me.vripper.gui.utils.Preview
 import me.vripper.gui.utils.displayActionState
+import me.vripper.gui.utils.actionStateStyleClass
+import me.vripper.gui.utils.isActionStateVisible
+import me.vripper.gui.utils.ACTION_STATE_STYLE_CLASSES
 import me.vripper.gui.utils.showPostPreviewOnHover
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
@@ -207,6 +213,24 @@ class PostsGridView : View("Posts") {
             textOverrun = OverrunStyle.ELLIPSIS
             style = "-fx-font-size: 0.714em; -fx-opacity: 0.72;"
         }
+        private val automationIcon = FontIcon.of(Feather.ZAP).apply {
+            styleClass.add("vripper-icon-status")
+        }
+        private val automationLabel = Label().apply {
+            textOverrun = OverrunStyle.ELLIPSIS
+            style = "-fx-font-size: 0.714em;"
+        }
+        private val automationBadge = HBox(3.0, automationIcon, automationLabel).apply {
+            alignment = Pos.CENTER
+            padding = Insets(1.0, 6.0, 1.0, 6.0)
+            style = "-fx-background-color: rgba(128,128,128,0.12); -fx-background-radius: 8;"
+            isVisible = false
+            isManaged = false
+        }
+        private val detailsRow = HBox(6.0, detailsLabel, automationBadge).apply {
+            alignment = Pos.CENTER
+            maxWidth = Double.MAX_VALUE
+        }
         private val progressBar = SmoothProgressBar().apply {
             prefHeight = 4.0
             minHeight = 4.0
@@ -221,10 +245,14 @@ class PostsGridView : View("Posts") {
         private val progressListener = InvalidationListener {
             post?.let { progressBar.animateProgress(it.progress) }
         }
+        private val actionStateListener = InvalidationListener {
+            post?.let { updateAutomation(it) }
+        }
 
         init {
             alignment = Pos.TOP_CENTER
-            children.addAll(previewBox, titleLabel, detailsLabel, progressBar)
+            HBox.setHgrow(detailsLabel, Priority.ALWAYS)
+            children.addAll(previewBox, titleLabel, detailsRow, progressBar)
             Tooltip.install(this, tooltip)
             previewBox.showPostPreviewOnHover(preview, isPreviewPopupEnabled) { post }
         }
@@ -259,23 +287,50 @@ class PostsGridView : View("Posts") {
                 Bindings.createStringBinding(
                     {
                         val status = newPost.status.lowercase().replaceFirstChar { it.uppercase() }
-                        val automation = newPost.actionState
-                            .takeIf { it.isNotBlank() && !it.equals("NONE", ignoreCase = true) }
-                            ?.let { "Automation: ${it.displayActionState()}" }
-                        listOfNotNull(status, newPost.progressCount, automation)
+                        listOfNotNull(status, newPost.progressCount)
                             .filter { it.isNotBlank() }
                             .joinToString(" • ")
                     },
                     newPost.statusProperty,
                     newPost.progressCountProperty,
+                )
+            )
+            automationLabel.textProperty().bind(
+                Bindings.createStringBinding(
+                    {
+                        newPost.actionState
+                            .takeIf { it.isActionStateVisible() }
+                            ?.displayActionState()
+                            .orEmpty()
+                    },
                     newPost.actionStateProperty,
                 )
             )
+            automationBadge.visibleProperty().bind(
+                Bindings.createBooleanBinding(
+                    { newPost.actionState.isActionStateVisible() },
+                    newPost.actionStateProperty,
+                )
+            )
+            automationBadge.managedProperty().bind(automationBadge.visibleProperty())
+            newPost.actionStateProperty.addListener(actionStateListener)
+            updateAutomation(newPost)
             progressBar.stopAnimation()
             progressBar.progress = newPost.progress
             newPost.progressProperty.addListener(progressListener)
             tooltip.textProperty().bind(titleLabel.textProperty())
             loadPreview(newPost)
+        }
+
+        private fun updateAutomation(newPost: PostModel) {
+            automationIcon.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
+            automationLabel.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
+            if (!newPost.actionState.isActionStateVisible()) {
+                return
+            }
+            val styleClass = newPost.actionState.actionStateStyleClass()
+            automationIcon.styleClass.add(styleClass)
+            automationLabel.styleClass.add(styleClass)
         }
 
         private fun loadPreview(newPost: PostModel) {
@@ -308,11 +363,18 @@ class PostsGridView : View("Posts") {
             preview.cleanup()
             titleLabel.textProperty().unbind()
             detailsLabel.textProperty().unbind()
+            automationLabel.textProperty().unbind()
+            automationBadge.visibleProperty().unbind()
+            automationBadge.managedProperty().unbind()
             tooltip.textProperty().unbind()
             post?.progressProperty?.removeListener(progressListener)
+            post?.actionStateProperty?.removeListener(actionStateListener)
             progressBar.stopAnimation()
             titleLabel.text = ""
             detailsLabel.text = ""
+            automationLabel.text = ""
+            automationBadge.isVisible = false
+            automationBadge.isManaged = false
             tooltip.text = ""
             imageView.image = null
             imagePlaceholder.isVisible = true

@@ -18,6 +18,10 @@ message Links {
 }
 message IdList {
   repeated int64 ids = 1;
+  bool deleteImages = 2;
+}
+message ClearCompletedRequest {
+  bool deleteImages = 1;
 }
 message Id {
   int64 id = 1;
@@ -65,6 +69,9 @@ message RenameToFirst {
   repeated int64 postIds = 1;
 }
 message PostAction {
+  reserved 8;
+  reserved "targetPath";
+
   int64 id = 1;
   int64 postId = 2;
   string action = 3;
@@ -72,8 +79,10 @@ message PostAction {
   int32 attempts = 5;
   string lastError = 6;
   repeated string missingFields = 7;
-  string targetPath = 8;
   string updatedAt = 9;
+  string type = 10;
+  string artifactPath = 11;
+  string artifactType = 12;
 }
 message PostActions {
   repeated PostAction postActions = 1;
@@ -204,6 +213,7 @@ service EndpointService {
   rpc onUpdateMetadata (EmptyRequest) returns (stream Metadata) {}
   rpc remove (IdList) returns (EmptyResponse) {}
   rpc clearCompleted (EmptyRequest) returns (IdList) {}
+  rpc clearCompletedWithOptions (ClearCompletedRequest) returns (IdList) {}
   rpc rename (Rename) returns (EmptyResponse) {}
   rpc renameToFirst (RenameToFirst) returns (EmptyResponse) {}
   rpc onUpdatePostActions (EmptyRequest) returns (stream PostAction) {}

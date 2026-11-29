@@ -38,6 +38,9 @@ import me.vripper.gui.utils.Preview
 import me.vripper.gui.utils.displayActionState
 import me.vripper.gui.utils.displayLabel
 import me.vripper.gui.utils.displayStatusLabel
+import me.vripper.gui.utils.actionStateStyleClass
+import me.vripper.gui.utils.isActionStateVisible
+import me.vripper.gui.utils.ACTION_STATE_STYLE_CLASSES
 import me.vripper.gui.utils.parseStatus
 import me.vripper.gui.utils.showPostPreviewOnHover
 import org.kordamp.ikonli.feather.Feather
@@ -221,11 +224,21 @@ class PostsListView : View("Posts") {
             textOverrun = OverrunStyle.ELLIPSIS
             style = "-fx-font-size: 0.714em; -fx-opacity: 0.62;"
         }
+        private val automationIcon = FontIcon.of(Feather.ZAP).apply {
+            styleClass.add("vripper-icon-status")
+        }
         private val automationLabel = Label().apply {
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.78;"
+            style = "-fx-font-size: 0.714em;"
         }
-        private val metaRow = HBox(10.0, statusBadge, progressCountLabel, hostsLabel, automationLabel).apply {
+        private val automationBadge = HBox(4.0, automationIcon, automationLabel).apply {
+            alignment = Pos.CENTER_LEFT
+            padding = Insets(2.0, 8.0, 2.0, 8.0)
+            style = "-fx-background-color: rgba(128,128,128,0.12); -fx-background-radius: 10;"
+            isVisible = false
+            isManaged = false
+        }
+        private val metaRow = HBox(10.0, statusBadge, progressCountLabel, hostsLabel, automationBadge).apply {
             alignment = Pos.CENTER_LEFT
         }
         private val pathLabel = Label().apply {
@@ -282,6 +295,9 @@ class PostsListView : View("Posts") {
 
         private val statusListener = InvalidationListener {
             boundItem?.let(::updateStatus)
+        }
+        private val actionStateListener = InvalidationListener {
+            boundItem?.let(::updateAutomation)
         }
         private val progressListener = InvalidationListener {
             boundItem?.let { progressBar.animateProgress(it.progress) }
@@ -342,15 +358,20 @@ class PostsListView : View("Posts") {
                 Bindings.createStringBinding(
                     {
                         item.actionState
-                            .takeIf { it.isNotBlank() && !it.equals("NONE", ignoreCase = true) }
-                            ?.let { "Automation: ${it.displayActionState()}" }
+                            .takeIf { it.isActionStateVisible() }
+                            ?.displayActionState()
                             .orEmpty()
                     },
                     item.actionStateProperty,
                 )
             )
-            automationLabel.visibleProperty().bind(automationLabel.textProperty().isNotEmpty)
-            automationLabel.managedProperty().bind(automationLabel.visibleProperty())
+            automationBadge.visibleProperty().bind(
+                Bindings.createBooleanBinding(
+                    { item.actionState.isActionStateVisible() },
+                    item.actionStateProperty,
+                )
+            )
+            automationBadge.managedProperty().bind(automationBadge.visibleProperty())
             pathLabel.textProperty().bind(
                 Bindings.createStringBinding(
                     { item.folderName.ifBlank { item.path } },
@@ -370,7 +391,9 @@ class PostsListView : View("Posts") {
             titleTooltip.textProperty().bind(titleLabel.textProperty())
             pathTooltip.textProperty().bind(item.pathProperty)
             item.statusProperty.addListener(statusListener)
+            item.actionStateProperty.addListener(actionStateListener)
             updateStatus(item)
+            updateAutomation(item)
             loadThumbnail(item)
             applyRowStyle()
         }
@@ -380,6 +403,7 @@ class PostsListView : View("Posts") {
             thumbnailJob = null
             preview.cleanup()
             boundItem?.statusProperty?.removeListener(statusListener)
+            boundItem?.actionStateProperty?.removeListener(actionStateListener)
             boundItem?.progressProperty?.removeListener(progressListener)
             titleLabel.textProperty().unbind()
             progressCountLabel.textProperty().unbind()
@@ -387,8 +411,8 @@ class PostsListView : View("Posts") {
             hostsLabel.visibleProperty().unbind()
             hostsLabel.managedProperty().unbind()
             automationLabel.textProperty().unbind()
-            automationLabel.visibleProperty().unbind()
-            automationLabel.managedProperty().unbind()
+            automationBadge.visibleProperty().unbind()
+            automationBadge.managedProperty().unbind()
             pathLabel.textProperty().unbind()
             addedOnLabel.textProperty().unbind()
             authorLabel.textProperty().unbind()
@@ -405,8 +429,8 @@ class PostsListView : View("Posts") {
             hostsLabel.isVisible = false
             hostsLabel.isManaged = false
             automationLabel.text = ""
-            automationLabel.isVisible = false
-            automationLabel.isManaged = false
+            automationBadge.isVisible = false
+            automationBadge.isManaged = false
             pathLabel.text = ""
             addedOnLabel.text = ""
             authorLabel.text = ""
@@ -461,6 +485,17 @@ class PostsListView : View("Posts") {
             }
             statusIcon.styleClass.add(styleClass)
             statusLabel.styleClass.add(styleClass)
+        }
+
+        private fun updateAutomation(item: PostModel) {
+            automationIcon.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
+            automationLabel.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
+            if (!item.actionState.isActionStateVisible()) {
+                return
+            }
+            val styleClass = item.actionState.actionStateStyleClass()
+            automationIcon.styleClass.add(styleClass)
+            automationLabel.styleClass.add(styleClass)
         }
 
         private fun applyRowStyle() {

@@ -171,16 +171,17 @@ class PostsTabController : Controller() {
         val targets = selectedPosts.ifEmpty { listOfNotNull(activePost) }
         if (targets.isEmpty()) return
         val ids = targets.map { it.id }
-        confirm(
+        confirmWithOption(
             "",
             "Confirm removal of ${ids.size} post${if (ids.size > 1) "s" else ""}?",
+            "Also delete the downloaded images from disk",
             ButtonType.YES,
             ButtonType.NO,
             owner = FX.primaryStage,
             title = "Remove posts"
-        ) {
+        ) { deleteImages ->
             coroutineScope.launch {
-                postController.delete(ids)
+                postController.delete(ids, deleteImages)
                 runLater {
                     items.items.removeIf { ids.contains(it.id) }
                     requestSort()
@@ -361,6 +362,7 @@ class PostsTabController : Controller() {
         postController.updatePostActionsFlow.let { flow ->
             coroutineScope.launch {
                 flow.collect { action ->
+                    if (action.type != me.vripper.entities.PostActionType.TRIGGER) return@collect
                     runLater {
                         val postModel = items.items.find { it.id == action.postIdRef } ?: return@runLater
                         postModel.actionState = action.state.name

@@ -331,4 +331,62 @@
             <column name="NEWEST_POST_ID" type="INTEGER" defaultValue="0"/>
         </createTable>
     </changeSet>
+    <changeSet author="vripper" id="0018">
+        <sql splitStatements="true" stripComments="true">
+            CREATE TABLE POST_ACTION_NEW (
+                ID INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                POST_ID_REF INTEGER NOT NULL,
+                TYPE TEXT NOT NULL DEFAULT 'TRIGGER',
+                ACTION TEXT NOT NULL,
+                STATE TEXT NOT NULL,
+                ATTEMPTS INTEGER NOT NULL DEFAULT 0,
+                LAST_ERROR TEXT NOT NULL DEFAULT '',
+                MISSING_FIELDS TEXT NOT NULL DEFAULT '',
+                ARTIFACT_PATH TEXT,
+                ARTIFACT_TYPE TEXT,
+                CREATED_AT INTEGER NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UPDATED_AT INTEGER NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT POST_ACTION_POST_ID_REF_POST_ID_FK FOREIGN KEY (POST_ID_REF) REFERENCES POST(ID)
+            );
+
+            INSERT INTO POST_ACTION_NEW (
+                ID, POST_ID_REF, TYPE, ACTION, STATE, ATTEMPTS, LAST_ERROR,
+                MISSING_FIELDS, ARTIFACT_PATH, ARTIFACT_TYPE, CREATED_AT, UPDATED_AT
+            )
+            SELECT
+                a.ID, a.POST_ID_REF, 'TRIGGER', a.ACTION, a.STATE, a.ATTEMPTS, a.LAST_ERROR,
+                a.MISSING_FIELDS, NULL, NULL, a.CREATED_AT, a.UPDATED_AT
+            FROM POST_ACTION a
+            WHERE a.ACTION != 'MOVE'
+              AND EXISTS (SELECT 1 FROM POST p WHERE p.ID = a.POST_ID_REF);
+
+            INSERT INTO POST_ACTION_NEW (
+                POST_ID_REF, TYPE, ACTION, STATE, ATTEMPTS, LAST_ERROR,
+                MISSING_FIELDS, ARTIFACT_PATH, ARTIFACT_TYPE, CREATED_AT, UPDATED_AT
+            )
+            SELECT
+                a.POST_ID_REF,
+                'TRIGGER',
+                'MOVE',
+                CASE
+                    WHEN a.STATE = 'DONE' THEN 'DONE'
+                    WHEN a.STATE = 'FAILED' THEN 'FAILED'
+                    ELSE 'READY'
+                END,
+                a.ATTEMPTS, a.LAST_ERROR, a.MISSING_FIELDS, NULL, NULL,
+                a.CREATED_AT, a.UPDATED_AT
+            FROM POST_ACTION a
+            WHERE a.ACTION = 'MOVE'
+              AND a.STATE IN ('AWAITING_REVIEW', 'READY', 'RUNNING', 'DONE', 'FAILED')
+              AND EXISTS (SELECT 1 FROM POST p WHERE p.ID = a.POST_ID_REF);
+
+            DROP TABLE POST_ACTION;
+
+            ALTER TABLE POST_ACTION_NEW RENAME TO POST_ACTION;
+
+            CREATE INDEX POST_ACTION_STATE_IDX ON POST_ACTION(STATE);
+
+            CREATE UNIQUE INDEX POST_ACTION_POST_ID_REF_TYPE_IDX ON POST_ACTION(POST_ID_REF, TYPE);
+        </sql>
+    </changeSet>
 </databaseChangeLog>

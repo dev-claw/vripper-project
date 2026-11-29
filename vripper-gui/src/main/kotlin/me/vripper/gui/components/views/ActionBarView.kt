@@ -101,16 +101,17 @@ class ActionBarView : View() {
                 contentDisplay = ContentDisplay.GRAPHIC_ONLY
                 tooltip("Clear all finished downloads [Ctrl+Del]")
                 action {
-                    confirm(
+                    confirmWithOption(
                         "",
                         "Confirm removal of finished posts?",
+                        "Also delete the downloaded images from disk",
                         ButtonType.YES,
                         ButtonType.NO,
                         owner = primaryStage,
                         title = "Clean finished posts"
-                    ) {
+                    ) { deleteImages ->
                         coroutineScope.launch {
-                            val clearPosts = async { postController.clearPosts() }.await()
+                            val clearPosts = async { postController.clearPosts(deleteImages) }.await()
                             runLater {
                                 postsController.removePostsByIds(clearPosts)
                             }

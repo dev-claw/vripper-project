@@ -94,18 +94,18 @@ internal class AppEndpointService(
         }
     }
 
-    override suspend fun remove(postEntityIds: List<Long>) {
+    override suspend fun remove(postEntityIds: List<Long>, deleteImages: Boolean) {
         lock.withLock {
             if (postEntityIds.isNotEmpty()) {
                 downloadService.stop(postEntityIds)
             }
-            dataAccessService.removeAllAsync(postEntityIds)
+            dataAccessService.removeAllAsync(postEntityIds, deleteImages)
         }
     }
 
-    override suspend fun clearCompleted(): List<Long> {
+    override suspend fun clearCompleted(deleteImages: Boolean): List<Long> {
         lock.withLock {
-            return dataAccessService.clearCompletedAsync()
+            return dataAccessService.clearCompletedAsync(deleteImages)
         }
     }
 

@@ -8,9 +8,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.ActionState
+import me.vripper.entities.ArtifactType
 import me.vripper.entities.CustomField
 import me.vripper.entities.MetadataEntity
 import me.vripper.entities.PostActionEntity
+import me.vripper.entities.PostActionType
+import me.vripper.entities.PostProcessingAction
+import me.vripper.entities.ProcessingState
 import me.vripper.entities.Status
 import me.vripper.entities.TaskEntity
 import me.vripper.event.ThreadNewPostsEvent
@@ -58,16 +62,25 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         stub.restartAll(IdList.newBuilder().addAllIds(postEntityIds).build())
     }
 
-    override suspend fun remove(postEntityIds: List<Long>) {
-        stub.remove(IdList.newBuilder().addAllIds(postEntityIds).build())
+    override suspend fun remove(postEntityIds: List<Long>, deleteImages: Boolean) {
+        stub.remove(
+            IdList.newBuilder()
+                .addAllIds(postEntityIds)
+                .setDeleteImages(deleteImages)
+                .build()
+        )
     }
 
     override suspend fun stopAll(postEntityIds: List<Long>) {
         stub.stopAll(IdList.newBuilder().addAllIds(postEntityIds).build())
     }
 
-    override suspend fun clearCompleted(): List<Long> {
-        return stub.clearCompleted(EmptyRequest.getDefaultInstance()).idsList
+    override suspend fun clearCompleted(deleteImages: Boolean): List<Long> {
+        return stub.clearCompletedWithOptions(
+            EndpointServiceOuterClass.ClearCompletedRequest.newBuilder()
+                .setDeleteImages(deleteImages)
+                .build()
+        ).idsList
     }
 
     override suspend fun findPost(postEntityId: Long): Post =
@@ -413,7 +426,9 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             enabled = settings.automationSettings.enabled,
             mode = AutomationMode.valueOf(settings.automationSettings.mode.ifBlank { AutomationMode.REVIEW.name }),
             compress = settings.automationSettings.compress,
-            action = TriggerAction.valueOf(settings.automationSettings.action.ifBlank { TriggerAction.NONE.name }),
+            action = runCatching {
+                TriggerAction.valueOf(settings.automationSettings.action.ifBlank { TriggerAction.NONE.name })
+            }.getOrDefault(TriggerAction.NONE),
             moveDestination = settings.automationSettings.moveDestination,
             moveOverride = settings.automationSettings.moveOverride,
             webhookUrl = settings.automationSettings.webhookUrl,
@@ -574,15 +589,42 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     }
 
     private fun mapper(action: EndpointServiceOuterClass.PostAction): PostActionEntity {
+        val type = runCatching { PostActionType.valueOf(action.type) }
+            .getOrDefault(PostActionType.TRIGGER)
         return PostActionEntity(
             id = action.id,
             postIdRef = action.postId,
-            action = TriggerAction.valueOf(action.action.ifBlank { TriggerAction.NONE.name }),
-            state = ActionState.valueOf(action.state.ifBlank { ActionState.NONE.name }),
+            type = type,
+            action = if (type == PostActionType.TRIGGER) {
+                runCatching { TriggerAction.valueOf(action.action.ifBlank { TriggerAction.NONE.name }) }
+                    .getOrDefault(TriggerAction.NONE)
+            } else {
+                TriggerAction.NONE
+            },
+            state = if (type == PostActionType.TRIGGER) {
+                runCatching { ActionState.valueOf(action.state.ifBlank { ActionState.NONE.name }) }
+                    .getOrDefault(ActionState.NONE)
+            } else {
+                ActionState.NONE
+            },
+            processingAction = if (type == PostActionType.POST_PROCESSING) {
+                runCatching { PostProcessingAction.valueOf(action.action) }
+                    .getOrDefault(PostProcessingAction.NONE)
+            } else {
+                PostProcessingAction.NONE
+            },
+            processingState = if (type == PostActionType.POST_PROCESSING) {
+                runCatching { ProcessingState.valueOf(action.state) }
+                    .getOrDefault(ProcessingState.NONE)
+            } else {
+                ProcessingState.NONE
+            },
             attempts = action.attempts,
             lastError = action.lastError,
             missingFields = action.missingFieldsList.toList(),
-            targetPath = action.targetPath,
+            artifactPath = action.artifactPath,
+            artifactType = action.artifactType.takeIf { it.isNotBlank() }
+                ?.let { runCatching { ArtifactType.valueOf(it) }.getOrNull() },
             updatedAt = if (action.updatedAt.isBlank()) java.time.LocalDateTime.now() else LocalDateTime.parse(action.updatedAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
         )
     }

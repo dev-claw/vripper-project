@@ -14,9 +14,9 @@ interface IPostCommandEndpoint {
 
     suspend fun scanLinks(postLinks: String, origin: ScanOrigin = ScanOrigin.GENERIC)
     suspend fun restartAll(postEntityIds: List<Long> = listOf())
-    suspend fun remove(postEntityIds: List<Long>)
+    suspend fun remove(postEntityIds: List<Long>, deleteImages: Boolean = false)
     suspend fun stopAll(postEntityIds: List<Long> = emptyList())
-    suspend fun clearCompleted(): List<Long>
+    suspend fun clearCompleted(deleteImages: Boolean = false): List<Long>
     suspend fun rename(postEntityId: Long, newName: String)
     suspend fun renameToFirst(postEntityIds: List<Long>)
     suspend fun findPostAction(postEntityId: Long): PostActionEntity?

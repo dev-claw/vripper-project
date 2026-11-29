@@ -67,15 +67,18 @@ class PostRestEndpoint : KoinComponent {
 
     @PostMapping("/post/remove")
     @ResponseStatus(value = HttpStatus.OK)
-    fun remove(@RequestBody postIds: List<Long>): List<Long> {
-        runBlocking { appEndpointService.remove(postIds) }
+    fun remove(
+        @RequestBody postIds: List<Long>,
+        @RequestParam(defaultValue = "false") deleteImages: Boolean,
+    ): List<Long> {
+        runBlocking { appEndpointService.remove(postIds, deleteImages) }
         return postIds
     }
 
     @PostMapping("/post/clear/all")
     @ResponseStatus(value = HttpStatus.OK)
-    fun clearAll(): List<Long> {
-        return runBlocking { appEndpointService.clearCompleted() }
+    fun clearAll(@RequestParam(defaultValue = "false") deleteImages: Boolean): List<Long> {
+        return runBlocking { appEndpointService.clearCompleted(deleteImages) }
     }
 
     @GetMapping("/grab/{threadId}")

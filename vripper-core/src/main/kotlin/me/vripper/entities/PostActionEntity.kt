@@ -9,12 +9,16 @@ import java.time.LocalDateTime
 data class PostActionEntity(
     val id: Long = -1,
     val postIdRef: Long,
+    val type: PostActionType = PostActionType.TRIGGER,
     val action: TriggerAction = TriggerAction.NONE,
     val state: ActionState = ActionState.NONE,
+    val processingAction: PostProcessingAction = PostProcessingAction.NONE,
+    val processingState: ProcessingState = ProcessingState.NONE,
     val attempts: Int = 0,
     val lastError: String = "",
     val missingFields: List<String> = emptyList(),
-    val targetPath: String = "",
+    val artifactPath: String = "",
+    val artifactType: ArtifactType? = null,
     @Contextual val createdAt: LocalDateTime = LocalDateTime.now(),
     @Contextual val updatedAt: LocalDateTime = LocalDateTime.now(),
 )

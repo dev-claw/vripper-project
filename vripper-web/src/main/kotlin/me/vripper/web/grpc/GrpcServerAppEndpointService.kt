@@ -135,7 +135,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     }
 
     override suspend fun remove(request: EndpointServiceOuterClass.IdList): EndpointServiceOuterClass.EmptyResponse {
-        appEndpointService.remove(request.idsList)
+        appEndpointService.remove(request.idsList, request.deleteImages)
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
@@ -146,6 +146,12 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
     override suspend fun clearCompleted(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.IdList {
         return EndpointServiceOuterClass.IdList.newBuilder().addAllIds(appEndpointService.clearCompleted()).build()
+    }
+
+    override suspend fun clearCompletedWithOptions(request: EndpointServiceOuterClass.ClearCompletedRequest): EndpointServiceOuterClass.IdList {
+        return EndpointServiceOuterClass.IdList.newBuilder()
+            .addAllIds(appEndpointService.clearCompleted(request.deleteImages))
+            .build()
     }
 
     override suspend fun rename(request: EndpointServiceOuterClass.Rename): EndpointServiceOuterClass.EmptyResponse {
@@ -335,7 +341,9 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     enabled = request.automationSettings.enabled,
                     mode = AutomationMode.valueOf(request.automationSettings.mode.ifBlank { AutomationMode.REVIEW.name }),
                     compress = request.automationSettings.compress,
-                    action = TriggerAction.valueOf(request.automationSettings.action.ifBlank { TriggerAction.NONE.name }),
+                    action = runCatching {
+                        TriggerAction.valueOf(request.automationSettings.action.ifBlank { TriggerAction.NONE.name })
+                    }.getOrDefault(TriggerAction.NONE),
                     moveDestination = request.automationSettings.moveDestination,
                     moveOverride = request.automationSettings.moveOverride,
                     webhookUrl = request.automationSettings.webhookUrl,
@@ -547,12 +555,23 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return with(EndpointServiceOuterClass.PostAction.newBuilder()) {
             id = action.id
             postId = action.postIdRef
-            this.action = action.action.name
-            state = action.state.name
+            type = action.type.name
+            when (action.type) {
+                me.vripper.entities.PostActionType.POST_PROCESSING -> {
+                    this.action = action.processingAction.name
+                    state = action.processingState.name
+                }
+
+                me.vripper.entities.PostActionType.TRIGGER -> {
+                    this.action = action.action.name
+                    state = action.state.name
+                }
+            }
             attempts = action.attempts
             lastError = action.lastError
             addAllMissingFields(action.missingFields)
-            targetPath = action.targetPath
+            artifactPath = action.artifactPath
+            artifactType = action.artifactType?.name ?: ""
             updatedAt = action.updatedAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             build()
         }

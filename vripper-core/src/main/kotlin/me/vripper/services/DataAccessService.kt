@@ -23,6 +23,8 @@ import me.vripper.vgapi.PostItem
 import org.jetbrains.exposed.sql.Transaction
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
 import org.jetbrains.exposed.sql.transactions.transaction
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.pathString
@@ -365,10 +367,10 @@ internal class DataAccessService(
             else -> {
                 post.status = Status.FINISHED
                 updatePost(post)
-                if (settingsService.settings.automationSettings.isActive()) {
-                    eventBus.publishEvent(PostCompletedEvent(post.id))
-                } else if (settingsService.settings.downloadSettings.clearCompleted && automatic) {
-                    remove(listOf(post.id))
+                val automation = settingsService.settings.automationSettings
+                when {
+                    automation.isActive() || automation.hasPostProcessing() -> eventBus.publishEvent(PostCompletedEvent(post.id))
+                    settingsService.settings.downloadSettings.clearCompleted && automatic -> remove(listOf(post.id))
                 }
             }
         }
@@ -378,7 +380,10 @@ internal class DataAccessService(
         return transaction { imageRepository.countByPostEntityIdAndIsError(postEntityId) }
     }
 
-    private fun remove(postEntityIds: List<Long>) {
+    private fun remove(postEntityIds: List<Long>, deleteImages: Boolean = false) {
+        if (deleteImages) {
+            deletePostImages(postEntityIds)
+        }
         writeTransaction {
             postActionRepository.deleteAllByPostIds(postEntityIds)
             metadataRepository.deleteAllByPostEntityId(postEntityIds)
@@ -392,7 +397,10 @@ internal class DataAccessService(
         eventBus.publishEvent(ErrorCountEvent(ErrorCount(countImagesInError())))
     }
 
-    private suspend fun removeAsync(postEntityIds: List<Long>) {
+    private suspend fun removeAsync(postEntityIds: List<Long>, deleteImages: Boolean = false) {
+        if (deleteImages) {
+            deletePostImages(postEntityIds)
+        }
         writeTransactionAsync {
             postActionRepository.deleteAllByPostIds(postEntityIds)
             metadataRepository.deleteAllByPostEntityId(postEntityIds)
@@ -404,6 +412,75 @@ internal class DataAccessService(
         eventBus.publishEvent(PostDeleteEvent(postEntityIds = postEntityIds))
         log.debug("[{}] Publishing event: ErrorCountEvent after post deletion", System.currentTimeMillis())
         eventBus.publishEvent(ErrorCountEvent(ErrorCount(countImagesInErrorAsync())))
+    }
+
+    /**
+     * Deletes the downloaded image files for the given posts. A post folder is
+     * removed only when it becomes empty; any remaining files (metadata,
+     * subtitles, ...) keep the folder in place. The persisted artifact (e.g. a
+     * compressed zip) is removed as well because it contains the same images.
+     */
+    private fun deletePostImages(postEntityIds: List<Long>) {
+        postEntityIds.forEach { postEntityId ->
+            val post = runCatching { findPostByEntityId(postEntityId) }.getOrNull() ?: return@forEach
+            val filenames = runCatching {
+                transaction {
+                    imageRepository.findByPostEntityId(postEntityId)
+                        .map { it.filename }
+                        .filter { it.isNotBlank() }
+                        .toSet()
+                }
+            }.getOrDefault(emptySet())
+            val processing = runCatching { findPostProcessingAction(postEntityId) }.getOrNull()
+            val trigger = runCatching { findPostAction(postEntityId) }.getOrNull()
+            val processingArtifact = processing?.artifactPath
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { Path.of(it) }.getOrNull() }
+            val triggerArtifact = trigger?.artifactPath
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { Path.of(it) }.getOrNull() }
+            val originalFolder = runCatching {
+                Path.of(post.downloadDirectory, post.folderName)
+            }.getOrNull() ?: return@forEach
+            val folders = listOfNotNull(
+                originalFolder,
+                triggerArtifact?.takeIf { trigger?.artifactType == ArtifactType.FOLDER || Files.isDirectory(it) },
+                processingArtifact?.takeIf { processing?.artifactType == ArtifactType.FOLDER || Files.isDirectory(it) },
+            ).distinct()
+            folders.forEach { folder ->
+                when {
+                    Files.isDirectory(folder) -> {
+                        runCatching {
+                            Files.newDirectoryStream(folder).use { stream ->
+                                stream.forEach { path ->
+                                    if (Files.isRegularFile(path) && path.fileName.toString() in filenames) {
+                                        runCatching { Files.deleteIfExists(path) }
+                                    }
+                                }
+                            }
+                        }
+                        runCatching {
+                            val empty = Files.newDirectoryStream(folder).use { !it.iterator().hasNext() }
+                            if (empty) {
+                                Files.deleteIfExists(folder)
+                            }
+                        }
+                    }
+
+                    Files.isRegularFile(folder) -> runCatching { Files.deleteIfExists(folder) }
+                }
+            }
+            listOfNotNull(processingArtifact, triggerArtifact)
+                .distinct()
+                .filter { Files.isRegularFile(it) }
+                .forEach { runCatching { Files.deleteIfExists(it) } }
+            runCatching {
+                Files.deleteIfExists(originalFolder.resolveSibling("${post.folderName}.zip"))
+            }
+            runCatching {
+                Files.deleteIfExists(originalFolder.resolveSibling("${post.folderName}.zip.tmp"))
+            }
+        }
     }
 
     fun removeThread(threadId: Long) {
@@ -418,36 +495,56 @@ internal class DataAccessService(
         eventBus.publishEvent(ThreadDeleteEvent(threadId))
     }
 
-    fun clearCompleted(): List<Long> {
+    fun clearCompleted(deleteImages: Boolean = false): List<Long> {
         val completed = transaction {
             postRepository.findCompleted().filter { isActionTerminal(it) }
         }
-        remove(completed)
+        remove(completed, deleteImages)
         return completed
     }
 
-    suspend fun clearCompletedAsync(): List<Long> {
+    suspend fun clearCompletedAsync(deleteImages: Boolean = false): List<Long> {
         val completed = dbQuery {
             postRepository.findCompleted().filter { isActionTerminal(it) }
         }
-        removeAsync(completed)
+        removeAsync(completed, deleteImages)
         return completed
     }
 
     private fun isActionTerminal(postEntityId: Long): Boolean {
-        val action = postActionRepository.findByPostId(postEntityId) ?: return true
-        return action.state == ActionState.DONE ||
-            action.state == ActionState.FAILED ||
-            action.state == ActionState.SKIPPED ||
-            action.state == ActionState.NONE
+        val automation = settingsService.settings.automationSettings
+        if (automation.hasPostProcessing()) {
+            val processing = postActionRepository.findByPostIdAndType(
+                postEntityId,
+                PostActionType.POST_PROCESSING,
+            )
+            if (processing != null &&
+                processing.processingState != ProcessingState.DONE &&
+                processing.processingState != ProcessingState.FAILED &&
+                processing.processingState != ProcessingState.NONE
+            ) {
+                return false
+            }
+        }
+        if (automation.isActive()) {
+            val trigger = postActionRepository.findByPostIdAndType(
+                postEntityId,
+                PostActionType.TRIGGER,
+            ) ?: return true
+            return trigger.state == ActionState.DONE ||
+                trigger.state == ActionState.FAILED ||
+                trigger.state == ActionState.SKIPPED ||
+                trigger.state == ActionState.NONE
+        }
+        return true
     }
 
-    fun removeAll(postEntityIds: List<Long> = emptyList()) {
-        remove(if (postEntityIds.isNotEmpty()) postEntityIds else findAllPostIds())
+    fun removeAll(postEntityIds: List<Long> = emptyList(), deleteImages: Boolean = false) {
+        remove(if (postEntityIds.isNotEmpty()) postEntityIds else findAllPostIds(), deleteImages)
     }
 
-    suspend fun removeAllAsync(postEntityIds: List<Long> = emptyList()) {
-        removeAsync(if (postEntityIds.isNotEmpty()) postEntityIds else findAllPostIdsAsync())
+    suspend fun removeAllAsync(postEntityIds: List<Long> = emptyList(), deleteImages: Boolean = false) {
+        removeAsync(if (postEntityIds.isNotEmpty()) postEntityIds else findAllPostIdsAsync(), deleteImages)
     }
 
     fun stopImagesByPostEntityIdAndIsNotCompleted(postEntityId: Long) {
@@ -629,11 +726,21 @@ internal class DataAccessService(
     }
 
     fun findPostAction(postEntityId: Long): PostActionEntity? {
-        return transaction { postActionRepository.findByPostId(postEntityId) }
+        return transaction {
+            postActionRepository.findByPostIdAndType(postEntityId, PostActionType.TRIGGER)
+        }
     }
 
     suspend fun findPostActionAsync(postEntityId: Long): PostActionEntity? {
-        return dbQuery { postActionRepository.findByPostId(postEntityId) }
+        return dbQuery {
+            postActionRepository.findByPostIdAndType(postEntityId, PostActionType.TRIGGER)
+        }
+    }
+
+    fun findPostProcessingAction(postEntityId: Long): PostActionEntity? {
+        return transaction {
+            postActionRepository.findByPostIdAndType(postEntityId, PostActionType.POST_PROCESSING)
+        }
     }
 
     fun findAllPostActions(): List<PostActionEntity> {
@@ -654,7 +761,13 @@ internal class DataAccessService(
         return updated
     }
 
-    fun deletePostAction(postEntityId: Long) {
-        writeTransaction { postActionRepository.deleteByPostId(postEntityId) }
+    fun deletePostAction(postEntityId: Long, type: PostActionType? = null) {
+        writeTransaction {
+            if (type == null) {
+                postActionRepository.deleteByPostId(postEntityId)
+            } else {
+                postActionRepository.deleteByPostIdAndType(postEntityId, type)
+            }
+        }
     }
 }
