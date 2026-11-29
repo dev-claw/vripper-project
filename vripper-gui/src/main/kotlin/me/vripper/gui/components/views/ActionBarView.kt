@@ -112,7 +112,7 @@ class ActionBarView : View() {
                         coroutineScope.launch {
                             val clearPosts = async { postController.clearPosts() }.await()
                             runLater {
-                                postsController.removePostsByVgPostId(clearPosts)
+                                postsController.removePostsByIds(clearPosts)
                             }
                         }
                     }

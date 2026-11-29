@@ -64,10 +64,14 @@ internal class MetadataRepositoryImpl : MetadataRepository {
 
     override fun deleteAllByPostEntityId(postEntityIds: List<Long>) {
         val conn = TransactionManager.current().connection.connection as Connection
-        conn.prepareStatement("CREATE TEMPORARY TABLE METADATA_DELETE(POST_ID_REF BIGINT PRIMARY KEY)")
+        conn.prepareStatement("CREATE TEMPORARY TABLE IF NOT EXISTS METADATA_DELETE(POST_ID_REF BIGINT PRIMARY KEY)")
             .use {
                 it.execute()
             }
+
+        conn.prepareStatement("DELETE FROM METADATA_DELETE").use {
+            it.execute()
+        }
 
         conn.prepareStatement("INSERT INTO METADATA_DELETE VALUES ( ? )").use { ps ->
             postEntityIds.forEach {

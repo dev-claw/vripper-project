@@ -148,10 +148,14 @@ internal class ImageRepositoryImpl : ImageRepository {
 
     override fun deleteAllByPostEntityId(postEntityIds: List<Long>) {
         val conn = TransactionManager.current().connection.connection as Connection
-        conn.prepareStatement("CREATE TEMPORARY TABLE IMAGES_DELETE(POST_ID_REF BIGINT PRIMARY KEY)")
+        conn.prepareStatement("CREATE TEMPORARY TABLE IF NOT EXISTS IMAGES_DELETE(POST_ID_REF BIGINT PRIMARY KEY)")
             .use {
                 it.execute()
             }
+
+        conn.prepareStatement("DELETE FROM IMAGES_DELETE").use {
+            it.execute()
+        }
 
         conn.prepareStatement("INSERT INTO IMAGES_DELETE VALUES ( ? )").use { ps ->
             postEntityIds.forEach {

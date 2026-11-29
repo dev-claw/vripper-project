@@ -121,10 +121,14 @@ internal class PostRepositoryImpl :
 
     override fun deleteAll(postEntityIds: List<Long>) {
         val conn = TransactionManager.current().connection.connection as Connection
-        conn.prepareStatement("CREATE TEMPORARY TABLE POSTS_DELETE(ID BIGINT PRIMARY KEY)")
+        conn.prepareStatement("CREATE TEMPORARY TABLE IF NOT EXISTS POSTS_DELETE(ID BIGINT PRIMARY KEY)")
             .use {
                 it.execute()
             }
+
+        conn.prepareStatement("DELETE FROM POSTS_DELETE").use {
+            it.execute()
+        }
 
         conn.prepareStatement("INSERT INTO POSTS_DELETE VALUES ( ? )").use { ps ->
             postEntityIds.forEach {

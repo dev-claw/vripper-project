@@ -145,8 +145,8 @@ class PostsTabController : Controller() {
         }
     }
 
-    fun removePostsByVgPostId(vgPostIds: Collection<Long>) {
-        items.items.removeIf { vgPostIds.contains(it.vgPostId) }
+    fun removePostsByIds(postIds: Collection<Long>) {
+        items.items.removeIf { postIds.contains(it.id) }
         requestSort()
         pruneSelection()
     }
