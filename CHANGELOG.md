@@ -1,5 +1,26 @@
 # Changelog
 
+## [7.2.0](https://github.com/dev-claw/vripper-project/compare/7.1.0...7.2.0) (2026-11-30)
+
+
+### Features
+
+* **core:** configurable log level ([c9eefd0](https://github.com/dev-claw/vripper-project/commit/c9eefd0ba7bb621ea399dadfd374968689817a06))
+* **core:** enhance automation ([96438f7](https://github.com/dev-claw/vripper-project/commit/96438f72123f5bbe9bb58982e44bd86e758e6d70))
+* **core:** limit memory use and optimize image cache ([c9703db](https://github.com/dev-claw/vripper-project/commit/c9703dbeb7315777b3ba6810ae040561b50227dd))
+* **core:** user author instead of postedBy ([556a946](https://github.com/dev-claw/vripper-project/commit/556a946b5ab2c04cc8eb91fde723b76a85e319bf))
+* **web:** update web and web-ui ([a71f98f](https://github.com/dev-claw/vripper-project/commit/a71f98f0cd523bfc3c265b19533fef240cb3beb5))
+* **web:** update web and web-ui ([aeba243](https://github.com/dev-claw/vripper-project/commit/aeba2439ac972824a430acdf5169227233855609))
+
+
+### Bug Fixes
+
+* **core:** clear posts ([c743663](https://github.com/dev-claw/vripper-project/commit/c743663087dc2a813b93677c5b74f95c6398dbaf))
+* **core:** fix concurrency bugs ([5fc89e9](https://github.com/dev-claw/vripper-project/commit/5fc89e9c1e8c86d81e1d5426c155080cd1eed014))
+* **core:** fix download bugs ([5ff6841](https://github.com/dev-claw/vripper-project/commit/5ff6841cc7b652a117e412dcd9a327065e1e4ae1))
+* **core:** fix performance bugs ([4a5b081](https://github.com/dev-claw/vripper-project/commit/4a5b08128ff38c518e0e5e3fcfab6e8b9a0b8b96))
+* **core:** fix performance bugs ([d66336c](https://github.com/dev-claw/vripper-project/commit/d66336c31f804b039991bb710d250d39740139bb))
+
 ## [7.1.0](https://github.com/dev-claw/vripper-project/compare/7.0.0...7.1.0) (2026-11-27)
 
 
