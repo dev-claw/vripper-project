@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,14 +23,13 @@ export interface RenameDialogResult {
 @Component({
   selector: 'app-rename-dialog',
   imports: [
-    CommonModule,
     MatDialogModule,
     MatButtonModule,
     FormsModule,
     MatFormFieldModule,
     MatInputModule,
-    ReactiveFormsModule,
-  ],
+    ReactiveFormsModule
+],
   templateUrl: './rename-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

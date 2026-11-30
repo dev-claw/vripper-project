@@ -1,6 +1,6 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { CommonModule } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,12 +10,11 @@ import { MatInputModule } from '@angular/material/input';
 @Component({
   selector: 'app-scan',
   imports: [
-    CommonModule,
     MatDialogModule,
     MatButtonModule,
     MatInputModule,
-    ReactiveFormsModule,
-  ],
+    ReactiveFormsModule
+],
   templateUrl: './scan.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

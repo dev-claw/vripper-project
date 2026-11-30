@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -9,12 +9,11 @@ import { Thread } from '../domain/thread.model';
 @Component({
   selector: 'app-thread-contextmenu',
   imports: [
-    CommonModule,
     MatCardModule,
     MatListModule,
     MatIconModule,
-    MatDialogModule,
-  ],
+    MatDialogModule
+],
   templateUrl: './thread-contextmenu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

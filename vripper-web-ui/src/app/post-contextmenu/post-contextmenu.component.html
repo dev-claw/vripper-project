@@ -1,27 +1,29 @@
 <mat-card class="mat-elevation-z4">
   <mat-action-list>
-    <mat-list-item
-      *ngIf="
-        (post.status === 'COMPLETE' && post.done / post.total !== 1) ||
-        post.status === 'ERROR' ||
-        post.status === 'STOPPED'
-      "
-      (click)="onPostStart(); close()">
-      <mat-icon matListItemIcon>play_arrow</mat-icon>
-      <div matListItemTitle>
-        {{ post.done / post.total === 0 ? 'Start' : 'Resume' }}
-      </div>
-    </mat-list-item>
-    <mat-list-item
-      *ngIf="
-        post.status === 'DOWNLOADING' ||
-        post.status === 'PARTIAL' ||
-        post.status === 'PENDING'
-      "
-      (click)="onPostStop(); close()">
-      <mat-icon matListItemIcon>pause</mat-icon>
-      <div matListItemTitle>Stop</div>
-    </mat-list-item>
+    @if (
+      (post.status === 'COMPLETE' && post.done / post.total !== 1) ||
+      post.status === 'ERROR' ||
+      post.status === 'STOPPED'
+      ) {
+      <mat-list-item
+        (click)="onPostStart(); close()">
+        <mat-icon matListItemIcon>play_arrow</mat-icon>
+        <div matListItemTitle>
+          {{ post.done / post.total === 0 ? 'Start' : 'Resume' }}
+        </div>
+      </mat-list-item>
+    }
+    @if (
+      post.status === 'DOWNLOADING' ||
+      post.status === 'PARTIAL' ||
+      post.status === 'PENDING'
+      ) {
+      <mat-list-item
+        (click)="onPostStop(); close()">
+        <mat-icon matListItemIcon>pause</mat-icon>
+        <div matListItemTitle>Stop</div>
+      </mat-list-item>
+    }
     <mat-list-item (click)='onPostRename(); close()'>
       <mat-icon matListItemIcon>edit</mat-icon>
       <div matListItemTitle>Rename</div>

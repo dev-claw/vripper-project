@@ -5,7 +5,7 @@ import {
   transition,
   trigger,
 } from '@angular/animations';
-import { CommonModule, NgIf } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,7 +16,7 @@ import { ImageDialogData, ImagesComponent } from '../images/images.component';
 
 @Component({
   selector: 'app-post-contextmenu',
-  imports: [CommonModule, MatCardModule, MatListModule, MatIconModule, NgIf],
+  imports: [MatCardModule, MatListModule, MatIconModule],
   templateUrl: './post-contextmenu.component.html',
   animations: [
     trigger('simpleFadeAnimation', [

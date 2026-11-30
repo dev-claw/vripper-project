@@ -1,6 +1,6 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { CommonModule, NgForOf, NgIf } from '@angular/common';
+
 import { Component, Inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,7 +26,6 @@ import { ApplicationEndpointService } from '../services/application-endpoint.ser
 @Component({
   selector: 'app-settings',
   imports: [
-    CommonModule,
     MatButtonModule,
     MatDialogModule,
     MatCheckboxModule,
@@ -37,11 +36,9 @@ import { ApplicationEndpointService } from '../services/application-endpoint.ser
     MatSelectModule,
     MatTabsModule,
     MatTooltipModule,
-    NgForOf,
-    NgIf,
     ReactiveFormsModule,
-    MatSlideToggleModule,
-  ],
+    MatSlideToggleModule
+],
   templateUrl: './settings.component.html',
   standalone: true,
 })

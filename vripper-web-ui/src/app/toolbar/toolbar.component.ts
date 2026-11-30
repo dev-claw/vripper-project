@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { CommonModule, NgIf } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,9 +23,8 @@ import { ScanComponent } from '../scan/scan.component';
     MatToolbarModule,
     MatTooltipModule,
     MatDialogModule,
-    NgIf,
-    MatDividerModule,
-  ],
+    MatDividerModule
+],
   templateUrl: './toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

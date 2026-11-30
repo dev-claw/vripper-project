@@ -1,4 +1,4 @@
-<ng-container *ngIf="!loading(); else loadingTemplate">
+@if (!loading()) {
   <app-toolbar
     [disableSelected]="noPostSelected()"
     [selectedTab]="tabIndex()"
@@ -14,7 +14,7 @@
     (clearLogs)="onClearLogs()"
     (clearThreads)="onClearThreads()"
     (clearSubscriptions)="onClearSubscriptions()"
-    (refreshSubscriptions)="onRefreshSubscriptions()"></app-toolbar>
+  (refreshSubscriptions)="onRefreshSubscriptions()"></app-toolbar>
   <mat-tab-group (selectedIndexChange)="onTabChange($event)" id="tab-group">
     <mat-tab>
       <ng-template mat-tab-label>
@@ -29,7 +29,7 @@
       <app-download-table
         (selectedPostsChange)='onPostsSelectionChange($event)'
         (selectedPostChange)='onPostSelectionChange($event)'
-        (rowCountChange)="downloadCount.set($event)"></app-download-table>
+      (rowCountChange)="downloadCount.set($event)"></app-download-table>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -42,7 +42,7 @@
         </mat-icon>
       </ng-template>
       <app-thread-table
-        (rowCountChange)="threadCount.set($event)"></app-thread-table>
+      (rowCountChange)="threadCount.set($event)"></app-thread-table>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -55,7 +55,7 @@
         </mat-icon>
       </ng-template>
       <app-subscription-table
-        (rowCountChange)="subscriptionCount.set($event)"></app-subscription-table>
+      (rowCountChange)="subscriptionCount.set($event)"></app-subscription-table>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -69,12 +69,11 @@
       </ng-template>
       <app-log-table
         (rowCountChange)="logCount.set($event)"
-        [clear]="clearLogs"></app-log-table>
+      [clear]="clearLogs"></app-log-table>
     </mat-tab>
   </mat-tab-group>
   <app-status-bar></app-status-bar>
-</ng-container>
-<ng-template #loadingTemplate>
+} @else {
   <div
     class="overlay loading"
     style="
@@ -92,4 +91,4 @@
       <div class="sk-chase-dot"></div>
     </div>
   </div>
-</ng-template>
+}

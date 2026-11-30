@@ -7,15 +7,15 @@
           justify-content: space-between;
           align-items: center;
         "
-      >
+        >
         <button
           mat-icon-button
           matTooltip="Add links"
           (click)="openScanDialog()"
-        >
+          >
           <mat-icon>add</mat-icon>
         </button>
-        <ng-container *ngIf="selectedTab() === 0">
+        @if (selectedTab() === 0) {
           <mat-divider
             [vertical]="true"
             style="height: 20px; flex-grow: 0"
@@ -30,42 +30,42 @@
             [vertical]="true"
             style="height: 20px; flex-grow: 0"
           ></mat-divider>
-          <ng-container *ngIf="handsetPortrait$ | async as handsetPortrait">
+          @if (handsetPortrait$ | async; as handsetPortrait) {
             @if (!handsetPortrait.matches) {
-            <button
-              [disabled]="disableSelected()"
-              (click)="startSelectedClick()"
-              mat-icon-button
-              matTooltip="Start selected"
-            >
-              <mat-icon>play_arrow</mat-icon>
-            </button>
-            <button
-              [disabled]="disableSelected()"
-              (click)="stopSelectedClick()"
-              mat-icon-button
-              matTooltip="Stop selected"
-            >
-              <mat-icon>pause</mat-icon>
-            </button>
-            <button
-              [disabled]="disableSelected()"
-              (click)="renameSelectedClick()"
-              mat-icon-button
-              matTooltip="Rename selected"
-            >
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              [disabled]="disableSelected()"
-              (click)="removeSelectedClick()"
-              mat-icon-button
-              matTooltip="Remove selected"
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
+              <button
+                [disabled]="disableSelected()"
+                (click)="startSelectedClick()"
+                mat-icon-button
+                matTooltip="Start selected"
+                >
+                <mat-icon>play_arrow</mat-icon>
+              </button>
+              <button
+                [disabled]="disableSelected()"
+                (click)="stopSelectedClick()"
+                mat-icon-button
+                matTooltip="Stop selected"
+                >
+                <mat-icon>pause</mat-icon>
+              </button>
+              <button
+                [disabled]="disableSelected()"
+                (click)="renameSelectedClick()"
+                mat-icon-button
+                matTooltip="Rename selected"
+                >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                [disabled]="disableSelected()"
+                (click)="removeSelectedClick()"
+                mat-icon-button
+                matTooltip="Remove selected"
+                >
+                <mat-icon>delete</mat-icon>
+              </button>
             }
-          </ng-container>
+          }
           <mat-divider
             [vertical]="true"
             style="height: 20px; flex-grow: 0"
@@ -74,44 +74,44 @@
             (click)="clearDownloadsClick()"
             mat-icon-button
             matTooltip="Clear completed"
-          >
+            >
             <mat-icon>delete_sweep</mat-icon>
           </button>
-        </ng-container>
-        <ng-container *ngIf="selectedTab() === 1">
+        }
+        @if (selectedTab() === 1) {
           <button
             (click)="clearThreadsClick()"
             mat-icon-button
             matTooltip="Clear Thread Library"
-          >
+            >
             <mat-icon>delete_sweep</mat-icon>
           </button>
-        </ng-container>
-        <ng-container *ngIf="selectedTab() === 2">
+        }
+        @if (selectedTab() === 2) {
           <button
             (click)="refreshSubscriptionsClick()"
             mat-icon-button
             matTooltip="Refresh subscriptions"
-          >
+            >
             <mat-icon>refresh</mat-icon>
           </button>
           <button
             (click)="clearSubscriptionsClick()"
             mat-icon-button
             matTooltip="Clear subscriptions"
-          >
+            >
             <mat-icon>delete_sweep</mat-icon>
           </button>
-        </ng-container>
-        <ng-container *ngIf="selectedTab() === 3">
+        }
+        @if (selectedTab() === 3) {
           <button
             (click)="clearLogsClick()"
             mat-icon-button
             matTooltip="Clear all"
-          >
+            >
             <mat-icon>delete_sweep</mat-icon>
           </button>
-        </ng-container>
+        }
       </div>
       <div>
         <button mat-icon-button matTooltip="Settings" (click)="settingsClick()">
@@ -119,8 +119,8 @@
         </button>
         <!--        <button mat-icon-button matTooltip="About">-->
         <!--          <mat-icon>info</mat-icon>-->
-        <!--        </button>-->
-      </div>
+      <!--        </button>-->
     </div>
-  </mat-toolbar-row>
+  </div>
+</mat-toolbar-row>
 </mat-toolbar>

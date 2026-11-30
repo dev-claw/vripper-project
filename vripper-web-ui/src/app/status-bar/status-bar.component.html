@@ -1,32 +1,35 @@
 <div class="status-bar" style="display: flex; justify-content: space-between">
   <div>
-    <span
-      *ngIf="!(handsetPortrait$ | async)?.matches"
-      style="padding-left: 10px; flex-grow: 1">
-      <ng-container *ngIf="vgUsername$ | async as vgUsername">
-        <span>{{
-          vgUsername.length > 0 ? 'Logged in as: ' + vgUsername : ''
-        }}</span>
-      </ng-container>
-    </span>
+    @if (!(handsetPortrait$ | async)?.matches) {
+      <span
+        style="padding-left: 10px; flex-grow: 1">
+        @if (vgUsername$ | async; as vgUsername) {
+          <span>{{
+            vgUsername.length > 0 ? 'Logged in as: ' + vgUsername : ''
+          }}</span>
+        }
+      </span>
+    }
   </div>
   <div style="display: flex">
-    <span *ngIf="downloadSpeed$ | async as downloadSpeed">{{
-      (downloadSpeed.speed | downloadSpeed) + '/s'
-    }}</span>
-    <ng-container *ngIf="queueState$ | async as queueState">
-      <ng-container *ngIf="!(handsetPortrait$ | async)?.matches">
+    @if (downloadSpeed$ | async; as downloadSpeed) {
+      <span>{{
+        (downloadSpeed.speed | downloadSpeed) + '/s'
+      }}</span>
+    }
+    @if (queueState$ | async; as queueState) {
+      @if (!(handsetPortrait$ | async)?.matches) {
         <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
         <span>Downloading: {{ queueState.running }}</span>
         <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
         <span>Pending: {{ queueState.remaining }}</span>
-      </ng-container>
-    </ng-container>
-    <ng-container *ngIf="errorCount$ | async as errorCount">
-      <ng-container *ngIf="!(handsetPortrait$ | async)?.matches">
+      }
+    }
+    @if (errorCount$ | async; as errorCount) {
+      @if (!(handsetPortrait$ | async)?.matches) {
         <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
         <span style="padding-right: 10px">Error: {{ errorCount.count }}</span>
-      </ng-container>
-    </ng-container>
+      }
+    }
   </div>
 </div>

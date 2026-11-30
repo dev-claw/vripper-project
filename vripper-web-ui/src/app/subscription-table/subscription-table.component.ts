@@ -1,5 +1,5 @@
 import { DataSource } from '@angular/cdk/collections';
-import { CommonModule } from '@angular/common';
+
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,12 +23,11 @@ import {
 @Component({
   selector: 'app-subscription-table',
   imports: [
-    CommonModule,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
-    MatTableModule,
-  ],
+    MatTableModule
+],
   templateUrl: './subscription-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

@@ -1,4 +1,4 @@
-import { CommonModule, NgIf } from '@angular/common';
+
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,7 +39,6 @@ import { ToolbarComponent } from './toolbar/toolbar.component';
 @Component({
   selector: 'app-root',
   imports: [
-    CommonModule,
     MatTabsModule,
     MatIconModule,
     MatBadgeModule,
@@ -49,9 +48,8 @@ import { ToolbarComponent } from './toolbar/toolbar.component';
     LogTableComponent,
     ToolbarComponent,
     MatDialogModule,
-    NgIf,
-    StatusBarComponent,
-  ],
+    StatusBarComponent
+],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,

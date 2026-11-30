@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { CommonModule, NgIf } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { DownloadSpeedPipe } from '../pipes/download-speed.pipe';
@@ -7,7 +7,7 @@ import { ApplicationEndpointService } from '../services/application-endpoint.ser
 
 @Component({
   selector: 'app-status-bar',
-  imports: [CommonModule, NgIf, MatDividerModule, DownloadSpeedPipe],
+  imports: [CommonModule, MatDividerModule, DownloadSpeedPipe],
   templateUrl: './status-bar.component.html',
   styleUrls: ['./status-bar.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
