@@ -1,0 +1,50 @@
+.settings-content {
+  min-width: 50vw;
+  min-height: 50vh;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+}
+
+.settings-group legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-group mat-form-field {
+  width: 100%;
+}
+
+.settings-inline {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.settings-toggle {
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+
+.settings-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(0, 0, 0, 0.08);
+}
