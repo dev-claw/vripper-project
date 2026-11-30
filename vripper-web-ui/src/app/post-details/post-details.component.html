@@ -1,0 +1,175 @@
+<h2 mat-dialog-title>Post overview</h2>
+<mat-dialog-content class="overview">
+  @if (post(); as post) {
+    <aside class="overview-side">
+      <h3>General</h3>
+      <dl class="details">
+        @if (post.url) {
+          <dt>Post link</dt>
+          <dd><a [href]="post.url" target="_blank" rel="noopener">{{ post.url }}</a></dd>
+        }
+        <dt>Author</dt>
+        <dd>{{ post.author || '—' }}</dd>
+        <dt>Title</dt>
+        <dd>{{ post.postTitle }}</dd>
+        <dt>More titles</dt>
+        <dd>{{ post.resolvedNames?.join(', ') || '—' }}</dd>
+        <dt>Status</dt>
+        <dd>{{ statusLabel(post.status) }}</dd>
+        <dt>Path</dt>
+        <dd>{{ post.downloadFolder }}</dd>
+        <dt>Total</dt>
+        <dd>{{ totalFormatter(post.done, post.total, post.downloaded) }}</dd>
+        <dt>Hosts</dt>
+        <dd>{{ post.hosts?.join(', ') || '—' }}</dd>
+        <dt>Added on</dt>
+        <dd>{{ post.addedOn || '—' }}</dd>
+      </dl>
+
+      <div class="overview-actions">
+        <button mat-flat-button color="primary" (click)="start()">
+          <mat-icon>play_arrow</mat-icon>
+          Start
+        </button>
+        <button mat-stroked-button (click)="stop()">
+          <mat-icon>pause</mat-icon>
+          Stop
+        </button>
+      </div>
+
+      <mat-divider></mat-divider>
+
+      <h3>Automation</h3>
+      <dl class="details">
+        <dt>Automation</dt>
+        <dd>{{ actionState(post) }}</dd>
+        <dt>Missing fields</dt>
+        <dd>{{ post.missingFields?.length ? post.missingFields?.join(', ') : 'None' }}</dd>
+        @if (post.actionError) {
+          <dt>Action error</dt>
+          <dd>{{ post.actionError }}</dd>
+        }
+      </dl>
+
+      <mat-form-field appearance="outline" class="custom-fields">
+        <mat-label>Custom fields</mat-label>
+        <textarea
+          matInput
+          rows="4"
+          placeholder="name=value, one per line"
+          [value]="customFieldsText()"
+          (input)="customFieldsText.set($any($event.target).value)"></textarea>
+      </mat-form-field>
+
+      <div class="overview-actions wrap">
+        <button mat-stroked-button (click)="saveFields()">
+          <mat-icon>save</mat-icon>
+          Save fields
+        </button>
+        <button mat-stroked-button (click)="runAction()">
+          <mat-icon>bolt</mat-icon>
+          Run action
+        </button>
+        <button mat-stroked-button (click)="retryAction()">
+          <mat-icon>refresh</mat-icon>
+          Retry
+        </button>
+        <button mat-stroked-button (click)="skipAction()">
+          <mat-icon>skip_next</mat-icon>
+          Skip
+        </button>
+      </div>
+    </aside>
+
+    <section class="overview-main">
+      <div class="overview-toolbar">
+        <mat-button-toggle-group
+          [value]="layout()"
+          (change)="setLayout($event.value)"
+          hideSingleSelectionIndicator>
+          <mat-button-toggle value="GRID">
+            <mat-icon>grid_view</mat-icon>
+            Grid
+          </mat-button-toggle>
+          <mat-button-toggle value="LIST">
+            <mat-icon>view_list</mat-icon>
+            List
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+        <span>{{ orderedImages().length }} images</span>
+      </div>
+
+      @if (layout() === 'GRID') {
+        <div class="image-grid">
+          @for (image of orderedImages(); track image.id) {
+            <div
+              class="image-tile"
+              [title]="image.filename || image.url"
+              (dblclick)="openImage(image)">
+              <div class="image-tile-thumb">
+                @if (image.thumbUrl) {
+                  <img
+                    [src]="image.thumbUrl"
+                    [alt]="image.filename"
+                    loading="lazy" />
+                }
+                @if (remaining(image) > 0.01) {
+                  <div
+                    class="tile-shade"
+                    [style.width.%]="remaining(image)"></div>
+                }
+              </div>
+              <div class="tile-bar">
+                <mat-icon
+                  [matTooltip]="statusLabel(image.status)"
+                  color="primary">{{ statusIcon(image.status) }}</mat-icon>
+                <span>{{ image.index + 1 }}</span>
+              </div>
+            </div>
+          } @empty {
+            <p>No images in this post.</p>
+          }
+        </div>
+      } @else {
+        <div class="image-list">
+          @for (image of orderedImages(); track image.id) {
+            <div
+              class="image-list-row"
+              [title]="image.filename || image.url"
+              (dblclick)="openImage(image)">
+              <div class="image-list-thumb">
+                @if (image.thumbUrl) {
+                  <img
+                    [src]="image.thumbUrl"
+                    [alt]="image.filename"
+                    loading="lazy" />
+                }
+              </div>
+              <div class="image-list-body">
+                <div class="image-list-title">
+                  {{ image.filename || image.url }}
+                </div>
+                <div class="image-list-meta">
+                  <mat-icon
+                    [matTooltip]="statusLabel(image.status)"
+                    color="primary">{{ statusIcon(image.status) }}</mat-icon>
+                  <span>{{ image.index + 1 }}</span>
+                </div>
+                <mat-progress-bar
+                  [value]="progress(image.downloaded, image.size)"
+                  mode="determinate"></mat-progress-bar>
+              </div>
+            </div>
+          } @empty {
+            <p>No images in this post.</p>
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <p>This post is no longer available.</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-flat-button mat-dialog-close cdkFocusInitial>Close</button>
+</mat-dialog-actions>

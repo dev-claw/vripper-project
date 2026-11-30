@@ -1,20 +1,25 @@
 @if (!loading()) {
+  <div
+    style="display: flex; flex-direction: column; height: 100vh"
+    (dragover)="onDragOver($event)"
+    (drop)="onDrop($event)">
   <app-toolbar
     [disableSelected]="noPostSelected()"
     [selectedTab]="tabIndex()"
     (links)="onLinks($event)"
     (settings)="onSettings()"
+    (about)="onAbout()"
     (startDownload)="onStartDownload()"
     (stopDownload)="onStopDownload()"
     (startSelected)="onStartSelected()"
     (stopSelected)="onStopSelected()"
     (deleteSelected)="onDeleteSelected()"
-    (renameSelected)='onRenameSelected()'
+    (renameSelected)="onRenameSelected()"
     (clearDownload)="onClearDownloads()"
     (clearLogs)="onClearLogs()"
     (clearThreads)="onClearThreads()"
     (clearSubscriptions)="onClearSubscriptions()"
-  (refreshSubscriptions)="onRefreshSubscriptions()"></app-toolbar>
+    (refreshSubscriptions)="onRefreshSubscriptions()"></app-toolbar>
   <mat-tab-group (selectedIndexChange)="onTabChange($event)" id="tab-group">
     <mat-tab>
       <ng-template mat-tab-label>
@@ -22,14 +27,12 @@
         <mat-icon
           [matBadgeHidden]="downloadCount() < 1"
           [matBadge]="downloadCount()"
-          class="icon"
-          >photo_album
+          class="icon">photo_album
         </mat-icon>
       </ng-template>
       <app-download-table
-        (selectedPostsChange)='onPostsSelectionChange($event)'
-        (selectedPostChange)='onPostSelectionChange($event)'
-      (rowCountChange)="downloadCount.set($event)"></app-download-table>
+        (selectedPostsChange)="onPostsSelectionChange($event)"
+        (selectedPostChange)="onPostSelectionChange($event)"></app-download-table>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -37,12 +40,10 @@
         <mat-icon
           [matBadgeHidden]="threadCount() < 1"
           [matBadge]="threadCount()"
-          class="icon"
-          >link
+          class="icon">link
         </mat-icon>
       </ng-template>
-      <app-thread-table
-      (rowCountChange)="threadCount.set($event)"></app-thread-table>
+      <app-thread-table></app-thread-table>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -50,12 +51,21 @@
         <mat-icon
           [matBadgeHidden]="subscriptionCount() < 1"
           [matBadge]="subscriptionCount()"
-          class="icon"
-          >subscriptions
+          class="icon">subscriptions
         </mat-icon>
       </ng-template>
-      <app-subscription-table
-      (rowCountChange)="subscriptionCount.set($event)"></app-subscription-table>
+      <app-subscription-table></app-subscription-table>
+    </mat-tab>
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span>Tasks</span>
+        <mat-icon
+          [matBadgeHidden]="taskCount() < 1"
+          [matBadge]="taskCount()"
+          class="icon">activity
+        </mat-icon>
+      </ng-template>
+      <app-tasks></app-tasks>
     </mat-tab>
     <mat-tab>
       <ng-template mat-tab-label>
@@ -63,16 +73,14 @@
         <mat-icon
           [matBadgeHidden]="logCount() < 1"
           [matBadge]="logCount()"
-          class="icon"
-          >grid_on
+          class="icon">grid_on
         </mat-icon>
       </ng-template>
-      <app-log-table
-        (rowCountChange)="logCount.set($event)"
-      [clear]="clearLogs"></app-log-table>
+      <app-log-table></app-log-table>
     </mat-tab>
   </mat-tab-group>
   <app-status-bar></app-status-bar>
+  </div>
 } @else {
   <div
     class="overlay loading"

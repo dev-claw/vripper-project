@@ -1,0 +1,9 @@
+<div class="hover-preview" [class.single]="items().length === 1">
+  @for (item of items(); track $index) {
+    <img
+      [src]="item.url"
+      (error)="fallback($event, item)"
+      alt="Preview"
+      referrerpolicy="no-referrer" />
+  }
+</div>

@@ -4,6 +4,10 @@
       <mat-icon matListItemIcon>check_box</mat-icon>
       <div matListItemTitle>Select posts</div>
     </mat-list-item>
+    <mat-list-item (click)="onThreadOpenLink(); close()">
+      <mat-icon matListItemIcon>open_in_new</mat-icon>
+      <div matListItemTitle>Open link</div>
+    </mat-list-item>
     <mat-list-item (click)="onThreadDelete(); close()">
       <mat-icon matListItemIcon>delete</mat-icon>
       <div matListItemTitle>Remove</div>

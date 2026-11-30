@@ -1,17 +1,21 @@
-export class Thread {
-  constructor(
-    public link: string,
-    public title: string,
-    public threadId: number,
-    public total: number,
-    public forum: string = '',
-    public starter: string = '',
-    public lastPost: string = '',
-    public lastPoster: string = '',
-    public replyCount: number = 0,
-    public views: number = 0,
-    public newestPostId: number = 0,
-    public sticky: boolean = false,
-    public open: boolean = true
-  ) {}
+export interface Thread {
+  id: number;
+  title: string;
+  link: string;
+  threadId: number;
+  total: number;
+  forumId: number;
+  forum: string;
+  prefixId: string;
+  starter: string;
+  starterId: number;
+  created: string;
+  lastPost: string;
+  lastPostId: number;
+  lastPoster: string;
+  replyCount: number;
+  views: number;
+  open: boolean;
+  sticky: boolean;
+  newestPostId: number;
 }

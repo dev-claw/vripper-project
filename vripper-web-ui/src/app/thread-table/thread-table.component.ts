@@ -1,4 +1,3 @@
-import { DataSource, SelectionModel } from '@angular/cdk/collections';
 import {
   Overlay,
   OverlayModule,
@@ -10,8 +9,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ComponentRef,
-  EventEmitter,
-  Output,
+  computed,
+  inject,
+  output,
   signal,
 } from '@angular/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -21,14 +21,13 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { BehaviorSubject, Observable, Subscription, take } from 'rxjs';
+import { take } from 'rxjs';
 import {
   ConfirmComponent,
   ConfirmDialogData,
 } from '../confirm/confirm.component';
-import { ThreadRow } from '../domain/thread-row.model';
 import { Thread } from '../domain/thread.model';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
 import { ThreadContextmenuComponent } from '../thread-contextmenu/thread-contextmenu.component';
@@ -36,7 +35,6 @@ import {
   ThreadDialogData,
   ThreadSelectionComponent,
 } from '../thread-selection/thread-selection.component';
-import { isDisplayed } from '../utils/utils';
 
 @Component({
   selector: 'app-thread-table',
@@ -47,7 +45,7 @@ import { isDisplayed } from '../utils/utils';
     MatDialogModule,
     MatCheckboxModule,
     MatIconModule,
-    MatProgressBarModule,
+    MatInputModule,
     MatTableModule,
   ],
   templateUrl: './thread-table.component.html',
@@ -55,58 +53,103 @@ import { isDisplayed } from '../utils/utils';
   standalone: true,
 })
 export class ThreadTableComponent {
-  dataSource = new ThreadDataSource(this.applicationEndpoint);
-  displayedColumns: string[] = ['title', 'link', 'total', 'forum', 'starter', 'lastPost', 'lastPoster', 'replyCount', 'views'];
-  selection = new SelectionModel<ThreadRow>(
-    true,
-    [],
-    true,
-    (a, b) => a.link === b.link
-  );
-  isDisplayed = isDisplayed;
-  @Output()
-  rowCountChange = new EventEmitter<number>();
-  @Output()
-  selectedChange = new EventEmitter<Thread[]>();
-  columnsToDisplay = signal([...this.displayedColumns]);
+  private readonly endpoint = inject(ApplicationEndpointService);
+  private readonly overlayPositionBuilder = inject(OverlayPositionBuilder);
+  private readonly overlay = inject(Overlay);
+  private readonly dialog = inject(MatDialog);
 
-  constructor(
-    private applicationEndpoint: ApplicationEndpointService,
-    private overlayPositionBuilder: OverlayPositionBuilder,
-    private overlay: Overlay,
-    private dialog: MatDialog
-  ) {
-    this.dataSource._dataStream.subscribe((v) =>
-      this.rowCountChange.emit(v.length)
-    );
-    this.selection.changed.subscribe(() =>
-      this.selectedChange.emit(this.selection.selected)
-    );
-  }
+  readonly selectedChange = output<Thread[]>();
+  readonly search = signal('');
+  readonly selectedIds = signal<ReadonlySet<number>>(new Set());
+  readonly displayedColumns = [
+    'title',
+    'link',
+    'total',
+    'forum',
+    'starter',
+    'lastPost',
+    'lastPoster',
+    'replyCount',
+    'views',
+  ];
 
-  onRowDoubleClicked(row: ThreadRow) {
-    const data: ThreadDialogData = { threadId: row.threadId };
-    this.dialog.open(ThreadSelectionComponent, {
-      data,
-      maxWidth: '100vw',
-      maxHeight: '100vh',
-      width: '80vw',
-      height: '80vh',
+  readonly filteredThreads = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    return this.endpoint.threads().filter((thread) => {
+      if (!query) {
+        return true;
+      }
+      return [
+        thread.title,
+        thread.link,
+        String(thread.threadId),
+        thread.forum,
+        thread.starter,
+        thread.lastPoster,
+      ].some((value) => value?.toLowerCase().includes(query));
     });
+  });
+
+  readonly selectedThreads = computed(() => {
+    const ids = this.selectedIds();
+    return this.endpoint.threads().filter((thread) => ids.has(thread.threadId));
+  });
+
+  readonly allSelected = computed(
+    () =>
+      this.filteredThreads().length > 0 &&
+      this.filteredThreads().every((thread) =>
+        this.selectedIds().has(thread.threadId)
+      )
+  );
+
+  readonly someSelected = computed(
+    () =>
+      this.filteredThreads().some((thread) =>
+        this.selectedIds().has(thread.threadId)
+      ) && !this.allSelected()
+  );
+
+  isSelected(thread: Thread): boolean {
+    return this.selectedIds().has(thread.threadId);
   }
 
-  onClick(row: ThreadRow) {
-    this.selection.clear();
-    this.selection.select(row);
+  onSearch(value: string) {
+    this.search.set(value);
   }
 
-  onContextMenu(mouseEvent: MouseEvent, row: ThreadRow) {
-    mouseEvent.preventDefault();
-    if (this.selection.selected.length > 1) {
-      this.selection.select(row);
+  onClick(thread: Thread, event: MouseEvent) {
+    if (!event.ctrlKey) {
+      this.updateSelection(new Set([thread.threadId]));
+      return;
+    }
+    const selected = new Set(this.selectedIds());
+    if (selected.has(thread.threadId)) {
+      selected.delete(thread.threadId);
     } else {
-      this.selection.clear();
-      this.selection.select(row);
+      selected.add(thread.threadId);
+    }
+    this.updateSelection(selected);
+  }
+
+  toggleAllRows() {
+    if (this.allSelected()) {
+      this.updateSelection(new Set());
+    } else {
+      this.updateSelection(
+        new Set(this.filteredThreads().map((thread) => thread.threadId))
+      );
+    }
+  }
+
+  onRowDoubleClicked(thread: Thread) {
+    this.openSelection(thread);
+  }
+
+  onContextMenu(mouseEvent: MouseEvent, thread: Thread) {
+    mouseEvent.preventDefault();
+    if (!this.selectedIds().has(thread.threadId)) {
+      this.updateSelection(new Set([thread.threadId]));
     }
     const positionStrategy = this.overlayPositionBuilder
       .flexibleConnectedTo({ x: mouseEvent.x, y: mouseEvent.y })
@@ -126,157 +169,59 @@ export class ThreadTableComponent {
           overlayY: 'bottom',
         },
       ]);
-    const threadContextMenuOverlayRef = this.overlay.create({
-      positionStrategy,
-    });
-    const threadContextMenuPortal = new ComponentPortal(
-      ThreadContextmenuComponent
+    const overlayRef = this.overlay.create({ positionStrategy });
+    const ref: ComponentRef<ThreadContextmenuComponent> = overlayRef.attach(
+      new ComponentPortal(ThreadContextmenuComponent)
     );
-    const ref: ComponentRef<ThreadContextmenuComponent> =
-      threadContextMenuOverlayRef.attach(threadContextMenuPortal);
-    ref.instance.thread = row as ThreadRow;
-
+    ref.instance.thread = thread;
     ref.instance.close = () => {
-      threadContextMenuOverlayRef?.detach();
-      threadContextMenuOverlayRef?.dispose();
+      overlayRef.detach();
+      overlayRef.dispose();
       ref.destroy();
     };
-
-    ref.instance.onThreadSelection = () => {
-      const data: ThreadDialogData = { threadId: row.threadId };
-      this.dialog.open(ThreadSelectionComponent, {
-        data,
-        maxWidth: '100vw',
-        maxHeight: '100vh',
-        width: '80vw',
-        height: '80vh',
-      });
-    };
-
-    ref.instance.onThreadDelete = () => {
-      const dialog: MatDialogRef<ConfirmComponent, ConfirmDialogData> =
-        this.dialog.open<ConfirmComponent, ConfirmDialogData>(
-          ConfirmComponent,
-          {
-            data: {
-              message: `Confirm removal of ${
-                this.selection.selected.length
-              } post${this.selection.selected.length > 1 ? 's' : ''}`,
-              confirmCallback: () => {
-                this.applicationEndpoint
-                  .deleteThreads(this.selection.selected)
-                  .subscribe(() => dialog.close());
-              },
-            },
-          }
-        );
-    };
-
-    threadContextMenuOverlayRef
+    ref.instance.onThreadSelection = () => this.openSelection(thread);
+    ref.instance.onThreadOpenLink = () => window.open(thread.link, '_blank');
+    ref.instance.onThreadDelete = () => this.deleteSelected();
+    ref.changeDetectorRef.detectChanges();
+    overlayRef
       .outsidePointerEvents()
       .pipe(take(1))
-      .subscribe(() => {
-        threadContextMenuOverlayRef?.detach();
-        threadContextMenuOverlayRef?.dispose();
-        ref.destroy();
+      .subscribe(() => ref.instance.close());
+  }
+
+  private updateSelection(ids: Set<number>) {
+    this.selectedIds.set(ids);
+    this.selectedChange.emit(
+      this.endpoint
+        .threads()
+        .filter((thread) => ids.has(thread.threadId))
+    );
+  }
+
+  private openSelection(thread: Thread) {
+    const data: ThreadDialogData = { threadId: thread.threadId };
+    this.dialog.open(ThreadSelectionComponent, {
+      data,
+      maxWidth: '100vw',
+      maxHeight: '100vh',
+      width: '80vw',
+      height: '80vh',
+    });
+  }
+
+  private deleteSelected() {
+    const threads = this.selectedThreads();
+    const dialog: MatDialogRef<ConfirmComponent, ConfirmDialogData> =
+      this.dialog.open<ConfirmComponent, ConfirmDialogData>(ConfirmComponent, {
+        data: {
+          message: `Confirm removal of ${threads.length} thread${
+            threads.length > 1 ? 's' : ''
+          }`,
+          confirmCallback: () =>
+            this.endpoint
+              .deleteThreads(threads)
+              .subscribe(() => dialog.close()),
+        },
       });
-  }
-
-  /** Whether the number of selected elements matches the total number of rows. */
-  isAllSelected() {
-    const numSelected = this.selection.selected.length;
-    const numRows = this.dataSource._dataStream.value.length;
-    return numSelected === numRows;
-  }
-
-  /** Selects all rows if they are not all selected; otherwise clear selection. */
-  toggleAllRows() {
-    if (this.isAllSelected()) {
-      this.selection.clear();
-      return;
-    }
-
-    this.selection.select(...this.dataSource._dataStream.value);
-  }
-
-  /** The label for the checkbox on the passed row */
-  checkboxLabel(row?: ThreadRow): string {
-    if (!row) {
-      return `${this.isAllSelected() ? 'deselect' : 'select'} all`;
-    }
-    return `${this.selection.isSelected(row) ? 'deselect' : 'select'} row ${
-      row.link
-    }`;
-  }
-
-  disableForRows(event: MouseEvent) {
-    const target = event.target as HTMLElement;
-    const element = document
-      .getElementById('thread-grid')
-      ?.getElementsByClassName('ag-center-cols-container')
-      ?.item(0) as HTMLElement;
-    if (element.contains(target)) {
-      event.preventDefault();
-    }
-  }
-}
-
-class ThreadDataSource extends DataSource<Thread> {
-  subscriptions: Subscription[] = [];
-  _dataStream = new BehaviorSubject<Thread[]>([]);
-
-  constructor(private applicationEndpoint: ApplicationEndpointService) {
-    super();
-  }
-
-  connect(): Observable<Thread[]> {
-    this.subscriptions.push(
-      this.applicationEndpoint.threads$.subscribe((newThreads: Thread[]) => {
-        newThreads.forEach((thread) => {
-          const rowNode = this._dataStream.value.find(
-            (d) => d.link === thread.link
-          );
-          if (rowNode == null) {
-            this._dataStream.next([
-              ...this._dataStream.value,
-              new ThreadRow(
-                thread.link,
-                thread.title,
-                thread.threadId,
-                thread.total,
-                thread.forum,
-                thread.starter,
-                thread.lastPost,
-                thread.lastPoster,
-                thread.replyCount,
-                thread.views,
-                thread.newestPostId,
-                thread.sticky,
-                thread.open
-              ),
-            ]);
-          } else {
-            Object.assign(rowNode, thread);
-          }
-        });
-      })
-    );
-    this.subscriptions.push(
-      this.applicationEndpoint.threadRemove$.subscribe((e: number) => {
-        this._dataStream.next([
-          ...this._dataStream.value.filter((v) => v.threadId !== e),
-        ]);
-      })
-    );
-    this.subscriptions.push(
-      this.applicationEndpoint.threadRemoveAll$.subscribe(() => {
-        this._dataStream.next([]);
-      })
-    );
-    return this._dataStream.asObservable();
-  }
-
-  disconnect(): void {
-    this.subscriptions.forEach((e) => e.unsubscribe());
   }
 }

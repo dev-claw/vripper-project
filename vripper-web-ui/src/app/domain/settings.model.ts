@@ -1,8 +1,15 @@
+export type LogLevel = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'OFF';
+export type AutomationMode = 'AUTO' | 'REVIEW';
+export type TriggerAction = 'NONE' | 'MOVE' | 'WEBHOOK' | 'SCRIPT';
+export type WebhookMethod = 'GET' | 'POST';
+
 export interface Settings {
   connectionSettings: ConnectionSettings;
   downloadSettings: DownloadSettings;
   viperSettings: ViperSettings;
   systemSettings: SystemSettings;
+  hostSettings: Record<string, Record<string, string>>;
+  automationSettings: AutomationSettings;
 }
 
 export interface ConnectionSettings {
@@ -34,6 +41,7 @@ export interface ViperSettings {
   fetchMetadata: boolean;
   watchSubscriptions: boolean;
   watchIntervalMinutes: number;
+  watchThreads: boolean;
 }
 
 export interface SystemSettings {
@@ -41,4 +49,20 @@ export interface SystemSettings {
   maxEventLog: number;
   enableClipboardMonitoring: boolean;
   clipboardPollingRate: number;
+  logLevel: LogLevel;
+}
+
+export interface AutomationSettings {
+  enabled: boolean;
+  mode: AutomationMode;
+  compress: boolean;
+  action: TriggerAction;
+  moveDestination: string;
+  moveOverride: boolean;
+  webhookUrl: string;
+  webhookMethod: WebhookMethod;
+  webhookPayload: string;
+  scriptPath: string;
+  scriptArguments: string;
+  requiredCustomFields: string[];
 }

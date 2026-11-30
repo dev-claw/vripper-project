@@ -1,12 +1,19 @@
-import { DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-
-import { Component, Inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatOptionModule } from '@angular/material/core';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +22,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+  AutomationSettings,
   ConnectionSettings,
   DownloadSettings,
   Settings,
@@ -37,16 +45,22 @@ import { ApplicationEndpointService } from '../services/application-endpoint.ser
     MatTabsModule,
     MatTooltipModule,
     ReactiveFormsModule,
-    MatSlideToggleModule
-],
+    MatSlideToggleModule,
+  ],
   templateUrl: './settings.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./settings.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
 export class SettingsComponent {
-  mirrors = signal([]);
+  private readonly endpoint = inject(ApplicationEndpointService);
+  private readonly breakpointObserver = inject(BreakpointObserver);
+  readonly data = inject<Settings>(MAT_DIALOG_DATA);
+  readonly dialogRef = inject(MatDialogRef<SettingsComponent>);
 
-  viperGirlsSettingsForm = new FormGroup({
+  readonly mirrors = signal<string[]>([]);
+
+  readonly viperGirlsSettingsForm = new FormGroup({
     login: new FormControl(false),
     username: new FormControl(''),
     password: new FormControl(''),
@@ -55,10 +69,11 @@ export class SettingsComponent {
     requestLimit: new FormControl(2),
     fetchMetadata: new FormControl(false),
     watchSubscriptions: new FormControl(false),
+    watchThreads: new FormControl(false),
     watchIntervalMinutes: new FormControl(15),
   });
 
-  downloadSettingsForm = new FormGroup({
+  readonly downloadSettingsForm = new FormGroup({
     downloadPath: new FormControl(''),
     autoStart: new FormControl(false),
     autoQueueThreshold: new FormControl(0),
@@ -70,31 +85,63 @@ export class SettingsComponent {
     appendPostId: new FormControl(false),
   });
 
-  connectionSettingsForm = new FormGroup({
+  readonly connectionSettingsForm = new FormGroup({
     maxConcurrentPerHost: new FormControl(0),
     maxGlobalConcurrent: new FormControl(0),
     timeout: new FormControl(0),
     maxAttempts: new FormControl(0),
   });
 
-  systemSettingsForm = new FormGroup({
+  readonly systemSettingsForm = new FormGroup({
     tempPath: new FormControl(''),
     maxEventLog: new FormControl(0),
     enableClipboardMonitoring: new FormControl(false),
     clipboardPollingRate: new FormControl(500),
+    logLevel: new FormControl('INFO'),
   });
 
-  constructor(
-    @Inject(MAT_DIALOG_DATA) public data: Settings,
-    public dialogRef: DialogRef<Settings>,
-    private applicationEndpoint: ApplicationEndpointService,
-    breakpointObserver: BreakpointObserver
-  ) {
-    this.viperGirlsSettingsForm.reset(data.viperSettings);
-    this.downloadSettingsForm.reset(data.downloadSettings);
-    this.connectionSettingsForm.reset(data.connectionSettings);
-    this.systemSettingsForm.reset(data.systemSettings);
-    breakpointObserver
+  readonly automationSettingsForm = new FormGroup({
+    enabled: new FormControl(false),
+    mode: new FormControl('REVIEW'),
+    compress: new FormControl(false),
+    action: new FormControl('NONE'),
+    moveDestination: new FormControl(''),
+    moveOverride: new FormControl(false),
+    webhookUrl: new FormControl(''),
+    webhookMethod: new FormControl('POST'),
+    webhookPayload: new FormControl(''),
+    scriptPath: new FormControl(''),
+    scriptArguments: new FormControl(''),
+    requiredCustomFields: new FormControl(''),
+  });
+
+  readonly hostSettingsForm = new FormGroup({
+    tryToFetchOriginalFilename: new FormControl(false),
+  });
+
+  constructor() {
+    this.viperGirlsSettingsForm.reset(this.data.viperSettings);
+    this.downloadSettingsForm.reset(this.data.downloadSettings);
+    this.connectionSettingsForm.reset(this.data.connectionSettings);
+    this.systemSettingsForm.reset(this.data.systemSettings);
+    this.automationSettingsForm.reset({
+      ...(this.data.automationSettings ?? ({} as AutomationSettings)),
+      requiredCustomFields: (
+        this.data.automationSettings?.requiredCustomFields ?? []
+      ).join(', '),
+    });
+    this.hostSettingsForm.reset({
+      tryToFetchOriginalFilename:
+        this.data.hostSettings?.['IMX']?.[
+          'TRY_TO_FETCH_ORIGINAL_FILENAME'
+        ] === 'true',
+    });
+
+    this.endpoint
+      .proxies()
+      .subscribe((mirrors) => this.mirrors.set(mirrors ?? []));
+
+    this.breakpointObserver
       .observe(Breakpoints.HandsetPortrait)
       .subscribe((result) => {
         if (result.matches) {
@@ -106,7 +153,11 @@ export class SettingsComponent {
   }
 
   save = () => {
-    this.applicationEndpoint
+    const automation = this.automationSettingsForm.value as Omit<
+      AutomationSettings,
+      'requiredCustomFields'
+    > & { requiredCustomFields: string };
+    this.endpoint
       .newSettings({
         viperSettings: {
           ...(this.viperGirlsSettingsForm.value as ViperSettings),
@@ -120,7 +171,26 @@ export class SettingsComponent {
         systemSettings: {
           ...(this.systemSettingsForm.value as SystemSettings),
         },
+        automationSettings: {
+          ...automation,
+          requiredCustomFields: automation.requiredCustomFields
+            .split(',')
+            .map((value) => value.trim())
+            .filter((value) => value.length > 0),
+        },
+        hostSettings: {
+          ...this.data.hostSettings,
+          IMX: {
+            ...this.data.hostSettings?.['IMX'],
+            TRY_TO_FETCH_ORIGINAL_FILENAME: String(
+              this.hostSettingsForm.value.tryToFetchOriginalFilename
+            ),
+          },
+        },
       } as Settings)
-      .subscribe(() => this.dialogRef.close());
+      .subscribe((settings) => {
+        this.endpoint.settings.set(settings);
+        this.dialogRef.close();
+      });
   };
 }

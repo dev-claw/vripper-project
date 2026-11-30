@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Inject, Injectable, signal } from '@angular/core';
+import { Inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { RxStomp, RxStompConfig, RxStompState } from '@stomp/rx-stomp';
 import { Observable } from 'rxjs';
 import { map, share } from 'rxjs/operators';
@@ -9,10 +9,15 @@ import { ErrorCount } from '../domain/error.count';
 import { Image } from '../domain/image.model';
 import { Log } from '../domain/log.model';
 import { PostItem } from '../domain/post-item.model';
-import { Post } from '../domain/post.model';
+import { CustomField, Post } from '../domain/post.model';
 import { QueueState } from '../domain/queue-state.model';
+import { ServerInfo } from '../domain/server-info.model';
 import { Settings } from '../domain/settings.model';
+import { Task } from '../domain/task.model';
 import { Thread } from '../domain/thread.model';
+
+const asArray = <T>(value: unknown): T[] =>
+  Array.isArray(value) ? (value as T[]) : value == null ? [] : [value as T];
 
 @Injectable({
   providedIn: 'root',
@@ -28,126 +33,31 @@ export class ApplicationEndpointService {
 
   private rxStomp!: RxStomp;
 
-  connectionState = signal(RxStompState.CLOSED);
-
-  private newPosts!: Observable<Post[]>;
-
-  get newPosts$(): Observable<Post[]> {
-    return this.newPosts;
-  }
-
-  private updatedPosts!: Observable<Post[]>;
-
-  get updatedPosts$(): Observable<Post[]> {
-    return this.updatedPosts;
-  }
-
-  private deletedPosts!: Observable<number[]>;
-
-  get deletedPosts$(): Observable<number[]> {
-    return this.deletedPosts;
-  }
-
-  private threads!: Observable<Thread[]>;
-
-  get threads$(): Observable<Thread[]> {
-    return this.threads;
-  }
-
-  private threadRemove!: Observable<number>;
-
-  get threadRemove$(): Observable<number> {
-    return this.threadRemove;
-  }
-
-  private threadRemoveAll!: Observable<void>;
-
-  get threadRemoveAll$(): Observable<void> {
-    return this.threadRemoveAll;
-  }
-
-  private subscriptions!: Observable<Thread[]>;
-
-  get subscriptions$(): Observable<Thread[]> {
-    return this.subscriptions;
-  }
-
-  private subscriptionRemove!: Observable<number>;
-
-  get subscriptionRemove$(): Observable<number> {
-    return this.subscriptionRemove;
-  }
-
-  private subscriptionRemoveAll!: Observable<void>;
-
-  get subscriptionRemoveAll$(): Observable<void> {
-    return this.subscriptionRemoveAll;
-  }
-
-  private newLogs!: Observable<Log>;
-
-  get newLogs$(): Observable<Log> {
-    return this.newLogs;
-  }
-
-  private settingsUpdate!: Observable<Settings>;
-
-  get settingsUpdate$(): Observable<Settings> {
-    return this.settingsUpdate;
-  }
-
-  postDetails$(postId: number): Observable<Image[]> {
-    return this.rxStomp.watch('/topic/images/' + postId).pipe(
-      map((e) => {
-        return JSON.parse(e.body).map((element: any) => {
-          return new Image(
-            element.postId,
-            element.url,
-            element.status,
-            element.index + 1,
-            element.downloaded,
-            element.size
-          );
-        });
-      }),
-      share()
-    );
-  }
+  readonly connectionState = signal(RxStompState.CLOSED);
+  readonly tasksRunning = signal(false);
+  readonly queueState = signal<QueueState>(new QueueState(0, 0));
+  readonly downloadSpeed = signal<DownloadSpeed>(new DownloadSpeed(0));
+  readonly vgUsername = signal('');
+  readonly errorCount = signal<ErrorCount>(new ErrorCount(0));
+  readonly settings = signal<Settings | null>(null);
+  readonly posts = signal<Post[]>([]);
+  readonly threads = signal<Thread[]>([]);
+  readonly subscriptions = signal<Thread[]>([]);
+  readonly logs = signal<Log[]>([]);
+  readonly tasks = signal<Task[]>([]);
 
   init() {
     this.connect();
     this.prepareTopics();
+    this.loadSettings();
+    this.loadTasks();
   }
 
   destroy() {
     this.rxStomp.deactivate();
   }
 
-  private queueState!: Observable<QueueState>;
-
-  get queueState$(): Observable<QueueState> {
-    return this.queueState;
-  }
-
-  private downloadSpeed!: Observable<DownloadSpeed>;
-
-  get downloadSpeed$(): Observable<DownloadSpeed> {
-    return this.downloadSpeed;
-  }
-
-  private vgUsername!: Observable<string>;
-
-  get vgUsername$(): Observable<string> {
-    return this.vgUsername;
-  }
-
-  private errorCount!: Observable<ErrorCount>;
-
-  get errorCount$(): Observable<ErrorCount> {
-    return this.errorCount;
-  }
-
-  connect() {
+  private connect() {
     const stompConfig: RxStompConfig = {
       brokerURL: this.wsBaseUrl + '/ws',
       reconnectDelay: 200,
@@ -157,181 +67,127 @@ export class ApplicationEndpointService {
     this.rxStomp.activate();
   }
 
-  prepareTopics() {
-    this.rxStomp.connectionState$.subscribe((e) => this.connectionState.set(e));
-
-    this.downloadSpeed = this.rxStomp.watch('/topic/download-speed').pipe(
-      map((e) => {
-        return JSON.parse(e.body);
-      }),
-      share()
+  private prepareTopics() {
+    this.rxStomp.connectionState$.subscribe((state) =>
+      this.connectionState.set(state)
     );
 
-    this.vgUsername = this.rxStomp.watch('/topic/vg-username').pipe(
-      map((e) => {
-        return e.body;
-      }),
-      share()
-    );
+    this.rxStomp
+      .watch('/topic/download-speed')
+      .subscribe((e) => this.downloadSpeed.set(JSON.parse(e.body)));
+    this.rxStomp
+      .watch('/topic/vg-username')
+      .subscribe((e) => this.vgUsername.set(e.body));
+    this.rxStomp
+      .watch('/topic/error-count')
+      .subscribe((e) => this.errorCount.set(JSON.parse(e.body)));
+    this.rxStomp
+      .watch('/topic/queue-state')
+      .subscribe((e) => this.queueState.set(JSON.parse(e.body)));
+    this.rxStomp
+      .watch('/topic/loading')
+      .subscribe((e) => this.tasksRunning.set(e.body === 'true'));
+    this.rxStomp
+      .watch('/topic/settings/update')
+      .subscribe((e) => this.settings.set(JSON.parse(e.body)));
 
-    this.errorCount = this.rxStomp.watch('/topic/error-count').pipe(
-      map((e) => {
-        return JSON.parse(e.body);
-      }),
-      share()
-    );
+    this.rxStomp
+      .watch('/topic/posts/new')
+      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
+    this.rxStomp
+      .watch('/topic/posts/updated')
+      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
+    this.rxStomp
+      .watch('/topic/posts/deleted')
+      .subscribe((e) => {
+        const ids = new Set<number>(asArray<number>(JSON.parse(e.body)));
+        this.posts.update((posts) => posts.filter((post) => !ids.has(post.id)));
+      });
 
-    this.threadRemove = this.rxStomp.watch('/topic/threads/deleted').pipe(
-      map((e) => {
-        return parseInt(e.body);
-      }),
-      share()
-    );
+    this.rxStomp
+      .watch('/topic/threads')
+      .subscribe((e) => this.upsertThreads(this.threads, asArray(JSON.parse(e.body))));
+    this.rxStomp
+      .watch('/topic/threads/deleted')
+      .subscribe((e) => {
+        const threadId = parseInt(e.body, 10);
+        this.threads.update((threads) =>
+          threads.filter((thread) => thread.threadId !== threadId)
+        );
+      });
+    this.rxStomp
+      .watch('/topic/threads/deletedAll')
+      .subscribe(() => this.threads.set([]));
 
-    this.threadRemoveAll = this.rxStomp.watch('/topic/threads/deletedAll').pipe(
-      map(() => {
-        return;
-      }),
-      share()
-    );
-
-    this.subscriptionRemove = this.rxStomp
+    this.rxStomp
+      .watch('/topic/subscriptions')
+      .subscribe((e) =>
+        this.upsertThreads(this.subscriptions, asArray(JSON.parse(e.body)))
+      );
+    this.rxStomp
       .watch('/topic/subscriptions/deleted')
-      .pipe(
-        map((e) => {
-          return parseInt(e.body);
-        }),
-        share()
-      );
-
-    this.subscriptionRemoveAll = this.rxStomp
+      .subscribe((e) => {
+        const threadId = parseInt(e.body, 10);
+        this.subscriptions.update((threads) =>
+          threads.filter((thread) => thread.threadId !== threadId)
+        );
+      });
+    this.rxStomp
       .watch('/topic/subscriptions/deletedAll')
-      .pipe(
-        map(() => {
-          return;
-        }),
-        share()
-      );
+      .subscribe(() => this.subscriptions.set([]));
 
-    this.queueState = this.rxStomp.watch('/topic/queue-state').pipe(
-      map((e) => {
-        const state: QueueState = JSON.parse(e.body);
-        return state;
-      }),
-      share()
-    );
+    this.rxStomp.watch('/topic/logs/new').subscribe((e) => {
+      const log: Log = JSON.parse(e.body);
+      const max = this.settings()?.systemSettings.maxEventLog ?? -1;
+      this.logs.update((logs) => {
+        const next = [...logs, log];
+        return max > 0 && next.length > max ? next.slice(next.length - max) : next;
+      });
+    });
 
-    this.settingsUpdate = this.rxStomp.watch('/topic/settings/update').pipe(
-      map((e) => {
-        const state: Settings = JSON.parse(e.body);
-        return state;
-      }),
-      share()
-    );
+    this.rxStomp
+      .watch('/topic/tasks')
+      .subscribe((e) => this.upsertTasks(asArray(JSON.parse(e.body))));
+    this.rxStomp.watch('/topic/tasks/deleted').subscribe((e) => {
+      const id = parseInt(e.body, 10);
+      this.tasks.update((tasks) => tasks.filter((task) => task.id !== id));
+    });
+    this.rxStomp
+      .watch('/topic/tasks/cleared')
+      .subscribe(() => this.tasks.set([]));
+  }
 
-    this.newPosts = this.rxStomp.watch('/topic/posts/new').pipe(
-      map((e) => {
-        return JSON.parse(e.body).map((element: any) => {
-          return new Post(
-            element.postId,
-            element.postTitle,
-            element.status,
-            element.url,
-            element.done,
-            element.total,
-            element.hosts,
-            element.addedOn,
-            element.rank + 1,
-            element.downloadDirectory,
-            element.folderName,
-            element.downloadFolder,
-            element.downloaded
-          );
-        });
-      }),
-      share()
-    );
+  private upsertPosts(updated: Post[]) {
+    this.posts.update((posts) => {
+      const byId = new Map(posts.map((post) => [post.id, post]));
+      updated.forEach((post) => byId.set(post.id, post));
+      return [...byId.values()];
+    });
+  }
 
-    this.updatedPosts = this.rxStomp.watch('/topic/posts/updated').pipe(
-      map((e) => {
-        return JSON.parse(e.body).map((element: any) => {
-          return new Post(
-            element.postId,
-            element.postTitle,
-            element.status,
-            element.url,
-            element.done,
-            element.total,
-            element.hosts,
-            element.addedOn,
-            element.rank + 1,
-            element.downloadDirectory,
-            element.folderName,
-            element.downloadFolder,
-            element.downloaded
-          );
-        });
-      }),
-      share()
-    );
+  private upsertThreads(target: WritableSignal<Thread[]>, updated: Thread[]) {
+    target.update((threads) => {
+      const byId = new Map(threads.map((thread) => [thread.id, thread]));
+      updated.forEach((thread) => byId.set(thread.id, thread));
+      return [...byId.values()];
+    });
+  }
 
-    this.deletedPosts = this.rxStomp.watch('/topic/posts/deleted').pipe(
-      map((e) => {
-        return JSON.parse(e.body);
-      }),
-      share()
-    );
+  private upsertTasks(updated: Task[]) {
+    this.tasks.update((tasks) => {
+      const byId = new Map(tasks.map((task) => [task.id, task]));
+      updated.forEach((task) => byId.set(task.id, task));
+      return [...byId.values()];
+    });
+  }
 
-    this.newLogs = this.rxStomp.watch('/topic/logs/new').pipe(
-      map((e: any) => {
-        return JSON.parse(e.body);
-      }),
-      share()
-    );
+  imageUrl(postId: number, imageId: number): string {
+    return this.baseUrl + `/api/posts/${postId}/images/${imageId}`;
+  }
 
-    this.subscriptions = this.rxStomp.watch('/topic/subscriptions').pipe(
-      map((e) => {
-        return JSON.parse(e.body).map((element: any) => {
-          return new Thread(
-            element.link,
-            element.title,
-            element.threadId,
-            element.total,
-            element.forum,
-            element.starter,
-            element.lastPost,
-            element.lastPoster,
-            element.replyCount,
-            element.views,
-            element.newestPostId,
-            element.sticky,
-            element.open
-          );
-        });
-      }),
-      share()
-    );
-
-    this.threads = this.rxStomp.watch('/topic/threads').pipe(
-      map((e) => {
-        return JSON.parse(e.body).map((element: any) => {
-          return new Thread(
-            element.link,
-            element.title,
-            element.threadId,
-            element.total,
-            element.forum,
-            element.starter,
-            element.lastPost,
-            element.lastPoster,
-            element.replyCount,
-            element.views,
-            element.newestPostId,
-            element.sticky,
-            element.open
-          );
-        });
-      }),
+  postImages$(postId: number): Observable<Image[]> {
+    return this.rxStomp.watch('/topic/images/' + postId).pipe(
+      map((e) => asArray<Image>(JSON.parse(e.body))),
       share()
     );
   }
@@ -339,14 +195,14 @@ export class ApplicationEndpointService {
   startPosts(posts: Post[]) {
     return this.httpClient.post<void>(
       this.baseUrl + '/api/post/restart',
-      posts.map((e) => e.postId)
+      posts.map((e) => e.id)
     );
   }
 
   stopPosts(posts: Post[]) {
     return this.httpClient.post<void>(
       this.baseUrl + '/api/post/stop',
-      posts.map((e) => e.postId)
+      posts.map((e) => e.id)
     );
   }
 
@@ -371,8 +227,12 @@ export class ApplicationEndpointService {
     return this.httpClient.post<void>(this.baseUrl + '/api/post', { links });
   }
 
-  settings() {
+  fetchSettings() {
     return this.httpClient.get<Settings>(this.baseUrl + '/api/settings');
+  }
+
+  loadSettings() {
+    this.fetchSettings().subscribe((settings) => this.settings.set(settings));
   }
 
   newSettings(settings: Settings) {
@@ -382,6 +242,14 @@ export class ApplicationEndpointService {
     );
   }
 
+  proxies() {
+    return this.httpClient.get<string[]>(this.baseUrl + '/api/settings/proxies');
+  }
+
+  serverInfo() {
+    return this.httpClient.get<ServerInfo>(this.baseUrl + '/api/server-info');
+  }
+
   download(items: PostItem[]) {
     return this.httpClient.post<void>(
       this.baseUrl + '/api/post/add',
@@ -389,10 +257,10 @@ export class ApplicationEndpointService {
     );
   }
 
-  deletePosts(posts: Post[]) {
+  deletePosts(posts: Post[], deleteImages = false) {
     return this.httpClient.post<void>(
-      this.baseUrl + '/api/post/remove',
-      posts.map((e) => e.postId)
+      this.baseUrl + '/api/post/remove?deleteImages=' + deleteImages,
+      posts.map((e) => e.id)
     );
   }
 
@@ -403,8 +271,11 @@ export class ApplicationEndpointService {
     );
   }
 
-  clearDownloads() {
-    return this.httpClient.post<void>(this.baseUrl + '/api/post/clear/all', {});
+  clearDownloads(deleteImages = false) {
+    return this.httpClient.post<void>(
+      this.baseUrl + '/api/post/clear/all?deleteImages=' + deleteImages,
+      {}
+    );
   }
 
   clearThreads() {
@@ -431,5 +302,46 @@ export class ApplicationEndpointService {
 
   renamePost(data: { postId: number; name: string }) {
     return this.httpClient.post<void>(this.baseUrl + '/api/post/rename', data);
+  }
+
+  runPostAction(postId: number) {
+    return this.httpClient.post<void>(this.baseUrl + '/api/post/action/run', {
+      postId,
+    });
+  }
+
+  retryPostAction(postId: number) {
+    return this.httpClient.post<void>(this.baseUrl + '/api/post/action/retry', {
+      postId,
+    });
+  }
+
+  skipPostAction(postId: number) {
+    return this.httpClient.post<void>(this.baseUrl + '/api/post/action/skip', {
+      postId,
+    });
+  }
+
+  updateCustomFields(postId: number, customFields: CustomField[]) {
+    return this.httpClient.post<void>(
+      this.baseUrl + '/api/post/custom-fields',
+      { postId, customFields }
+    );
+  }
+
+  loadTasks() {
+    this.httpClient
+      .get<Task[]>(this.baseUrl + '/api/tasks')
+      .subscribe((tasks) => this.tasks.set(tasks));
+  }
+
+  clearTasks() {
+    return this.httpClient.post<void>(this.baseUrl + '/api/tasks/clear', {});
+  }
+
+  dismissTask(taskId: number) {
+    return this.httpClient.post<void>(this.baseUrl + '/api/tasks/dismiss', {
+      taskId,
+    });
   }
 }

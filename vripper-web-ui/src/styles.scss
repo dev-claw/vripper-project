@@ -160,9 +160,67 @@ body {
   max-height: 100vh !important;
 }
 
+.image-lightbox-panel {
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+}
+
+.image-lightbox-panel .mat-mdc-dialog-container,
+.image-lightbox-panel .mat-mdc-dialog-surface {
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  box-shadow: none !important;
+}
+
+.image-lightbox-panel .mat-mdc-dialog-content {
+  height: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.image-lightbox-backdrop {
+  background: rgba(0, 0, 0, 0.92);
+}
+
 .truncate-cell {
   text-overflow: ellipsis;
   overflow: hidden;
   max-width: 1px;
   white-space: nowrap;
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+}
+
+.search-field {
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.details dt {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hover-preview-pane {
+  z-index: 1200;
+  pointer-events: none;
 }

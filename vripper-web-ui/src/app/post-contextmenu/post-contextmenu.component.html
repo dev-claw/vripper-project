@@ -1,44 +1,54 @@
-<mat-card class="mat-elevation-z4">
-  <mat-action-list>
-    @if (
-      (post.status === 'COMPLETE' && post.done / post.total !== 1) ||
-      post.status === 'ERROR' ||
-      post.status === 'STOPPED'
-      ) {
-      <mat-list-item
-        (click)="onPostStart(); close()">
-        <mat-icon matListItemIcon>play_arrow</mat-icon>
-        <div matListItemTitle>
-          {{ post.done / post.total === 0 ? 'Start' : 'Resume' }}
-        </div>
+@if (postSignal(); as post) {
+  <mat-card class="mat-elevation-z4">
+    <mat-action-list>
+      @if (canStart()) {
+        <mat-list-item (click)="onPostStart(); close()">
+          <mat-icon matListItemIcon>play_arrow</mat-icon>
+          <div matListItemTitle>
+            {{ post.done === 0 ? 'Start' : 'Resume' }}
+          </div>
+        </mat-list-item>
+      }
+      @if (canStop()) {
+        <mat-list-item (click)="onPostStop(); close()">
+          <mat-icon matListItemIcon>pause</mat-icon>
+          <div matListItemTitle>Stop</div>
+        </mat-list-item>
+      }
+      <mat-list-item (click)="onPostRename(); close()">
+        <mat-icon matListItemIcon>edit</mat-icon>
+        <div matListItemTitle>Rename</div>
       </mat-list-item>
-    }
-    @if (
-      post.status === 'DOWNLOADING' ||
-      post.status === 'PARTIAL' ||
-      post.status === 'PENDING'
-      ) {
-      <mat-list-item
-        (click)="onPostStop(); close()">
-        <mat-icon matListItemIcon>pause</mat-icon>
-        <div matListItemTitle>Stop</div>
+      <mat-list-item (click)="onPostDelete(); close()">
+        <mat-icon matListItemIcon>delete</mat-icon>
+        <div matListItemTitle>Remove</div>
       </mat-list-item>
-    }
-    <mat-list-item (click)='onPostRename(); close()'>
-      <mat-icon matListItemIcon>edit</mat-icon>
-      <div matListItemTitle>Rename</div>
-    </mat-list-item>
-    <mat-list-item (click)="onPostDelete(); close()">
-      <mat-icon matListItemIcon>delete</mat-icon>
-      <div matListItemTitle>Remove</div>
-    </mat-list-item>
-    <mat-list-item (click)="openImages(); close()">
-      <mat-icon matListItemIcon>list</mat-icon>
-      <div matListItemTitle>Photos</div>
-    </mat-list-item>
-    <mat-list-item>
-      <mat-icon matListItemIcon>open_in_new</mat-icon>
-      <div matListItemTitle>Open link</div>
-    </mat-list-item>
-  </mat-action-list>
-</mat-card>
+      <mat-list-item (click)="onPostDetails(); close()">
+        <mat-icon matListItemIcon>grid_view</mat-icon>
+        <div matListItemTitle>Overview</div>
+      </mat-list-item>
+      <mat-list-item (click)="onPostCustomFields(); close()">
+        <mat-icon matListItemIcon>edit_note</mat-icon>
+        <div matListItemTitle>Custom fields</div>
+      </mat-list-item>
+      <mat-list-item (click)="onPostOpenLink(); close()">
+        <mat-icon matListItemIcon>open_in_new</mat-icon>
+        <div matListItemTitle>Open link</div>
+      </mat-list-item>
+      @if (hasAction()) {
+        <mat-list-item (click)="onPostRunAction(); close()">
+          <mat-icon matListItemIcon>bolt</mat-icon>
+          <div matListItemTitle>Run automation</div>
+        </mat-list-item>
+        <mat-list-item (click)="onPostRetryAction(); close()">
+          <mat-icon matListItemIcon>refresh</mat-icon>
+          <div matListItemTitle>Retry automation</div>
+        </mat-list-item>
+        <mat-list-item (click)="onPostSkipAction(); close()">
+          <mat-icon matListItemIcon>skip_next</mat-icon>
+          <div matListItemTitle>Skip automation</div>
+        </mat-list-item>
+      }
+    </mat-action-list>
+  </mat-card>
+}

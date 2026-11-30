@@ -6,121 +6,98 @@
           display: flex;
           justify-content: space-between;
           align-items: center;
-        "
-        >
-        <button
-          mat-icon-button
-          matTooltip="Add links"
-          (click)="openScanDialog()"
-          >
+        ">
+        <button mat-icon-button matTooltip="Add links" (click)="openScanDialog()">
           <mat-icon>add</mat-icon>
         </button>
         @if (selectedTab() === 0) {
-          <mat-divider
-            [vertical]="true"
-            style="height: 20px; flex-grow: 0"
-          ></mat-divider>
-          <button (click)="startClick()" mat-icon-button matTooltip="Start">
+          <mat-divider [vertical]="true" style="height: 20px; flex-grow: 0"></mat-divider>
+          <button (click)="startDownload.emit()" mat-icon-button matTooltip="Start all">
             <mat-icon>skip_next</mat-icon>
           </button>
-          <button (click)="stopClick()" mat-icon-button matTooltip="Stop">
+          <button (click)="stopDownload.emit()" mat-icon-button matTooltip="Stop all">
             <mat-icon>stop</mat-icon>
           </button>
-          <mat-divider
-            [vertical]="true"
-            style="height: 20px; flex-grow: 0"
-          ></mat-divider>
-          @if (handsetPortrait$ | async; as handsetPortrait) {
-            @if (!handsetPortrait.matches) {
-              <button
-                [disabled]="disableSelected()"
-                (click)="startSelectedClick()"
-                mat-icon-button
-                matTooltip="Start selected"
-                >
-                <mat-icon>play_arrow</mat-icon>
-              </button>
-              <button
-                [disabled]="disableSelected()"
-                (click)="stopSelectedClick()"
-                mat-icon-button
-                matTooltip="Stop selected"
-                >
-                <mat-icon>pause</mat-icon>
-              </button>
-              <button
-                [disabled]="disableSelected()"
-                (click)="renameSelectedClick()"
-                mat-icon-button
-                matTooltip="Rename selected"
-                >
-                <mat-icon>edit</mat-icon>
-              </button>
-              <button
-                [disabled]="disableSelected()"
-                (click)="removeSelectedClick()"
-                mat-icon-button
-                matTooltip="Remove selected"
-                >
-                <mat-icon>delete</mat-icon>
-              </button>
-            }
+          <mat-divider [vertical]="true" style="height: 20px; flex-grow: 0"></mat-divider>
+          @if (!handsetPortrait()) {
+            <button
+              [disabled]="disableSelected()"
+              (click)="startSelected.emit()"
+              mat-icon-button
+              matTooltip="Start selected">
+              <mat-icon>play_arrow</mat-icon>
+            </button>
+            <button
+              [disabled]="disableSelected()"
+              (click)="stopSelected.emit()"
+              mat-icon-button
+              matTooltip="Stop selected">
+              <mat-icon>pause</mat-icon>
+            </button>
+            <button
+              [disabled]="disableSelected()"
+              (click)="renameSelected.emit()"
+              mat-icon-button
+              matTooltip="Rename selected">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button
+              [disabled]="disableSelected()"
+              (click)="deleteSelected.emit()"
+              mat-icon-button
+              matTooltip="Remove selected">
+              <mat-icon>delete</mat-icon>
+            </button>
           }
-          <mat-divider
-            [vertical]="true"
-            style="height: 20px; flex-grow: 0"
-          ></mat-divider>
+          <mat-divider [vertical]="true" style="height: 20px; flex-grow: 0"></mat-divider>
           <button
-            (click)="clearDownloadsClick()"
+            (click)="clearDownload.emit()"
             mat-icon-button
-            matTooltip="Clear completed"
-            >
+            matTooltip="Clear finished">
             <mat-icon>delete_sweep</mat-icon>
           </button>
         }
         @if (selectedTab() === 1) {
           <button
-            (click)="clearThreadsClick()"
+            (click)="clearThreads.emit()"
             mat-icon-button
-            matTooltip="Clear Thread Library"
-            >
+            matTooltip="Clear Thread Library">
             <mat-icon>delete_sweep</mat-icon>
           </button>
         }
         @if (selectedTab() === 2) {
           <button
-            (click)="refreshSubscriptionsClick()"
+            (click)="refreshSubscriptions.emit()"
             mat-icon-button
-            matTooltip="Refresh subscriptions"
-            >
+            matTooltip="Refresh subscriptions">
             <mat-icon>refresh</mat-icon>
           </button>
           <button
-            (click)="clearSubscriptionsClick()"
+            (click)="clearSubscriptions.emit()"
             mat-icon-button
-            matTooltip="Clear subscriptions"
-            >
+            matTooltip="Clear subscriptions">
             <mat-icon>delete_sweep</mat-icon>
           </button>
         }
         @if (selectedTab() === 3) {
-          <button
-            (click)="clearLogsClick()"
-            mat-icon-button
-            matTooltip="Clear all"
-            >
+          <button (click)="clearLogs.emit()" mat-icon-button matTooltip="Clear all">
+            <mat-icon>delete_sweep</mat-icon>
+          </button>
+        }
+        @if (selectedTab() === 4) {
+          <button (click)="clearLogs.emit()" mat-icon-button matTooltip="Clear tasks">
             <mat-icon>delete_sweep</mat-icon>
           </button>
         }
       </div>
       <div>
-        <button mat-icon-button matTooltip="Settings" (click)="settingsClick()">
+        <button mat-icon-button matTooltip="About" (click)="about.emit()">
+          <mat-icon>info</mat-icon>
+        </button>
+        <button mat-icon-button matTooltip="Settings" (click)="settings.emit()">
           <mat-icon>settings</mat-icon>
         </button>
-        <!--        <button mat-icon-button matTooltip="About">-->
-        <!--          <mat-icon>info</mat-icon>-->
-      <!--        </button>-->
+      </div>
     </div>
-  </div>
-</mat-toolbar-row>
+  </mat-toolbar-row>
 </mat-toolbar>

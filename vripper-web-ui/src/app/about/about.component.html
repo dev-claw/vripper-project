@@ -1,0 +1,49 @@
+<h2 mat-dialog-title>About VRipper</h2>
+<mat-dialog-content class="mat-typography" style="min-width: 40vw">
+  <p>
+    VRipper downloads image galleries from ViperGirls and supported image hosts.
+  </p>
+  @if (info(); as info) {
+    <p><strong>Version:</strong> {{ info.version }}</p>
+    <p><strong>Operating system:</strong> {{ info.operatingSystem }}</p>
+    <p><strong>Java:</strong> {{ info.javaVersion }} ({{ info.javaVendor }})</p>
+    <p><strong>Download folder:</strong> {{ info.downloadPath }}</p>
+    <p><strong>Temp folder:</strong> {{ info.tempPath }}</p>
+    <p>
+      <strong>Database:</strong>
+      {{ info.databasePath }} ({{ info.databaseExists ? 'present' : 'missing' }},
+      {{ formatBytes(info.databaseSize) }})
+    </p>
+    <p>
+      <strong>Log file:</strong>
+      {{ info.logPath }} ({{ info.logExists ? 'present' : 'missing' }},
+      {{ formatBytes(info.logSize) }})
+    </p>
+    <p>
+      <strong>Settings file:</strong>
+      {{ info.settingsPath }} ({{ info.settingsExists ? 'present' : 'missing' }},
+      {{ formatBytes(info.settingsSize) }})
+    </p>
+    <p>
+      <strong>Heap:</strong> {{ formatBytes(info.heapUsed) }} /
+      {{ formatBytes(info.heapMax) }}
+    </p>
+    <p>
+      <strong>Threads:</strong> {{ info.threadCount }} &middot;
+      <strong>Processors:</strong> {{ info.processors }} &middot;
+      <strong>GC:</strong> {{ info.gcCount }} run(s), {{ info.gcTimeMillis }} ms
+    </p>
+  }
+  <p>
+    This program is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the Free
+    Software Foundation, either version 3 of the License, or (at your option) any
+    later version.
+  </p>
+  <a href="https://github.com/dev-claw/vripper-project" target="_blank" rel="noopener">
+    Project page
+  </a>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-flat-button mat-dialog-close cdkFocusInitial>Close</button>
+</mat-dialog-actions>

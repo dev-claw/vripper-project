@@ -1,4 +1,3 @@
-import { DataSource, SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Overlay,
@@ -11,9 +10,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   ComponentRef,
+  computed,
+  inject,
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MatDialog,
@@ -21,37 +24,59 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
-import {
-  BehaviorSubject,
-  EMPTY,
-  mergeMap,
-  Observable,
-  Subscription,
-  take,
-} from 'rxjs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { EMPTY, mergeMap, take } from 'rxjs';
+import { map } from 'rxjs/operators';
 import {
   ConfirmComponent,
   ConfirmDialogData,
 } from '../confirm/confirm.component';
-import { PostRow } from '../domain/post-row.model';
 import { Post } from '../domain/post.model';
-import { ImageDialogData, ImagesComponent } from '../images/images.component';
+import { CustomFieldsComponent } from '../custom-fields/custom-fields.component';
+import { PostDetailsComponent } from '../post-details/post-details.component';
 import { PostContextmenuComponent } from '../post-contextmenu/post-contextmenu.component';
 import {
   RenameDialogComponent,
   RenameDialogData,
   RenameDialogResult,
 } from '../rename-dialog/rename-dialog.component';
+import { HoverPreviewService } from '../hover-preview/hover-preview.service';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
 import {
-  isDisplayed,
+  actionStateLabel,
+  isActionStateVisible,
   progress,
   statusIcon,
+  statusLabel,
   totalFormatter,
 } from '../utils/utils';
+
+type PostViewMode = 'TABLE' | 'LIST' | 'GRID';
+
+const POST_VIEW_KEY = 'vripper.posts.view';
+
+function readPostViewMode(): PostViewMode {
+  try {
+    const value = localStorage.getItem(POST_VIEW_KEY);
+    if (value === 'TABLE' || value === 'LIST' || value === 'GRID') {
+      return value;
+    }
+  } catch {
+    // Ignore unavailable storage.
+  }
+  return 'TABLE';
+}
+
+type PostQuickFilter =
+  | 'ALL'
+  | 'ACTIVE'
+  | 'DONE'
+  | 'AUTOMATION'
+  | 'ERROR'
+  | 'PAUSED';
 
 @Component({
   selector: 'app-download-table',
@@ -60,11 +85,13 @@ import {
     OverlayModule,
     PortalModule,
     MatDialogModule,
-    MatListModule,
     MatTableModule,
     MatCheckboxModule,
     MatIconModule,
     MatProgressBarModule,
+    MatInputModule,
+    MatButtonToggleModule,
+    MatTooltipModule,
   ],
   templateUrl: './download-table.component.html',
   styleUrls: ['./download-table.component.scss'],
@@ -72,15 +99,23 @@ import {
   standalone: true,
 })
 export class DownloadTableComponent {
-  dataSource = new PostDataSource(this.applicationEndpoint);
-
-  rowCountChange = output<number>();
+  private readonly endpoint = inject(ApplicationEndpointService);
+  private readonly overlayPositionBuilder = inject(OverlayPositionBuilder);
+  private readonly overlay = inject(Overlay);
+  private readonly dialog = inject(MatDialog);
+  private readonly hoverPreview = inject(HoverPreviewService);
+  private readonly breakpointObserver = inject(BreakpointObserver);
 
   selectedPostsChange = output<Post[]>();
+  selectedPostChange = output<Post | null>();
 
-  selectedPostChange = output<Post>();
-
-  displayedColumns: string[] = [
+  readonly search = signal('');
+  readonly quickFilter = signal<PostQuickFilter>('ALL');
+  readonly viewMode = signal<PostViewMode>(readPostViewMode());
+  readonly selectedIds = signal<ReadonlySet<number>>(new Set());
+  readonly displayedColumns = [
+    'select',
+    'preview',
     'title',
     'progress',
     'status',
@@ -88,105 +123,151 @@ export class DownloadTableComponent {
     'total',
     'hosts',
     'addedOn',
-    'order',
   ];
-  selection = new SelectionModel<PostRow>(
-    true,
-    [],
-    true,
-    (a, b) => a.postId === b.postId
-  );
 
-  isDisplayed = isDisplayed;
-
-  columnsToDisplay = signal([...this.displayedColumns]);
-
-  constructor(
-    private applicationEndpoint: ApplicationEndpointService,
-    private overlayPositionBuilder: OverlayPositionBuilder,
-    private overlay: Overlay,
-    private dialog: MatDialog,
-    private breakpointObserver: BreakpointObserver
-  ) {
-    this.dataSource._dataStream.subscribe((v) =>
-      this.rowCountChange.emit(v.length)
-    );
-    this.selection.changed.subscribe((selectionChange) => {
-      this.selectedPostChange.emit(selectionChange.added[0]);
-      this.selectedPostsChange.emit(this.selection.selected);
-    });
+  readonly columnsToDisplay = toSignal(
     this.breakpointObserver
       .observe([Breakpoints.XSmall, Breakpoints.Small, Breakpoints.Medium])
-      .subscribe((result) => {
-        if (result.matches) {
-          this.columnsToDisplay.set(['title', 'progress', 'status']);
-        } else {
-          this.columnsToDisplay.set([
-            'title',
-            'progress',
-            'status',
-            'path',
-            'total',
-            'hosts',
-            'addedOn',
-            'order',
-          ]);
-        }
-      });
+      .pipe(
+        map((result) =>
+          result.matches
+            ? ['select', 'title', 'progress', 'status']
+            : this.displayedColumns
+        )
+      ),
+    { initialValue: this.displayedColumns }
+  );
+
+  readonly filteredPosts = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const filter = this.quickFilter();
+    return this.endpoint.posts().filter((post) => {
+      if (!this.matchesQuery(post, query)) {
+        return false;
+      }
+      switch (filter) {
+        case 'ACTIVE':
+          return post.status === 'PENDING' || post.status === 'DOWNLOADING';
+        case 'DONE':
+          return post.status === 'FINISHED';
+        case 'ERROR':
+          return post.status === 'ERROR';
+        case 'PAUSED':
+          return post.status === 'STOPPED';
+        case 'AUTOMATION':
+          return isActionStateVisible(post.actionState);
+        default:
+          return true;
+      }
+    });
+  });
+
+  readonly selectedPosts = computed(() => {
+    const ids = this.selectedIds();
+    return this.endpoint.posts().filter((post) => ids.has(post.id));
+  });
+
+  readonly allSelected = computed(
+    () =>
+      this.filteredPosts().length > 0 &&
+      this.filteredPosts().every((post) => this.selectedIds().has(post.id))
+  );
+
+  readonly someSelected = computed(
+    () =>
+      this.filteredPosts().some((post) => this.selectedIds().has(post.id)) &&
+      !this.allSelected()
+  );
+
+  readonly trackById = (_: number, post: Post) => post.id;
+
+  setViewMode(value: string) {
+    const mode: PostViewMode =
+      value === 'LIST' ? 'LIST' : value === 'GRID' ? 'GRID' : 'TABLE';
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(POST_VIEW_KEY, mode);
+    } catch {
+      // Ignore unavailable storage.
+    }
   }
 
-  /** Whether the number of selected elements matches the total number of rows. */
-  isAllSelected() {
-    const numSelected = this.selection.selected.length;
-    const numRows = this.dataSource._dataStream.value.length;
-    return numSelected === numRows;
+  readonly progress = progress;
+  readonly statusIcon = statusIcon;
+  readonly statusLabel = statusLabel;
+  readonly totalFormatter = totalFormatter;
+  readonly actionStateLabel = actionStateLabel;
+  readonly isActionStateVisible = isActionStateVisible;
+
+  isSelected(post: Post): boolean {
+    return this.selectedIds().has(post.id);
   }
 
-  /** Selects all rows if they are not all selected; otherwise clear selection. */
   toggleAllRows() {
-    if (this.isAllSelected()) {
-      this.selection.clear();
+    if (this.allSelected()) {
+      this.updateSelection(new Set());
+    } else {
+      this.updateSelection(new Set(this.filteredPosts().map((p) => p.id)));
+    }
+  }
+
+  onSearch(value: string) {
+    this.search.set(value);
+  }
+
+  onClick(post: Post, event: MouseEvent) {
+    if (!event.ctrlKey) {
+      this.updateSelection(new Set([post.id]), post);
       return;
     }
-
-    this.selection.select(...this.dataSource._dataStream.value);
-  }
-
-  /** The label for the checkbox on the passed row */
-  checkboxLabel(row?: PostRow): string {
-    if (!row) {
-      return `${this.isAllSelected() ? 'deselect' : 'select'} all`;
+    const selected = new Set(this.selectedIds());
+    if (selected.has(post.id)) {
+      selected.delete(post.id);
+    } else {
+      selected.add(post.id);
     }
-    return `${this.selection.isSelected(row) ? 'deselect' : 'select'} row ${
-      row.postId
-    }`;
+    this.updateSelection(selected, post);
   }
 
-  onRowDoubleClicked(event: PostRow) {
-    const data: ImageDialogData = { postId: event.postId };
-    this.dialog.open(ImagesComponent, {
-      data,
+  onRowDoubleClicked(post: Post) {
+    this.openDetails(post);
+  }
+
+  openDetails(post: Post) {
+    this.dialog.open(PostDetailsComponent, {
+      data: { postId: post.id },
       maxWidth: '100vw',
       maxHeight: '100vh',
-      width: '80vw',
-      height: '80vh',
+      width: '85vw',
+      height: '85vh',
     });
   }
 
-  onClick(row: PostRow, $event: MouseEvent) {
-    if (!$event.ctrlKey) {
-      this.selection.clear();
-    }
-    this.selection.select(row);
+  showPreviews(post: Post, event: MouseEvent) {
+    this.hoverPreview.show(
+      event.currentTarget as HTMLElement,
+      (post.previews ?? []).slice(0, 4).map((url) => ({ url }))
+    );
   }
 
-  onContextMenu(mouseEvent: MouseEvent, row: PostRow) {
-    mouseEvent.preventDefault();
-    if (this.selection.selected.length > 1) {
-      this.selection.select(row);
+  hidePreviews() {
+    this.hoverPreview.hide();
+  }
+
+  toggleRow(post: Post) {
+    const selected = new Set(this.selectedIds());
+    if (selected.has(post.id)) {
+      selected.delete(post.id);
     } else {
-      this.selection.clear();
-      this.selection.select(row);
+      selected.add(post.id);
+    }
+    this.updateSelection(selected, post);
+  }
+
+  onContextMenu(mouseEvent: MouseEvent, post: Post) {
+    mouseEvent.preventDefault();
+    if (!this.selectedIds().has(post.id)) {
+      this.updateSelection(new Set([post.id]), post);
     }
     const positionStrategy = this.overlayPositionBuilder
       .flexibleConnectedTo({ x: mouseEvent.x, y: mouseEvent.y })
@@ -206,144 +287,102 @@ export class DownloadTableComponent {
           overlayY: 'bottom',
         },
       ]);
-    const postContextMenuOverlayRef = this.overlay.create({
-      positionStrategy,
-    });
-    const postContextMenuPortal = new ComponentPortal(PostContextmenuComponent);
-    const ref: ComponentRef<PostContextmenuComponent> =
-      postContextMenuOverlayRef.attach(postContextMenuPortal);
-    ref.instance.post = row as PostRow;
-
+    const overlayRef = this.overlay.create({ positionStrategy });
+    const ref: ComponentRef<PostContextmenuComponent> = overlayRef.attach(
+      new ComponentPortal(PostContextmenuComponent)
+    );
+    ref.instance.postValue = post;
     ref.instance.close = () => {
-      postContextMenuOverlayRef?.detach();
-      postContextMenuOverlayRef?.dispose();
+      overlayRef.detach();
+      overlayRef.dispose();
       ref.destroy();
     };
-
     ref.instance.onPostStart = () =>
-      this.applicationEndpoint.startPosts(this.selection.selected).subscribe();
-
+      this.endpoint.startPosts(this.selectedPosts()).subscribe();
     ref.instance.onPostStop = () =>
-      this.applicationEndpoint.stopPosts(this.selection.selected).subscribe();
-
-    ref.instance.onPostRename = () => {
-      const dialog: MatDialogRef<RenameDialogComponent, RenameDialogResult> =
-        this.dialog.open<
-          RenameDialogComponent,
-          RenameDialogData,
-          RenameDialogResult
-        >(RenameDialogComponent, {
-          data: { postId: row.postId, name: row.folderName },
-        });
-      dialog
-        .afterClosed()
-        .pipe(
-          mergeMap((result) => {
-            if (result) {
-              return this.applicationEndpoint.renamePost(result);
-            } else {
-              return EMPTY;
-            }
-          })
-        )
-        .subscribe();
-    };
-
-    ref.instance.onPostDelete = () => {
-      const dialog: MatDialogRef<ConfirmComponent, ConfirmDialogData> =
-        this.dialog.open<ConfirmComponent, ConfirmDialogData>(
-          ConfirmComponent,
-          {
-            data: {
-              message: `Confirm removal of ${
-                this.selection.selected.length
-              } post${this.selection.selected.length > 1 ? 's' : ''}`,
-              confirmCallback: () => {
-                this.applicationEndpoint
-                  .deletePosts(this.selection.selected)
-                  .subscribe(() => dialog.close());
-              },
-            },
-          }
-        );
-    };
-
-    postContextMenuOverlayRef
+      this.endpoint.stopPosts(this.selectedPosts()).subscribe();
+    ref.instance.onPostOpenLink = () => window.open(post.url, '_blank');
+    ref.instance.onPostDetails = () => this.openDetails(post);
+    ref.instance.onPostCustomFields = () =>
+      this.dialog.open(CustomFieldsComponent, {
+        data: { post },
+        maxWidth: '100vw',
+        maxHeight: '100vh',
+        width: '50vw',
+      });
+    ref.instance.onPostRename = () => this.rename(post);
+    ref.instance.onPostDelete = () => this.deleteSelected();
+    ref.instance.onPostRunAction = () =>
+      this.endpoint.runPostAction(post.id).subscribe();
+    ref.instance.onPostRetryAction = () =>
+      this.endpoint.retryPostAction(post.id).subscribe();
+    ref.instance.onPostSkipAction = () =>
+      this.endpoint.skipPostAction(post.id).subscribe();
+    ref.changeDetectorRef.detectChanges();
+    overlayRef
       .outsidePointerEvents()
       .pipe(take(1))
-      .subscribe(() => {
-        postContextMenuOverlayRef?.detach();
-        postContextMenuOverlayRef?.dispose();
-        ref.destroy();
+      .subscribe(() => ref.instance.close());
+  }
+
+  private updateSelection(ids: Set<number>, active: Post | null = null) {
+    this.selectedIds.set(ids);
+    const selected = this.endpoint.posts().filter((post) => ids.has(post.id));
+    this.selectedPostsChange.emit(selected);
+    this.selectedPostChange.emit(
+      active ?? selected[selected.length - 1] ?? null
+    );
+  }
+
+  private rename(post: Post) {
+    const dialog: MatDialogRef<RenameDialogComponent, RenameDialogResult> =
+      this.dialog.open<
+        RenameDialogComponent,
+        RenameDialogData,
+        RenameDialogResult
+      >(RenameDialogComponent, {
+        data: { postId: post.id, name: post.folderName },
+      });
+    dialog
+      .afterClosed()
+      .pipe(
+        mergeMap((result) =>
+          result ? this.endpoint.renamePost(result) : EMPTY
+        )
+      )
+      .subscribe();
+  }
+
+  private deleteSelected() {
+    const posts = this.selectedPosts();
+    const dialog: MatDialogRef<ConfirmComponent, ConfirmDialogData> =
+      this.dialog.open<ConfirmComponent, ConfirmDialogData>(ConfirmComponent, {
+        data: {
+          message: `Confirm removal of ${posts.length} post${
+            posts.length > 1 ? 's' : ''
+          }`,
+          optionLabel: 'Also delete the downloaded images from disk',
+          confirmCallback: (deleteImages) =>
+            this.endpoint
+              .deletePosts(posts, deleteImages)
+              .subscribe(() => dialog.close()),
+        },
       });
   }
-}
 
-class PostDataSource extends DataSource<PostRow> {
-  subscriptions: Subscription[] = [];
-  _dataStream = new BehaviorSubject<PostRow[]>([]);
-
-  constructor(private applicationEndpoint: ApplicationEndpointService) {
-    super();
-  }
-
-  connect(): Observable<PostRow[]> {
-    this.subscriptions.push(
-      this.applicationEndpoint.newPosts$.subscribe((newPosts: Post[]) => {
-        this._dataStream.next([
-          ...this._dataStream.value,
-          ...newPosts.map(
-            (e) =>
-              new PostRow(
-                e.postId,
-                e.postTitle,
-                e.status,
-                e.url,
-                e.done,
-                e.total,
-                e.hosts,
-                e.addedOn,
-                e.rank,
-                e.downloadDirectory,
-                e.folderName,
-                e.downloadFolder,
-                e.downloaded
-              )
-          ),
-        ]);
-      })
-    );
-
-    this.subscriptions.push(
-      this.applicationEndpoint.deletedPosts$.subscribe((e: number[]) => {
-        this._dataStream.next([
-          ...this._dataStream.value.filter(
-            (v) => e.find((d) => d === v.postId) == null
-          ),
-        ]);
-      })
-    );
-
-    this.subscriptions.push(
-      this.applicationEndpoint.updatedPosts$.subscribe((e: Post[]) => {
-        e.forEach((v) => {
-          const rowNode = this._dataStream.value.find(
-            (d) => d.postId === v.postId
-          );
-          if (rowNode != null) {
-            Object.assign(rowNode, v);
-            rowNode.statusIcon.set(statusIcon(v.status));
-            rowNode.progress.set(progress(v.done, v.total));
-            rowNode.total2.set(totalFormatter(v.done, v.total, v.downloaded));
-            rowNode.path.set(v.downloadFolder);
-          }
-        });
-      })
-    );
-    return this._dataStream.asObservable();
-  }
-
-  disconnect(): void {
-    this.subscriptions.forEach((e) => e.unsubscribe());
+  private matchesQuery(post: Post, query: string): boolean {
+    if (!query) {
+      return true;
+    }
+    return [
+      post.postTitle,
+      post.threadTitle,
+      String(post.postId),
+      String(post.threadId),
+      post.hosts?.join(' ') ?? '',
+      post.status,
+      post.actionState,
+      post.downloadFolder,
+    ].some((value) => value?.toLowerCase().includes(query));
   }
 }

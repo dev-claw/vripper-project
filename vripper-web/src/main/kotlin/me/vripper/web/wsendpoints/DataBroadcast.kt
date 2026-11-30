@@ -148,6 +148,34 @@ class DataBroadcast(
                 }
         }
 
+        coroutineScope.launch {
+            appEndpointService.onNewTask()
+                .collect {
+                    template.convertAndSend("/topic/tasks", listOf(it))
+                }
+        }
+
+        coroutineScope.launch {
+            appEndpointService.onUpdateTask()
+                .collect {
+                    template.convertAndSend("/topic/tasks", listOf(it))
+                }
+        }
+
+        coroutineScope.launch {
+            appEndpointService.onDismissTask()
+                .collect {
+                    template.convertAndSend("/topic/tasks/deleted", it)
+                }
+        }
+
+        coroutineScope.launch {
+            appEndpointService.onClearTasks()
+                .collect {
+                    template.convertAndSend("/topic/tasks/cleared", true)
+                }
+        }
+
     }
 
     @PreDestroy

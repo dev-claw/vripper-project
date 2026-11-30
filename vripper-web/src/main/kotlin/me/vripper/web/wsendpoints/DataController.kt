@@ -53,4 +53,9 @@ class DataController : KoinComponent {
     fun subscriptions(): List<Subscription> {
         return runBlocking { appEndpointService.findAllSubscriptions() }
     }
+
+    @SubscribeMapping("/tasks")
+    fun tasks(): List<me.vripper.entities.TaskEntity> {
+        return runBlocking { appEndpointService.findAllTasks() }
+    }
 }

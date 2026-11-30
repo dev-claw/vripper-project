@@ -1,0 +1,79 @@
+<div class="table-toolbar">
+  <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+    <mat-label>Search tasks</mat-label>
+    <input
+      matInput
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+      placeholder="Name, description, category or status" />
+  </mat-form-field>
+  <mat-button-toggle-group
+    [value]="quickFilter()"
+    (change)="quickFilter.set($event.value)"
+    hideSingleSelectionIndicator>
+    <mat-button-toggle value="ALL">All</mat-button-toggle>
+    <mat-button-toggle value="ACTIVE">Active</mat-button-toggle>
+    <mat-button-toggle value="SUCCESS">Success</mat-button-toggle>
+    <mat-button-toggle value="ISSUES">Issues</mat-button-toggle>
+  </mat-button-toggle-group>
+  <button mat-stroked-button matTooltip="Clear all tasks" (click)="clear()">
+    <mat-icon>clear_all</mat-icon>
+    Clear
+  </button>
+</div>
+
+<table [dataSource]="filteredTasks()" class="mat-elevation-z4" mat-table>
+  <ng-container matColumnDef="name">
+    <th *matHeaderCellDef mat-header-cell>Name</th>
+    <td *matCellDef="let element" [title]="element.name" class="truncate-cell" mat-cell>
+      {{ element.name }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="taskCategory">
+    <th *matHeaderCellDef mat-header-cell>Category</th>
+    <td *matCellDef="let element" class="truncate-cell" mat-cell>
+      {{ element.taskCategory }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="status">
+    <th *matHeaderCellDef mat-header-cell>Status</th>
+    <td *matCellDef="let element" class="truncate-cell" mat-cell>
+      {{ element.status }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="description">
+    <th *matHeaderCellDef mat-header-cell>Description</th>
+    <td *matCellDef="let element" [title]="element.description" class="truncate-cell" mat-cell>
+      {{ element.description }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="result">
+    <th *matHeaderCellDef mat-header-cell>Result</th>
+    <td *matCellDef="let element" [title]="element.result" class="truncate-cell" mat-cell>
+      {{ element.result }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="updatedAt">
+    <th *matHeaderCellDef mat-header-cell>Updated</th>
+    <td *matCellDef="let element" class="truncate-cell" mat-cell>
+      {{ element.updatedAt }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="actions">
+    <th *matHeaderCellDef mat-header-cell></th>
+    <td *matCellDef="let element" mat-cell>
+      <button mat-icon-button matTooltip="Dismiss task" (click)="dismiss(element)">
+        <mat-icon>close</mat-icon>
+      </button>
+    </td>
+  </ng-container>
+
+  <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
+  <tr *matRowDef="let row; columns: displayedColumns" class="row" mat-row></tr>
+</table>

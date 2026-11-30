@@ -1,6 +1,7 @@
 package me.vripper.web.restendpoints
 
 import kotlinx.coroutines.runBlocking
+import me.vripper.model.ServerInfo
 import me.vripper.model.Settings
 import me.vripper.services.IAppEndpointService
 import org.koin.core.component.KoinComponent
@@ -35,6 +36,12 @@ class SettingsRestEndpoint : KoinComponent {
     @ResponseStatus(value = HttpStatus.OK)
     fun mirrors(): List<String> {
         return runBlocking { appEndpointService.getProxies() }
+    }
+
+    @GetMapping("/server-info")
+    @ResponseStatus(value = HttpStatus.OK)
+    fun serverInfo(): ServerInfo {
+        return runBlocking { appEndpointService.getServerInfo() }
     }
 
 }

@@ -1,58 +1,63 @@
-<h2 mat-dialog-title>Images</h2>
+<h2 mat-dialog-title>Photos</h2>
 <mat-dialog-content class="mat-typography">
-  <table [dataSource]="dataSource" class="mat-elevation-z4" mat-table>
-    @if (isDisplayed(columnsToDisplay(), 'index')) {
-      <ng-container
-        matColumnDef="index">
-        <th *matHeaderCellDef mat-header-cell>Index</th>
+  <table [dataSource]="orderedImages()" class="mat-elevation-z4" mat-table>
+    @if (columnsToDisplay().includes('thumb')) {
+      <ng-container matColumnDef="thumb">
+        <th *matHeaderCellDef mat-header-cell>Preview</th>
         <td *matCellDef="let element" mat-cell>
-          {{ element.index }}
+          @if (element.thumbUrl) {
+            <img
+              [src]="element.thumbUrl"
+              [alt]="element.filename"
+              (mouseenter)="showImagePreview(element, $event)"
+              (mouseleave)="hideImagePreview()"
+              loading="lazy"
+              style="width: 64px; height: 48px; object-fit: cover" />
+          }
         </td>
       </ng-container>
     }
 
-    @if (isDisplayed(columnsToDisplay(), 'url')) {
-      <ng-container
-        matColumnDef="url">
+    @if (columnsToDisplay().includes('index')) {
+      <ng-container matColumnDef="index">
+        <th *matHeaderCellDef mat-header-cell>Index</th>
+        <td *matCellDef="let element" mat-cell>{{ element.index + 1 }}</td>
+      </ng-container>
+    }
+
+    @if (columnsToDisplay().includes('url')) {
+      <ng-container matColumnDef="url">
         <th *matHeaderCellDef mat-header-cell>URL</th>
-        <td *matCellDef="let element" mat-cell>
+        <td *matCellDef="let element" class="truncate-cell" mat-cell>
           {{ element.url }}
         </td>
       </ng-container>
     }
 
-    @if (isDisplayed(columnsToDisplay(), 'progress')) {
-      <ng-container
-        matColumnDef="progress">
+    @if (columnsToDisplay().includes('progress')) {
+      <ng-container matColumnDef="progress">
         <th *matHeaderCellDef mat-header-cell>Progress</th>
         <td *matCellDef="let element" mat-cell>
           <mat-progress-bar
-            [value]="element.progress()"
-          mode="determinate"></mat-progress-bar>
+            [value]="progress(element.downloaded, element.size)"
+            mode="determinate"></mat-progress-bar>
         </td>
       </ng-container>
     }
 
-    @if (isDisplayed(columnsToDisplay(), 'status')) {
-      <ng-container
-        matColumnDef="status">
+    @if (columnsToDisplay().includes('status')) {
+      <ng-container matColumnDef="status">
         <th *matHeaderCellDef mat-header-cell>Status</th>
         <td *matCellDef="let element" mat-cell>
           <mat-icon
-            [fontIcon]="element.statusIcon()"
-            aria-hidden="false"
-          color="primary"></mat-icon>
+            [matTooltip]="statusLabel(element.status)"
+            color="primary">{{ statusIcon(element.status) }}</mat-icon>
         </td>
       </ng-container>
     }
 
     <tr *matHeaderRowDef="columnsToDisplay()" mat-header-row></tr>
-    <tr
-      (click)="onClick(row)"
-      *matRowDef="let row; columns: columnsToDisplay()"
-      [ngClass]="{ selected: selection.isSelected(row) }"
-      class="row"
-    mat-row></tr>
+    <tr *matRowDef="let row; columns: columnsToDisplay()" class="row" mat-row></tr>
   </table>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
@@ -60,3 +65,4 @@
     Close
   </button>
 </mat-dialog-actions>
+

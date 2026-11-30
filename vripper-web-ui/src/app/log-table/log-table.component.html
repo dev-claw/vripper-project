@@ -1,5 +1,26 @@
-<table [dataSource]="dataSource" class="mat-elevation-z4" mat-table>
-  @if (isDisplayed(columnsToDisplay(), 'timestamp')) {
+<div class="table-toolbar">
+  <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+    <mat-label>Search logs</mat-label>
+    <input
+      matInput
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+      placeholder="Message, logger, thread or level" />
+  </mat-form-field>
+  <mat-button-toggle-group
+    [value]="quickFilter()"
+    (change)="quickFilter.set($event.value)"
+    hideSingleSelectionIndicator>
+    <mat-button-toggle value="ALL">All</mat-button-toggle>
+    <mat-button-toggle value="ERRORS">Errors</mat-button-toggle>
+    <mat-button-toggle value="WARNINGS">Warnings</mat-button-toggle>
+    <mat-button-toggle value="INFO">Info</mat-button-toggle>
+    <mat-button-toggle value="DEBUG">Debug</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
+
+<table [dataSource]="filteredLogs()" class="mat-elevation-z4" mat-table>
+  @if (true) {
     <ng-container
       matColumnDef="timestamp">
       <th *matHeaderCellDef mat-header-cell>Time</th>
@@ -13,7 +34,7 @@
     </ng-container>
   }
 
-  @if (isDisplayed(columnsToDisplay(), 'threadName')) {
+  @if (true) {
     <ng-container
       matColumnDef="threadName">
       <th *matHeaderCellDef mat-header-cell>Thread</th>
@@ -27,7 +48,7 @@
     </ng-container>
   }
 
-  @if (isDisplayed(columnsToDisplay(), 'loggerName')) {
+  @if (true) {
     <ng-container
       matColumnDef="loggerName">
       <th *matHeaderCellDef mat-header-cell>Logger</th>
@@ -41,7 +62,7 @@
     </ng-container>
   }
 
-  @if (isDisplayed(columnsToDisplay(), 'levelString')) {
+  @if (true) {
     <ng-container
       matColumnDef="levelString">
       <th *matHeaderCellDef mat-header-cell>Level</th>
@@ -55,7 +76,7 @@
     </ng-container>
   }
 
-  @if (isDisplayed(columnsToDisplay(), 'formattedMessage')) {
+  @if (true) {
     <ng-container
       matColumnDef="formattedMessage">
       <th *matHeaderCellDef mat-header-cell>Message</th>
@@ -69,11 +90,9 @@
     </ng-container>
   }
 
-  <tr *matHeaderRowDef="columnsToDisplay()" mat-header-row></tr>
+  <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
   <tr
-    (click)="onClick(row)"
-    *matRowDef="let row; columns: columnsToDisplay()"
-    [ngClass]="{ selected: selection.isSelected(row) }"
+    *matRowDef="let row; columns: displayedColumns"
     class="row"
   mat-row></tr>
 </table>

@@ -1,36 +1,33 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { CommonModule } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { map } from 'rxjs/operators';
 import { ScanComponent } from '../scan/scan.component';
 
 @Component({
   selector: 'app-toolbar',
   imports: [
-    CommonModule,
     MatButtonModule,
     MatIconModule,
     MatToolbarModule,
     MatTooltipModule,
     MatDialogModule,
-    MatDividerModule
-],
+    MatDividerModule,
+  ],
   templateUrl: './toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
 export class ToolbarComponent {
-  selectedTab = input.required();
+  selectedTab = input.required<number>();
+  disableSelected = input.required<boolean>();
+
   links = output<string>();
   startSelected = output<void>();
   stopSelected = output<void>();
@@ -44,16 +41,17 @@ export class ToolbarComponent {
   startDownload = output<void>();
   stopDownload = output<void>();
   settings = output<void>();
-  disableSelected = input.required();
+  about = output<void>();
 
-  handsetPortrait$ = this.breakpointObserver.observe(
-    Breakpoints.HandsetPortrait
+  private readonly breakpointObserver = inject(BreakpointObserver);
+  private readonly dialog = inject(MatDialog);
+
+  readonly handsetPortrait = toSignal(
+    this.breakpointObserver
+      .observe(Breakpoints.HandsetPortrait)
+      .pipe(map((result) => result.matches)),
+    { initialValue: false }
   );
-
-  constructor(
-    public dialog: MatDialog,
-    private breakpointObserver: BreakpointObserver
-  ) {}
 
   openScanDialog() {
     this.dialog
@@ -62,58 +60,10 @@ export class ToolbarComponent {
         maxHeight: '100vh',
       })
       .afterClosed()
-      .subscribe((v) => {
-        if (v) {
-          this.links.emit(v);
+      .subscribe((value) => {
+        if (value) {
+          this.links.emit(value);
         }
       });
-  }
-
-  startSelectedClick() {
-    this.startSelected.emit();
-  }
-
-  stopSelectedClick() {
-    this.stopSelected.emit();
-  }
-
-  startClick() {
-    this.startDownload.emit();
-  }
-
-  stopClick() {
-    this.stopDownload.emit();
-  }
-
-  settingsClick() {
-    this.settings.emit();
-  }
-
-  removeSelectedClick() {
-    this.deleteSelected.emit();
-  }
-
-  renameSelectedClick() {
-    this.renameSelected.emit();
-  }
-
-  clearDownloadsClick() {
-    this.clearDownload.emit();
-  }
-
-  clearLogsClick() {
-    this.clearLogs.emit();
-  }
-
-  clearThreadsClick() {
-    this.clearThreads.emit();
-  }
-
-  clearSubscriptionsClick() {
-    this.clearSubscriptions.emit();
-  }
-
-  refreshSubscriptionsClick() {
-    this.refreshSubscriptions.emit();
   }
 }

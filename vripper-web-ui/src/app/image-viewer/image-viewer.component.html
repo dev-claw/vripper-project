@@ -1,0 +1,78 @@
+<div
+  class="lightbox"
+  (wheel)="onWheel($event)"
+  (pointerdown)="startPan($event)"
+  (pointermove)="pan($event)"
+  (pointerup)="endPan()"
+  (pointerleave)="endPan()">
+  @if (current(); as image) {
+    <img
+      class="lightbox-image"
+      [src]="imageSrc()"
+      [alt]="image.filename"
+      [style.transform]="transform()"
+      (error)="imageError($event)"
+      referrerpolicy="no-referrer"
+      draggable="false" />
+
+    <div class="lightbox-chrome">
+      <button
+        class="lightbox-btn lightbox-close"
+        mat-icon-button
+        matTooltip="Close"
+        (click)="close()">
+        <mat-icon>close</mat-icon>
+      </button>
+
+      <button
+        class="lightbox-btn lightbox-prev"
+        mat-icon-button
+        matTooltip="Previous image"
+        [disabled]="index() <= 0"
+        (click)="previous()">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+
+      <button
+        class="lightbox-btn lightbox-next"
+        mat-icon-button
+        matTooltip="Next image"
+        [disabled]="index() >= orderedImages().length - 1"
+        (click)="next()">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+
+      <div class="lightbox-info">
+        <mat-icon
+          [matTooltip]="statusLabel(image.status)">{{ statusIcon(image.status) }}</mat-icon>
+        <span>{{ index() + 1 }} / {{ orderedImages().length }}</span>
+        <span class="lightbox-name" [title]="image.filename">
+          {{ image.filename || image.url }}
+        </span>
+      </div>
+
+      <div class="lightbox-zoom">
+        <button
+          class="lightbox-wheel"
+          mat-button
+          [matTooltip]="
+            wheelMode() === 'ZOOM'
+              ? 'Mouse wheel: zoom. Click to browse images'
+              : 'Mouse wheel: browse images. Click to zoom'
+          "
+          (click)="toggleWheelMode()">
+          {{ wheelMode() === 'ZOOM' ? 'Wheel: Zoom' : 'Wheel: Browse' }}
+        </button>
+        <button mat-icon-button matTooltip="Zoom out" (click)="zoomOut()">
+          <mat-icon>zoom_out</mat-icon>
+        </button>
+        <span>{{ zoomLabel() }}</span>
+        <button mat-icon-button matTooltip="Zoom in" (click)="zoomIn()">
+          <mat-icon>zoom_in</mat-icon>
+        </button>
+      </div>
+    </div>
+  } @else {
+    <p class="lightbox-empty">No image available.</p>
+  }
+</div>

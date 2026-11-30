@@ -1,10 +1,12 @@
-export class Image {
-  constructor(
-    public postId: number,
-    public url: string,
-    public status: string,
-    public index: number,
-    public downloaded: number,
-    public size: number
-  ) {}
+export interface Image {
+  id: number;
+  url: string;
+  thumbUrl: string;
+  host: number;
+  index: number;
+  postEntityId: number;
+  size: number;
+  downloaded: number;
+  status: string;
+  filename: string;
 }

@@ -1,18 +1,14 @@
-import { DataSource } from '@angular/cdk/collections';
-
+import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
-  OnDestroy,
-  Output,
+  computed,
+  inject,
+  signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { BehaviorSubject, Observable, Subscription } from 'rxjs';
-import { ThreadRow } from '../domain/thread-row.model';
 import { Thread } from '../domain/thread.model';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
 import {
@@ -22,19 +18,17 @@ import {
 
 @Component({
   selector: 'app-subscription-table',
-  imports: [
-    MatButtonModule,
-    MatDialogModule,
-    MatIconModule,
-    MatTableModule
-],
+  imports: [CommonModule, MatDialogModule, MatInputModule, MatTableModule],
   templateUrl: './subscription-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
-export class SubscriptionTableComponent implements OnDestroy {
-  dataSource = new SubscriptionDataSource(this.applicationEndpoint);
-  displayedColumns: string[] = [
+export class SubscriptionTableComponent {
+  private readonly endpoint = inject(ApplicationEndpointService);
+  private readonly dialog = inject(MatDialog);
+
+  readonly search = signal('');
+  readonly displayedColumns = [
     'title',
     'link',
     'total',
@@ -45,25 +39,29 @@ export class SubscriptionTableComponent implements OnDestroy {
     'replyCount',
     'views',
   ];
-  @Output()
-  rowCountChange = new EventEmitter<number>();
-  private readonly rowCountSubscription: Subscription;
 
-  constructor(
-    private applicationEndpoint: ApplicationEndpointService,
-    private dialog: MatDialog
-  ) {
-    this.rowCountSubscription = this.dataSource._dataStream.subscribe((v) =>
-      this.rowCountChange.emit(v.length)
-    );
+  readonly filteredSubscriptions = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    return this.endpoint.subscriptions().filter((subscription) => {
+      if (!query) {
+        return true;
+      }
+      return [
+        subscription.title,
+        subscription.link,
+        String(subscription.threadId),
+        subscription.forum,
+        subscription.starter,
+        subscription.lastPoster,
+      ].some((value) => value?.toLowerCase().includes(query));
+    });
+  });
+
+  onSearch(value: string) {
+    this.search.set(value);
   }
 
-  ngOnDestroy(): void {
-    this.rowCountSubscription.unsubscribe();
-    this.dataSource.disconnect();
-  }
-
-  onRowDoubleClicked(row: ThreadRow) {
+  onRowDoubleClicked(row: Thread) {
     const data: ThreadDialogData = { threadId: row.threadId };
     this.dialog.open(ThreadSelectionComponent, {
       data,
@@ -72,67 +70,5 @@ export class SubscriptionTableComponent implements OnDestroy {
       width: '80vw',
       height: '80vh',
     });
-  }
-}
-
-class SubscriptionDataSource extends DataSource<Thread> {
-  subscriptions: Subscription[] = [];
-  _dataStream = new BehaviorSubject<Thread[]>([]);
-
-  constructor(private applicationEndpoint: ApplicationEndpointService) {
-    super();
-  }
-
-  connect(): Observable<Thread[]> {
-    this.disconnect();
-    this.subscriptions.push(
-      this.applicationEndpoint.subscriptions$.subscribe(
-        (newSubscriptions: Thread[]) => {
-          const rows = new Map(
-            this._dataStream.value.map((row) => [row.link, row])
-          );
-          newSubscriptions.forEach((subscription) =>
-            rows.set(subscription.link, this.toRow(subscription))
-          );
-          this._dataStream.next([...rows.values()]);
-        }
-      )
-    );
-    this.subscriptions.push(
-      this.applicationEndpoint.subscriptionRemove$.subscribe((e: number) => {
-        this._dataStream.next([
-          ...this._dataStream.value.filter((v) => v.threadId !== e),
-        ]);
-      })
-    );
-    this.subscriptions.push(
-      this.applicationEndpoint.subscriptionRemoveAll$.subscribe(() => {
-        this._dataStream.next([]);
-      })
-    );
-    return this._dataStream.asObservable();
-  }
-
-  disconnect(): void {
-    this.subscriptions.forEach((e) => e.unsubscribe());
-    this.subscriptions = [];
-  }
-
-  private toRow(subscription: Thread): ThreadRow {
-    return new ThreadRow(
-      subscription.link,
-      subscription.title,
-      subscription.threadId,
-      subscription.total,
-      subscription.forum,
-      subscription.starter,
-      subscription.lastPost,
-      subscription.lastPoster,
-      subscription.replyCount,
-      subscription.views,
-      subscription.newestPostId,
-      subscription.sticky,
-      subscription.open
-    );
   }
 }

@@ -1,14 +1,20 @@
-import { provideZoneChangeDetection } from "@angular/core";
+import { provideZonelessChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 import { AppComponent } from './app/app.component';
-import { provideAnimations } from '@angular/platform-browser/animations';
 import { BASE_URL, WS_BASE_URL } from './app/base-url.token';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
+import { provideAnimations } from '@angular/platform-browser/animations';
+import { authInterceptor } from './app/services/auth.interceptor';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideZoneChangeDetection(),provideHttpClient(withXhr()),
+    provideZonelessChangeDetection(),
+    provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
     provideAnimations(),
     {
       provide: BASE_URL,

@@ -1,10 +1,15 @@
-export class PostItem {
-  constructor(
-    public index: number,
-    public title: string,
-    public url: string,
-    public hosts: string,
-    public postId: number,
-    public threadId: number
-  ) {}
+export interface PostItem {
+  threadId: number;
+  threadTitle: string;
+  postId: number;
+  number: number;
+  title: string;
+  imageCount: number;
+  url: string;
+  hosts: string;
+  forum: string;
+  previews: string[];
+  author: string;
+  postDate: string;
+  edited: string;
 }

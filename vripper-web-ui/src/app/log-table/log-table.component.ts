@@ -1,134 +1,83 @@
-import { DataSource, SelectionModel } from '@angular/cdk/collections';
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  Input,
-  OnInit,
-  output,
+  computed,
+  inject,
   signal,
 } from '@angular/core';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
-import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
 import { Log } from '../domain/log.model';
-import { Settings } from '../domain/settings.model';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
-import { isDisplayed } from '../utils/utils';
+
+type LogQuickFilter = 'ALL' | 'ERRORS' | 'WARNINGS' | 'INFO' | 'DEBUG';
 
 @Component({
   selector: 'app-log-table',
-  imports: [CommonModule, MatCheckboxModule, MatTableModule],
+  imports: [
+    CommonModule,
+    MatInputModule,
+    MatButtonToggleModule,
+    MatTableModule,
+  ],
   templateUrl: './log-table.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
-export class LogTableComponent implements OnInit {
-  dataSource = new LogDataSource(this.applicationEndpoint);
-  displayedColumns: string[] = [
+export class LogTableComponent {
+  private readonly endpoint = inject(ApplicationEndpointService);
+
+  readonly search = signal('');
+  readonly quickFilter = signal<LogQuickFilter>('ALL');
+  readonly displayedColumns = [
     'timestamp',
     'threadName',
     'loggerName',
     'levelString',
     'formattedMessage',
   ];
-  selection = new SelectionModel<Log>(
-    false,
-    [],
-    true,
-    (a, b) => a.sequence === b.sequence
-  );
-  isDisplayed = isDisplayed;
-  columnsToDisplay = signal([...this.displayedColumns]);
 
-  rowCountChange = output<number>();
+  readonly filteredLogs = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const filter = this.quickFilter();
+    return this.endpoint.logs().filter((log) => {
+      if (!this.matchesQuery(log, query) || !this.matchesFilter(log, filter)) {
+        return false;
+      }
+      return true;
+    });
+  });
 
-  @Input({ required: true })
-  clear!: Subject<void>;
-
-  constructor(
-    private applicationEndpoint: ApplicationEndpointService,
-    private breakpointObserver: BreakpointObserver
-  ) {
-    this.dataSource._dataStream.subscribe((v) =>
-      this.rowCountChange.emit(v.length)
-    );
-    this.breakpointObserver
-      .observe([Breakpoints.XSmall, Breakpoints.Small, Breakpoints.Medium])
-      .subscribe((result) => {
-        if (result.matches) {
-          this.columnsToDisplay.set([
-            'timestamp',
-            'levelString',
-            'formattedMessage',
-          ]);
-        } else {
-          this.columnsToDisplay.set([
-            'timestamp',
-            'threadName',
-            'loggerName',
-            'levelString',
-            'formattedMessage',
-          ]);
-        }
-      });
+  onSearch(value: string) {
+    this.search.set(value);
   }
 
-  ngOnInit(): void {
-    this.clear.subscribe((e) => this.dataSource._dataStream.next([]));
+  private matchesQuery(log: Log, query: string): boolean {
+    if (!query) {
+      return true;
+    }
+    return [
+      log.formattedMessage,
+      log.loggerName,
+      log.threadName,
+      log.levelString,
+    ].some((value) => value?.toLowerCase().includes(query));
   }
 
-  onClick(row: Log) {
-    this.selection.clear();
-    this.selection.select(row);
-  }
-}
-
-class LogDataSource extends DataSource<Log> {
-  subscriptions: Subscription[] = [];
-  _dataStream = new BehaviorSubject<Log[]>([]);
-  maxLog: number = 0;
-
-  constructor(private applicationEndpoint: ApplicationEndpointService) {
-    super();
-  }
-
-  connect(): Observable<Log[]> {
-    this.subscriptions.push(
-      this.applicationEndpoint.newLogs$.subscribe((newLog: Log) => {
-        if (this._dataStream.value.length >= this.maxLog) {
-          // remove first element
-          const newval = [...this._dataStream.value].sort(
-            (a, b) => a.sequence - b.sequence
-          );
-          newval.splice(0, newval.length - this.maxLog + 1);
-
-          this._dataStream.next([...newval, newLog]);
-        } else {
-          this._dataStream.next([...this._dataStream.value, newLog]);
-        }
-      })
-    );
-
-    this.subscriptions.push(
-      this.applicationEndpoint.settingsUpdate$.subscribe(
-        (settings: Settings) => {
-          this.maxLog = settings.systemSettings.maxEventLog;
-        }
-      )
-    );
-
-    this.subscriptions.push(
-      this.applicationEndpoint
-        .settings()
-        .subscribe((v) => (this.maxLog = v.systemSettings.maxEventLog))
-    );
-
-    return this._dataStream.asObservable();
-  }
-
-  disconnect(): void {
-    this.subscriptions.forEach((e) => e.unsubscribe());
+  private matchesFilter(log: Log, filter: LogQuickFilter): boolean {
+    switch (filter) {
+      case 'ERRORS':
+        return log.levelString === 'ERROR';
+      case 'WARNINGS':
+        return log.levelString === 'WARN';
+      case 'INFO':
+        return log.levelString === 'INFO';
+      case 'DEBUG':
+        return log.levelString === 'DEBUG' || log.levelString === 'TRACE';
+      default:
+        return true;
+    }
   }
 }

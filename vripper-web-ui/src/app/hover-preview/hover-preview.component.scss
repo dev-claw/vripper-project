@@ -1,0 +1,23 @@
+.hover-preview {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.hover-preview img {
+  display: block;
+  width: auto;
+  max-width: 280px;
+  height: 200px;
+  object-fit: contain;
+}
+
+.hover-preview.single img {
+  max-width: 400px;
+  height: auto;
+  max-height: 400px;
+}

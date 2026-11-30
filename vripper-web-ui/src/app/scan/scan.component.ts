@@ -1,10 +1,9 @@
-import { DialogRef } from '@angular/cdk/dialog';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatInputModule } from '@angular/material/input';
 
 @Component({
@@ -22,7 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 export class ScanComponent {
   formControl = new FormControl<string>('');
   constructor(
-    public dialogRef: DialogRef<never>,
+    private dialogRef: MatDialogRef<ScanComponent>,
     breakpointObserver: BreakpointObserver
   ) {
     breakpointObserver

@@ -1,4 +1,15 @@
-<table [dataSource]="dataSource" class="mat-elevation-z4" mat-table>
+<div class="table-toolbar">
+  <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+    <mat-label>Search subscriptions</mat-label>
+    <input
+      matInput
+      [value]="search()"
+      (input)="onSearch($any($event.target).value)"
+      placeholder="Title, URL, forum, starter or ID" />
+  </mat-form-field>
+</div>
+
+<table [dataSource]="filteredSubscriptions()" class="mat-elevation-z4" mat-table>
   <ng-container matColumnDef="title">
     <th *matHeaderCellDef mat-header-cell>Title</th>
     <td

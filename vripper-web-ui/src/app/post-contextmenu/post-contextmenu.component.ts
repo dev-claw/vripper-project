@@ -1,51 +1,58 @@
 import {
-  animate,
-  state,
-  style,
-  transition,
-  trigger,
-} from '@angular/animations';
-
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  signal,
+} from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { PostRow } from '../domain/post-row.model';
-import { ImageDialogData, ImagesComponent } from '../images/images.component';
+import { Post } from '../domain/post.model';
 
 @Component({
   selector: 'app-post-contextmenu',
   imports: [MatCardModule, MatListModule, MatIconModule],
   templateUrl: './post-contextmenu.component.html',
-  animations: [
-    trigger('simpleFadeAnimation', [
-      state('in', style({ opacity: 1 })),
-      transition(':enter', [style({ opacity: 0 }), animate(300)]),
-    ]),
-  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
 })
 export class PostContextmenuComponent {
-  post!: PostRow;
+  post!: Post;
 
-  constructor(public dialog: MatDialog) {}
+  readonly postSignal = signal<Post | null>(null);
+  readonly canStart = computed(() => {
+    const post = this.postSignal();
+    if (!post) {
+      return false;
+    }
+    return (
+      post.status === 'STOPPED' ||
+      post.status === 'ERROR' ||
+      (post.status === 'FINISHED' && post.done !== post.total)
+    );
+  });
+  readonly canStop = computed(() => {
+    const status = this.postSignal()?.status;
+    return status === 'DOWNLOADING' || status === 'PENDING';
+  });
+  readonly hasAction = computed(
+    () => (this.postSignal()?.actionState ?? 'NONE') !== 'NONE'
+  );
 
-  openImages = () => {
-    const data: ImageDialogData = { postId: this.post.postId };
-    this.dialog.open(ImagesComponent, {
-      data,
-      maxWidth: '100vw',
-      maxHeight: '100vh',
-      width: '80vw',
-      height: '80vh',
-    });
-  };
+  set postValue(post: Post) {
+    this.post = post;
+    this.postSignal.set(post);
+  }
 
   onPostStart!: () => void;
   onPostStop!: () => void;
   onPostRename!: () => void;
   onPostDelete!: () => void;
+  onPostOpenLink!: () => void;
+  onPostDetails!: () => void;
+  onPostCustomFields!: () => void;
+  onPostRunAction!: () => void;
+  onPostRetryAction!: () => void;
+  onPostSkipAction!: () => void;
   close!: () => void;
 }

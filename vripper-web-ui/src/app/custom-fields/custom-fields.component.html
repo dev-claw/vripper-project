@@ -1,0 +1,28 @@
+<h2 mat-dialog-title>Custom fields</h2>
+<mat-dialog-content class="mat-typography" style="min-width: 40vw">
+  <form style="display: flex; flex-direction: column; gap: 8px">
+    @for (field of fields.controls; track $index; let i = $index) {
+      <div [formGroup]="field" style="display: flex; gap: 8px; align-items: center">
+        <mat-form-field appearance="outline" style="flex: 1">
+          <mat-label>Name</mat-label>
+          <input formControlName="name" matInput />
+        </mat-form-field>
+        <mat-form-field appearance="outline" style="flex: 1">
+          <mat-label>Value</mat-label>
+          <input formControlName="value" matInput />
+        </mat-form-field>
+        <button mat-icon-button matTooltip="Remove field" (click)="remove(i)" type="button">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+    }
+  </form>
+  <button mat-stroked-button (click)="add()" type="button">
+    <mat-icon>add</mat-icon>
+    Add field
+  </button>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" (click)="save()">Save</button>
+</mat-dialog-actions>

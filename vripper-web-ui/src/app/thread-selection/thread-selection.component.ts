@@ -1,22 +1,23 @@
-import { DataSource, SelectionModel } from '@angular/cdk/collections';
-import { DialogRef } from '@angular/cdk/dialog';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
-  Inject,
+  computed,
+  inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
-import { BehaviorSubject, finalize, Observable } from 'rxjs';
+import { finalize } from 'rxjs';
 import { PostItem } from '../domain/post-item.model';
-import { Thread } from '../domain/thread.model';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
-import { isDisplayed } from '../utils/utils';
 
 export interface ThreadDialogData {
   threadId: number;
@@ -36,96 +37,72 @@ export interface ThreadDialogData {
   standalone: true,
 })
 export class ThreadSelectionComponent {
-  dataSource = new ThreadSelectionDataSource(
-    this.applicationEndpoint,
-    this.data.threadId
-  );
-  displayedColumns: string[] = ['number', 'title', 'url', 'hosts'];
-  selection = new SelectionModel<PostItem>(
-    true,
-    [],
-    true,
-    (a, b) => a.url === b.url
-  );
-  isDisplayed = isDisplayed;
-  selectedChange = new EventEmitter<Thread[]>();
-  columnsToDisplay = signal([...this.displayedColumns]);
+  private readonly endpoint = inject(ApplicationEndpointService);
+  readonly data = inject<ThreadDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<ThreadSelectionComponent>);
 
-  constructor(
-    @Inject(MAT_DIALOG_DATA) public data: ThreadDialogData,
-    private dialogRef: DialogRef<ThreadDialogData>,
-    private applicationEndpoint: ApplicationEndpointService
-  ) {}
+  readonly displayedColumns = ['number', 'title', 'url', 'hosts'];
+  readonly loading = signal(true);
+  readonly selectedUrls = signal<ReadonlySet<string>>(new Set());
 
-  /** Whether the number of selected elements matches the total number of rows. */
-  isAllSelected() {
-    const numSelected = this.selection.selected.length;
-    const numRows = this.dataSource._dataStream.value.length;
-    return numSelected === numRows;
+  readonly posts = toSignal(
+    this.endpoint.getThreadPosts(this.data.threadId).pipe(
+      finalize(() => this.loading.set(false))
+    ),
+    { initialValue: [] as PostItem[] }
+  );
+
+  readonly selectedPosts = computed(() => {
+    const urls = this.selectedUrls();
+    return this.posts().filter((post) => urls.has(post.url));
+  });
+
+  readonly allSelected = computed(
+    () =>
+      this.posts().length > 0 &&
+      this.posts().every((post) => this.selectedUrls().has(post.url))
+  );
+
+  readonly someSelected = computed(
+    () =>
+      this.posts().some((post) => this.selectedUrls().has(post.url)) &&
+      !this.allSelected()
+  );
+
+  isSelected(post: PostItem): boolean {
+    return this.selectedUrls().has(post.url);
   }
 
-  /** Selects all rows if they are not all selected; otherwise clear selection. */
   toggleAllRows() {
-    if (this.isAllSelected()) {
-      this.selection.clear();
-      return;
+    if (this.allSelected()) {
+      this.selectedUrls.set(new Set());
+    } else {
+      this.selectedUrls.set(new Set(this.posts().map((post) => post.url)));
     }
-
-    this.selection.select(...this.dataSource._dataStream.value);
   }
 
-  /** The label for the checkbox on the passed row */
-  checkboxLabel(row?: PostItem): string {
-    if (!row) {
-      return `${this.isAllSelected() ? 'deselect' : 'select'} all`;
-    }
-    return `${this.selection.isSelected(row) ? 'deselect' : 'select'} row ${
-      row.url
-    }`;
-  }
-
-  onClick(row: PostItem, event: MouseEvent) {
+  onClick(post: PostItem, event: MouseEvent) {
+    const selected = new Set(this.selectedUrls());
     if (!event.ctrlKey) {
-      this.selection.clear();
+      selected.clear();
     }
-    this.selection.select(row);
+    if (selected.has(post.url)) {
+      selected.delete(post.url);
+    } else {
+      selected.add(post.url);
+    }
+    this.selectedUrls.set(selected);
   }
 
-  onRowDoubleClicked(row: PostItem) {
-    this.download([row]);
+  onRowDoubleClicked(post: PostItem) {
+    this.download([post]);
   }
 
   downloadSelected() {
-    this.download(this.selection.selected);
+    this.download(this.selectedPosts());
   }
 
-  private download = (items: PostItem[]) => {
-    this.applicationEndpoint.download(items).subscribe(() => {
-      this.dialogRef.close();
-    });
-  };
-}
-
-class ThreadSelectionDataSource extends DataSource<PostItem> {
-  _dataStream = new BehaviorSubject<PostItem[]>([]);
-  loading = signal(true);
-
-  constructor(
-    private applicationEndpoint: ApplicationEndpointService,
-    private threadId: number
-  ) {
-    super();
+  private download(items: PostItem[]) {
+    this.endpoint.download(items).subscribe(() => this.dialogRef.close());
   }
-
-  connect(): Observable<PostItem[]> {
-    this.applicationEndpoint
-      .getThreadPosts(this.threadId)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe((result) => {
-        this._dataStream.next(result);
-      });
-    return this._dataStream.asObservable();
-  }
-
-  disconnect(): void {}
 }

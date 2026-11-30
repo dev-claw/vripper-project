@@ -21,7 +21,7 @@ export function formatBytes(bytes: number, decimals = 2) {
 }
 
 export function statusIcon(status: string): string {
-  switch (status) {
+  switch (status?.toUpperCase()) {
     case 'DOWNLOADING':
       return 'download_for_offline';
     case 'PENDING':
@@ -37,6 +37,11 @@ export function statusIcon(status: string): string {
   }
 }
 
+export function statusLabel(status: string): string {
+  if (!status) return '';
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+}
+
 export function progress(done: number, total: number): number {
   return done === 0 || total === 0 ? 0 : (done / total) * 100;
 }
@@ -47,6 +52,29 @@ export function totalFormatter(
   downloaded: number
 ): string {
   return `${done}/${total} (${formatBytes(downloaded)})`;
+}
+
+export function isActionStateVisible(state: string | null | undefined): boolean {
+  return state != null && state !== 'NONE';
+}
+
+export function actionStateLabel(state: string | null | undefined): string {
+  switch (state) {
+    case 'AWAITING_REVIEW':
+      return 'Awaiting review';
+    case 'READY':
+      return 'Ready';
+    case 'RUNNING':
+      return 'Running';
+    case 'DONE':
+      return 'Done';
+    case 'FAILED':
+      return 'Failed';
+    case 'SKIPPED':
+      return 'Skipped';
+    default:
+      return '';
+  }
 }
 
 export function isDisplayed(columns: string[], column: string): boolean {
