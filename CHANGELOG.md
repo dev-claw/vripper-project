@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.1](https://github.com/dev-claw/vripper-project/compare/7.2.0...7.2.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **web:** fix broken grpc connection ([fe39eaa](https://github.com/dev-claw/vripper-project/commit/fe39eaa2b741cfa4e0ff8d701e339af8dbcc71b8))
+
 ## [7.2.0](https://github.com/dev-claw/vripper-project/compare/7.1.0...7.2.0) (2026-11-30)
 
 
