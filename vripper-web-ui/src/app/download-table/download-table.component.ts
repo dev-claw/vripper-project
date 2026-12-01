@@ -117,6 +117,8 @@ export class DownloadTableComponent {
     'select',
     'preview',
     'title',
+    'prefix',
+    'position',
     'progress',
     'status',
     'path',
@@ -131,7 +133,7 @@ export class DownloadTableComponent {
       .pipe(
         map((result) =>
           result.matches
-            ? ['select', 'title', 'progress', 'status']
+            ? ['select', 'title', 'prefix', 'position', 'progress', 'status']
             : this.displayedColumns
         )
       ),
@@ -198,6 +200,14 @@ export class DownloadTableComponent {
   readonly totalFormatter = totalFormatter;
   readonly actionStateLabel = actionStateLabel;
   readonly isActionStateVisible = isActionStateVisible;
+
+  position(post: Post): number | null {
+    return (
+      this.endpoint
+        .queueState()
+        .rank.find((entry) => entry.postEntityId === post.id)?.rank ?? null
+    );
+  }
 
   isSelected(post: Post): boolean {
     return this.selectedIds().has(post.id);

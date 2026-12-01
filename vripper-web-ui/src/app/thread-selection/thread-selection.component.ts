@@ -41,7 +41,7 @@ export class ThreadSelectionComponent {
   readonly data = inject<ThreadDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ThreadSelectionComponent>);
 
-  readonly displayedColumns = ['number', 'title', 'url', 'hosts'];
+  readonly displayedColumns = ['number', 'title', 'prefix', 'url', 'hosts'];
   readonly loading = signal(true);
   readonly selectedUrls = signal<ReadonlySet<string>>(new Set());
 

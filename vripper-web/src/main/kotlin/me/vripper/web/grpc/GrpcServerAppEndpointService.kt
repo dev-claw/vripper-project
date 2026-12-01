@@ -520,6 +520,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             postTitle = post.postTitle
             threadTitle = post.threadTitle
             forum = post.forum
+            prefixId = post.prefixId
             url = post.url
             token = post.token
             postId = post.postId
@@ -706,6 +707,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             url = postSelection.url
             hosts = postSelection.hosts
             forum = postSelection.forum
+            prefixId = postSelection.prefixId
             addAllPreviews(postSelection.previews)
             author = postSelection.author
             postDate = postSelection.postDate

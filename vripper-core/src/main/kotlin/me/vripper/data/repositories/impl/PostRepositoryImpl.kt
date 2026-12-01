@@ -27,6 +27,7 @@ internal class PostRepositoryImpl :
             this[PostTable.postTitle] = post.postTitle
             this[PostTable.threadTitle] = post.threadTitle
             this[PostTable.forum] = post.forum
+            this[PostTable.prefixId] = post.prefixId
             this[PostTable.url] = post.url
             this[PostTable.token] = post.token
             this[PostTable.addedAt] = post.addedOn
@@ -86,6 +87,7 @@ internal class PostRepositoryImpl :
             it[downloaded] = postEntity.downloaded
             it[folderName] = postEntity.folderName
             it[outputPath] = postEntity.downloadDirectory
+            it[prefixId] = postEntity.prefixId
             it[author] = postEntity.author
             it[userId] = postEntity.userId
             it[postDate] = postEntity.postDate
@@ -107,6 +109,7 @@ internal class PostRepositoryImpl :
             this[PostTable.postTitle] = post.postTitle
             this[PostTable.threadTitle] = post.threadTitle
             this[PostTable.forum] = post.forum
+            this[PostTable.prefixId] = post.prefixId
             this[PostTable.url] = post.url
             this[PostTable.token] = post.token
             this[PostTable.size] = post.size
@@ -184,6 +187,7 @@ internal class PostRepositoryImpl :
             postTitle,
             threadTitle,
             forum,
+            resultRow[PostTable.prefixId] ?: "",
             url,
             token,
             postId,

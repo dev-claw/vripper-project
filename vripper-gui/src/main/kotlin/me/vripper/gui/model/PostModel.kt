@@ -32,6 +32,7 @@ class PostModel(
     author: String = "",
     postDate: String = "",
     edited: String = "",
+    prefixId: String = "",
 ) {
 
     val titleProperty = SimpleStringProperty(title)
@@ -54,6 +55,9 @@ class PostModel(
 
     val hostsProperty = SimpleStringProperty(hosts)
     var hosts: String by hostsProperty
+
+    val prefixIdProperty = SimpleStringProperty(prefixId)
+    var prefixId: String by prefixIdProperty
 
     val addedOnProperty = SimpleStringProperty(addedOn)
     var addedOn: String by addedOnProperty

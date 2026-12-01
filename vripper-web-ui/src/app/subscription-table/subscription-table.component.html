@@ -50,6 +50,17 @@
     </td>
   </ng-container>
 
+  <ng-container matColumnDef="prefix">
+    <th *matHeaderCellDef mat-header-cell>Prefix</th>
+    <td
+      *matCellDef="let element"
+      [title]="element.prefixId"
+      class="truncate-cell"
+      mat-cell>
+      {{ element.prefixId }}
+    </td>
+  </ng-container>
+
   <ng-container matColumnDef="starter">
     <th *matHeaderCellDef mat-header-cell>Starter</th>
     <td

@@ -177,6 +177,9 @@ class PostsTableView : View("Posts") {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
+                column("Prefix", PostModel::prefixIdProperty) {
+                    prefWidth = 120.0
+                }
                 column("Progress", PostModel::progressProperty) {
                     isVisible = widgetsController.currentSettings.postsColumnsModel.progressProperty.get()
                     visibleProperty().onChange {

@@ -325,6 +325,7 @@ internal class DataAccessService(
                 hosts = postItem.hosts.map { "${it.first} (${it.second})" }.toSet(),
                 threadTitle = postItem.threadTitle,
                 forum = postItem.forum,
+                prefixId = postItem.prefixId,
                 author = postItem.author,
                 userId = postItem.userId,
                 postDate = postItem.date,

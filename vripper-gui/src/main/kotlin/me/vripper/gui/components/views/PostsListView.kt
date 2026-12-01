@@ -219,8 +219,16 @@ class PostsListView : View("Posts") {
             textOverrun = OverrunStyle.ELLIPSIS
             style = "-fx-font-size: 0.714em; -fx-opacity: 0.78;"
         }
+        private val queueLabel = Label().apply {
+            style = "-fx-font-size: 0.714em; -fx-opacity: 0.78;"
+        }
         private val hostsLabel = Label().apply {
             maxWidth = 260.0
+            textOverrun = OverrunStyle.ELLIPSIS
+            style = "-fx-font-size: 0.714em; -fx-opacity: 0.62;"
+        }
+        private val prefixLabel = Label().apply {
+            maxWidth = 200.0
             textOverrun = OverrunStyle.ELLIPSIS
             style = "-fx-font-size: 0.714em; -fx-opacity: 0.62;"
         }
@@ -238,7 +246,7 @@ class PostsListView : View("Posts") {
             isVisible = false
             isManaged = false
         }
-        private val metaRow = HBox(10.0, statusBadge, progressCountLabel, hostsLabel, automationBadge).apply {
+        private val metaRow = HBox(10.0, statusBadge, queueLabel, progressCountLabel, hostsLabel, prefixLabel, automationBadge).apply {
             alignment = Pos.CENTER_LEFT
         }
         private val pathLabel = Label().apply {
@@ -346,6 +354,14 @@ class PostsListView : View("Posts") {
                 )
             )
             progressCountLabel.textProperty().bind(item.progressCountProperty)
+            queueLabel.textProperty().bind(
+                Bindings.createStringBinding(
+                    { if (item.order > 0) "Queue #${item.order}" else "" },
+                    item.orderProperty,
+                )
+            )
+            queueLabel.visibleProperty().bind(queueLabel.textProperty().isNotEmpty)
+            queueLabel.managedProperty().bind(queueLabel.visibleProperty())
             hostsLabel.textProperty().bind(
                 Bindings.createStringBinding(
                     { item.hosts.takeIf { it.isNotBlank() }?.let { "via $it" } ?: "" },
@@ -354,6 +370,14 @@ class PostsListView : View("Posts") {
             )
             hostsLabel.visibleProperty().bind(hostsLabel.textProperty().isNotEmpty)
             hostsLabel.managedProperty().bind(hostsLabel.visibleProperty())
+            prefixLabel.textProperty().bind(
+                Bindings.createStringBinding(
+                    { item.prefixId.takeIf { it.isNotBlank() }?.let { "prefix: $it" } ?: "" },
+                    item.prefixIdProperty,
+                )
+            )
+            prefixLabel.visibleProperty().bind(prefixLabel.textProperty().isNotEmpty)
+            prefixLabel.managedProperty().bind(prefixLabel.visibleProperty())
             automationLabel.textProperty().bind(
                 Bindings.createStringBinding(
                     {
@@ -407,9 +431,15 @@ class PostsListView : View("Posts") {
             boundItem?.progressProperty?.removeListener(progressListener)
             titleLabel.textProperty().unbind()
             progressCountLabel.textProperty().unbind()
+            queueLabel.textProperty().unbind()
+            queueLabel.visibleProperty().unbind()
+            queueLabel.managedProperty().unbind()
             hostsLabel.textProperty().unbind()
             hostsLabel.visibleProperty().unbind()
             hostsLabel.managedProperty().unbind()
+            prefixLabel.textProperty().unbind()
+            prefixLabel.visibleProperty().unbind()
+            prefixLabel.managedProperty().unbind()
             automationLabel.textProperty().unbind()
             automationBadge.visibleProperty().unbind()
             automationBadge.managedProperty().unbind()
@@ -425,9 +455,15 @@ class PostsListView : View("Posts") {
             thumbnailPlaceholder.isVisible = true
             titleLabel.text = ""
             progressCountLabel.text = ""
+            queueLabel.text = ""
+            queueLabel.isVisible = false
+            queueLabel.isManaged = false
             hostsLabel.text = ""
             hostsLabel.isVisible = false
             hostsLabel.isManaged = false
+            prefixLabel.text = ""
+            prefixLabel.isVisible = false
+            prefixLabel.isManaged = false
             automationLabel.text = ""
             automationBadge.isVisible = false
             automationBadge.isManaged = false

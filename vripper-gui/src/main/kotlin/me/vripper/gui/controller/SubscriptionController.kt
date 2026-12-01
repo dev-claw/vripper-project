@@ -46,6 +46,7 @@ class SubscriptionController : KoinComponent, Controller() {
             it.total,
             it.threadId,
             it.forum,
+            it.prefixId,
             it.starter,
             it.lastPost,
             it.lastPoster,

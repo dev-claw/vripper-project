@@ -57,6 +57,7 @@ class ThreadController : KoinComponent, Controller() {
             it.total,
             it.threadId,
             it.forum,
+            it.prefixId,
             it.starter,
             it.lastPost,
             it.lastPoster,
@@ -86,7 +87,8 @@ class ThreadController : KoinComponent, Controller() {
                     postItem.hosts,
                     postItem.postId,
                     postItem.threadId,
-                    postItem.previews.take(4)
+                    postItem.previews.take(4),
+                    postItem.prefixId,
                 )
             }
         }.getOrDefault(emptyList())

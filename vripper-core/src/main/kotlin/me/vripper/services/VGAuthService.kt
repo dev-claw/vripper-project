@@ -15,6 +15,7 @@ import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.apache.hc.core5.http.io.entity.EntityUtils
 import org.apache.hc.core5.http.message.BasicNameValuePair
+import java.util.concurrent.ConcurrentHashMap
 
 internal class VGAuthService(
     private val cm: HTTPService,
@@ -24,6 +25,7 @@ internal class VGAuthService(
 ) {
     private val log by LoggerDelegate()
     private val vgCookies: MutableList<Cookie> = mutableListOf()
+    private val thanksRequested: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     var loggedUser = ""
     private var authenticated = false
 
@@ -124,12 +126,16 @@ internal class VGAuthService(
     }
 
     fun leaveThanks(postEntity: PostEntity) {
-        val context = createVgContext()
-        if(settingsService.settings.viperSettings.login && authenticated && settingsService.settings.viperSettings.thanks) {
-            taskService.submit(
-                LeaveThanksTask(postEntity, authenticated, context)
-            )
+        if (!settingsService.settings.viperSettings.login || !authenticated || !settingsService.settings.viperSettings.thanks) {
+            return
         }
+        if (!thanksRequested.add(postEntity.id)) {
+            return
+        }
+        val context = createVgContext()
+        taskService.submit(
+            LeaveThanksTask(postEntity, authenticated, context)
+        )
     }
 
     fun createVgContext(): HttpClientContext {

@@ -16,12 +16,16 @@
         <dd>{{ post.resolvedNames?.join(', ') || '—' }}</dd>
         <dt>Status</dt>
         <dd>{{ statusLabel(post.status) }}</dd>
+        <dt>Queue position</dt>
+        <dd>{{ position(post) ?? '—' }}</dd>
         <dt>Path</dt>
         <dd>{{ post.downloadFolder }}</dd>
         <dt>Total</dt>
         <dd>{{ totalFormatter(post.done, post.total, post.downloaded) }}</dd>
         <dt>Hosts</dt>
         <dd>{{ post.hosts?.join(', ') || '—' }}</dd>
+        <dt>Prefix</dt>
+        <dd>{{ post.prefixId || '—' }}</dd>
         <dt>Added on</dt>
         <dd>{{ post.addedOn || '—' }}</dd>
       </dl>

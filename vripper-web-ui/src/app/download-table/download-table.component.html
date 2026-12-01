@@ -89,6 +89,28 @@
       </td>
     </ng-container>
 
+    @if (columnsToDisplay().includes('prefix')) {
+      <ng-container matColumnDef="prefix">
+        <th *matHeaderCellDef mat-header-cell>Prefix</th>
+        <td
+          *matCellDef="let element"
+          [title]="element.prefixId"
+          class="truncate-cell"
+          mat-cell>
+          {{ element.prefixId }}
+        </td>
+      </ng-container>
+    }
+
+    @if (columnsToDisplay().includes('position')) {
+      <ng-container matColumnDef="position">
+        <th *matHeaderCellDef mat-header-cell>Position</th>
+        <td *matCellDef="let element" mat-cell>
+          {{ position(element) ?? '—' }}
+        </td>
+      </ng-container>
+    }
+
     @if (columnsToDisplay().includes('progress')) {
       <ng-container matColumnDef="progress">
         <th *matHeaderCellDef mat-header-cell>Progress</th>
@@ -184,6 +206,12 @@
             <mat-icon
               [matTooltip]="statusLabel(post.status)"
               color="primary">{{ statusIcon(post.status) }}</mat-icon>
+            @if (position(post); as pos) {
+              <span>Queue #{{ pos }}</span>
+            }
+            @if (post.prefixId) {
+              <span>{{ post.prefixId }}</span>
+            }
             <span>{{ totalFormatter(post.done, post.total, post.downloaded) }}</span>
             <span class="post-list-path" [title]="post.downloadFolder">
               {{ post.downloadFolder }}
@@ -234,6 +262,12 @@
           <mat-icon
             [matTooltip]="statusLabel(post.status)"
             color="primary">{{ statusIcon(post.status) }}</mat-icon>
+          @if (position(post); as pos) {
+            <span>#{{ pos }}</span>
+          }
+          @if (post.prefixId) {
+            <span>{{ post.prefixId }}</span>
+          }
           <span>{{ totalFormatter(post.done, post.total, post.downloaded) }}</span>
           @if (isActionStateVisible(post.actionState)) {
             <mat-icon [matTooltip]="actionStateLabel(post.actionState)">bolt</mat-icon>

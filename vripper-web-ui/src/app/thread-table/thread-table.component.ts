@@ -66,6 +66,7 @@ export class ThreadTableComponent {
     'link',
     'total',
     'forum',
+    'prefix',
     'starter',
     'lastPost',
     'lastPoster',
@@ -84,6 +85,7 @@ export class ThreadTableComponent {
         thread.link,
         String(thread.threadId),
         thread.forum,
+        thread.prefixId,
         thread.starter,
         thread.lastPoster,
       ].some((value) => value?.toLowerCase().includes(query));

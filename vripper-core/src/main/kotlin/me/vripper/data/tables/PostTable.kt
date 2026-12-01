@@ -15,6 +15,7 @@ internal object PostTable : LongIdTable(name = "POST", columnName = "ID") {
     val postTitle = varchar("POST_TITLE", 255)
     val threadTitle = varchar("THREAD_TITLE", 255)
     val forum = varchar("FORUM", 255)
+    val prefixId = varchar("PREFIX_ID", 255).nullable()
     val total = integer("TOTAL")
     val url = varchar("URL", 200)
     val token = varchar("TOKEN", 51)

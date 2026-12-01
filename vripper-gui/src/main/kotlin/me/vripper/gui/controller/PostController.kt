@@ -176,6 +176,7 @@ class PostController : Controller() {
             post.author,
             post.postDate,
             post.edited,
+            post.prefixId,
         )
     }
 

@@ -67,7 +67,7 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
                             bind(downloadSettingsModel.forumSubfolderProperty)
                         }
                     }
-                    field("Organize by site") {
+                    field("Organize by site (prefix)") {
                         checkbox {
                             bind(downloadSettingsModel.siteSubDirectoryProperty)
                         }

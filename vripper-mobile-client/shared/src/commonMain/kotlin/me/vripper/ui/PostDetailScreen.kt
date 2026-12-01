@@ -60,6 +60,7 @@ fun PostDetailScreen(
     }
     val post = controller.post.collectAsState().value ?: initialPost
     val images by controller.images.collectAsState()
+    val queueRank by controller.queueRank.collectAsState()
 
     var showMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
@@ -176,7 +177,7 @@ fun PostDetailScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { PostOverviewCard(post) }
+                item { PostOverviewCard(post, queueRank) }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -250,7 +251,7 @@ fun PostDetailScreen(
 }
 
 @Composable
-private fun PostOverviewCard(post: Post) {
+private fun PostOverviewCard(post: Post, queueRank: Long?) {
     SectionCard(title = "Overview") {
         Row(verticalAlignment = Alignment.Top) {
             Column(
@@ -300,6 +301,8 @@ private fun PostOverviewCard(post: Post) {
         HorizontalDivider()
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoRow(label = "Queue", value = queueRank?.let { "#$it" } ?: "Not queued")
+            InfoRow(label = "Prefix", value = post.prefixId)
             InfoRow(label = "Forum", value = post.forum)
             InfoRow(label = "Hosts", value = post.hosts.joinToString(", "))
             InfoRow(label = "Author", value = post.author)

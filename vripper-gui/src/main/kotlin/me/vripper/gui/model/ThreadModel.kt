@@ -13,6 +13,7 @@ class ThreadModel(
     total: Int,
     val threadId: Long,
     forum: String = "",
+    prefixId: String = "",
     starter: String = "",
     lastPost: String = "",
     lastPoster: String = "",
@@ -33,6 +34,9 @@ class ThreadModel(
 
     val forumProperty = SimpleStringProperty(forum)
     var forum: String by forumProperty
+
+    val prefixIdProperty = SimpleStringProperty(prefixId)
+    var prefixId: String by prefixIdProperty
 
     val starterProperty = SimpleStringProperty(starter)
     var starter: String by starterProperty

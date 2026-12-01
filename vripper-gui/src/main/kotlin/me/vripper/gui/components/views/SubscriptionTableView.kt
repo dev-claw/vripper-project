@@ -95,6 +95,7 @@ class SubscriptionTableView : View("Subscriptions") {
                 column("Title", ThreadModel::titleProperty) { prefWidth = 360.0 }
                 column("Count", ThreadModel::totalProperty) { prefWidth = 70.0 }
                 column("Forum", ThreadModel::forumProperty) { prefWidth = 160.0 }
+                column("Prefix", ThreadModel::prefixIdProperty) { prefWidth = 120.0 }
                 column("Starter", ThreadModel::starterProperty) { prefWidth = 140.0 }
                 column("Last post", ThreadModel::lastPostProperty) { prefWidth = 140.0 }
                 column("Last poster", ThreadModel::lastPosterProperty) { prefWidth = 140.0 }
@@ -124,6 +125,7 @@ class SubscriptionTableView : View("Subscriptions") {
                         model.total = subscription.total
                         model.title = subscription.title
                         model.forum = subscription.forum
+                        model.prefixId = subscription.prefixId
                         model.starter = subscription.starter
                         model.lastPost = subscription.lastPost
                         model.lastPoster = subscription.lastPoster
@@ -185,6 +187,7 @@ class SubscriptionTableView : View("Subscriptions") {
                     subscription.title.contains(query, ignoreCase = true) ||
                     subscription.link.contains(query, ignoreCase = true) ||
                     subscription.forum.contains(query, ignoreCase = true) ||
+                    subscription.prefixId.contains(query, ignoreCase = true) ||
                     subscription.starter.contains(query, ignoreCase = true) ||
                     subscription.lastPoster.contains(query, ignoreCase = true) ||
                     subscription.threadId.toString().contains(query)

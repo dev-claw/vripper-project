@@ -389,4 +389,11 @@
             CREATE UNIQUE INDEX POST_ACTION_POST_ID_REF_TYPE_IDX ON POST_ACTION(POST_ID_REF, TYPE);
         </sql>
     </changeSet>
+    <changeSet author="vripper" id="0019">
+        <addColumn tableName="POST">
+            <column name="PREFIX_ID" type="TEXT" defaultValue="">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

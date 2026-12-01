@@ -19,6 +19,7 @@ export interface Post {
   postTitle: string;
   threadTitle: string;
   forum: string;
+  prefixId: string;
   url: string;
   token: string;
   total: number;

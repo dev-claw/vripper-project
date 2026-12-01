@@ -40,9 +40,11 @@ class PostDetailsPane(
     private val title = valueField()
     private val altTitles = valueField()
     private val status = valueField()
+    private val queuePosition = valueField()
     private val path = valueField()
     private val total = valueField()
     private val hosts = valueField()
+    private val prefix = valueField()
     private val addedOn = valueField()
     private val automation = valueField()
     private val missingFields = valueField()
@@ -69,9 +71,11 @@ class PostDetailsPane(
         addRow(fieldLabel("Title:"), title)
         addRow(fieldLabel("More titles:"), altTitles)
         addRow(fieldLabel("Status:"), status)
+        addRow(fieldLabel("Queue position:"), queuePosition)
         addRow(fieldLabel("Path:"), path)
         addRow(fieldLabel("Total:"), total)
         addRow(fieldLabel("Hosts:"), hosts)
+        addRow(fieldLabel("Prefix:"), prefix)
         addRow(fieldLabel("Added On:"), addedOn)
     }
 
@@ -144,8 +148,8 @@ class PostDetailsPane(
         this.model = model
         if (model == null) {
             listOf(
-                link, author, title, altTitles, status, path, total, hosts, addedOn,
-                automation, missingFields, actionError,
+                link, author, title, altTitles, status, queuePosition, path, total,
+                hosts, prefix, addedOn, automation, missingFields, actionError,
             ).forEach {
                 it.text = ""
             }
@@ -168,9 +172,16 @@ class PostDetailsPane(
                 model.statusProperty
             )
         )
+        queuePosition.textProperty().bind(
+            Bindings.createStringBinding(
+                { if (model.order > 0) "#${model.order}" else "—" },
+                model.orderProperty
+            )
+        )
         path.textProperty().bind(model.pathProperty)
         total.textProperty().bind(model.progressCountProperty)
         hosts.textProperty().bind(model.hostsProperty)
+        prefix.textProperty().bind(model.prefixIdProperty)
         addedOn.textProperty().bind(model.addedOnProperty)
         automation.textProperty().bind(
             Bindings.createStringBinding(
@@ -208,8 +219,8 @@ class PostDetailsPane(
 
     private fun clearBindings() {
         listOf(
-            link, author, title, altTitles, status, path, total, hosts, addedOn,
-            automation, missingFields, actionError,
+            link, author, title, altTitles, status, queuePosition, path, total,
+            hosts, prefix, addedOn, automation, missingFields, actionError,
         ).forEach {
             it.textProperty().unbind()
         }

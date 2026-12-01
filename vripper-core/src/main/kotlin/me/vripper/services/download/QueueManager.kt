@@ -31,9 +31,15 @@ internal class QueueManager(
     private val running: MutableList<ImageDownloadRunnable> = mutableListOf()
     private val pending: MutableList<MutableList<ImageQueueElement>> = mutableListOf()
 
-    private companion object {
+    internal companion object {
         private const val STOP_POLL_INTERVAL_MS = 50L
         private const val STOP_TIMEOUT_MS = 30_000L
+
+        internal fun desiredPostStatus(hasRunning: Boolean, hasPending: Boolean): Status? = when {
+            hasRunning -> Status.DOWNLOADING
+            hasPending -> Status.PENDING
+            else -> null
+        }
     }
 
     fun addPending(imageQueueElementList: List<ImageQueueElement>) {
@@ -185,7 +191,6 @@ internal class QueueManager(
 
     private fun launch(runnable: ImageDownloadRunnable) {
         log.debug("Scheduling a job for ${runnable.context.imageEntity.url}")
-        reportQueueState()
         Failsafe.with<Any, RetryPolicy<Any>>(retryPolicyService.buildRetryPolicy("Failed to download ${runnable.context.imageEntity.url}: "))
             .with(downloadRunner).onFailure {
                 log.error(
@@ -227,7 +232,38 @@ internal class QueueManager(
         }
     }
 
+    /**
+     * Level-triggered reconciliation: derive each active post's status from the scheduler's
+     * observed state instead of relying on sticky edge-triggered writes. A post is DOWNLOADING
+     * only while at least one of its images is running; if it still has queued images but none
+     * running (e.g. it was deferred by a reorder or by the host/global concurrency cap), it is
+     * PENDING. Terminal states are left to finishPost().
+     */
+    internal fun reconcilePostStatuses() {
+        val affected = LinkedHashSet<Long>()
+        pending.forEach { group -> group.firstOrNull()?.let { affected.add(it.postEntityId) } }
+        running.forEach { affected.add(it.context.imageEntity.postEntityId) }
+
+        affected.forEach { postEntityId ->
+            val desired = desiredPostStatus(
+                hasRunning = running.any { it.context.imageEntity.postEntityId == postEntityId },
+                hasPending = pending.any { group -> group.any { it.postEntityId == postEntityId } },
+            ) ?: return@forEach
+
+            val post = dataAccessService.findPostByEntityId(postEntityId)
+            if (post.status != desired && post.status != Status.STOPPED) {
+                log.debug(
+                    "reconcilePostStatuses: post {} status {} -> {}",
+                    postEntityId, post.status, desired
+                )
+                post.status = desired
+                dataAccessService.updatePost(post)
+            }
+        }
+    }
+
     private fun reportQueueState() {
+        reconcilePostStatuses()
         val queueState = getQueueState()
         log.debug(
             "[{}] Publishing event: QueueStateEvent(running={}, remaining={})",

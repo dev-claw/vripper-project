@@ -214,7 +214,11 @@ fun PostsScreen(
                             }
                         }
                         items(visiblePosts, key = { it.id }) { post ->
-                            PostCard(post = post, onClick = { onOpenPost(post) })
+                            PostCard(
+                                post = post,
+                                queueRank = queue.ranks[post.id],
+                                onClick = { onOpenPost(post) },
+                            )
                         }
                     }
                 }
@@ -294,7 +298,7 @@ private fun QueueSummary(queue: QueueState, posts: Int) {
 }
 
 @Composable
-private fun PostCard(post: Post, onClick: () -> Unit) {
+private fun PostCard(post: Post, queueRank: Long?, onClick: () -> Unit) {
     val previewUrl = post.previews.firstOrNull { it.isNotBlank() }
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
@@ -378,6 +382,8 @@ private fun PostCard(post: Post, onClick: () -> Unit) {
                 }
 
                 val details = buildList {
+                    if (queueRank != null) add("Queue #$queueRank")
+                    if (post.prefixId.isNotBlank()) add(post.prefixId)
                     if (post.forum.isNotBlank()) add(post.forum)
                     if (post.hosts.isNotEmpty()) add(post.hosts.joinToString(", "))
                     if (post.author.isNotBlank()) add("by ${post.author}")

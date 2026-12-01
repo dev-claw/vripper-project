@@ -8,6 +8,7 @@ export interface PostItem {
   url: string;
   hosts: string;
   forum: string;
+  prefixId: string;
   previews: string[];
   author: string;
   postDate: string;

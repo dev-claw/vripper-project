@@ -168,6 +168,9 @@ class ThreadSelectionTableFragment : Fragment("Thread") {
                         TextFieldTableCell<ThreadSelectionModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
+                column("Prefix", ThreadSelectionModel::prefixIdProperty) {
+                    prefWidth = 120.0
+                }
                 column("URL", ThreadSelectionModel::urlProperty) {
                     isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.linkProperty.get()
                     visibleProperty().onChange {

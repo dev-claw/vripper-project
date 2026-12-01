@@ -33,6 +33,7 @@ export class SubscriptionTableComponent {
     'link',
     'total',
     'forum',
+    'prefix',
     'starter',
     'lastPost',
     'lastPoster',
@@ -51,6 +52,7 @@ export class SubscriptionTableComponent {
         subscription.link,
         String(subscription.threadId),
         subscription.forum,
+        subscription.prefixId,
         subscription.starter,
         subscription.lastPoster,
       ].some((value) => value?.toLowerCase().includes(query));

@@ -15,6 +15,7 @@ data class Post(
     val postTitle: String,
     val threadTitle: String,
     val forum: String,
+    val prefixId: String = "",
     val url: String,
     val token: String,
     val postId: Long,

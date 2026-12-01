@@ -10,6 +10,7 @@ import me.vripper.data.tables.ImageTable
 import me.vripper.data.tables.PostTable
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
+import me.vripper.entities.Status
 import me.vripper.event.EventBus
 import me.vripper.services.DataAccessService
 import me.vripper.services.RetryPolicyService
@@ -79,6 +80,23 @@ class LiveAddEnqueueTest {
         assertTrue(pending.any { it.postEntityId == first.id })
         assertTrue(pending.any { it.postEntityId == second.id })
         assertEquals(2, pending.size)
+    }
+
+    @Test
+    fun `deferred post is reconciled to pending instead of staying downloading`() {
+        val running = savePost(vgPostId = 1, host = 1)
+        val queued = savePost(vgPostId = 2, host = 1)
+
+        downloadService.restartAll(listOf(running, queued))
+
+        val stale = dataAccessService.findPostByEntityId(queued.id)
+        stale.status = Status.DOWNLOADING
+        dataAccessService.updatePost(stale)
+
+        downloadService.move(queued.id, MovePosition.TOP)
+        queueManager.reconcilePostStatuses()
+
+        assertEquals(Status.PENDING, dataAccessService.findPostByEntityId(queued.id).status)
     }
 
     private fun savePost(vgPostId: Long, host: Byte): PostEntity {

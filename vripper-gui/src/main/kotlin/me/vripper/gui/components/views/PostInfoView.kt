@@ -1,5 +1,6 @@
 package me.vripper.gui.components.views
 
+import javafx.beans.binding.Bindings
 import javafx.collections.FXCollections
 import javafx.geometry.Insets
 import javafx.scene.control.TabPane
@@ -29,6 +30,7 @@ class PostInfoView : View() {
     private var detailJob: Job? = null
     private var postUpdatesJob: Job? = null
     private var metadataUpdatesJob: Job? = null
+    private var queueUpdatesJob: Job? = null
 
     override val root = tabpane()
 
@@ -67,6 +69,14 @@ class PostInfoView : View() {
                             field("Status:") {
                                 label(postModel.statusProperty.map { it.displayStatusLabel() })
                             }
+                            field("Queue position:") {
+                                label(
+                                    Bindings.createStringBinding(
+                                        { if (postModel.order > 0) "#${postModel.order}" else "—" },
+                                        postModel.orderProperty,
+                                    )
+                                )
+                            }
 
                             field("Path:") {
                                 label(postModel.pathProperty)
@@ -76,6 +86,10 @@ class PostInfoView : View() {
                             }
                             field("Hosts:") {
                                 label(postModel.hostsProperty)
+                            }
+                            field("Prefix:") {
+                                label(postModel.prefixIdProperty)
+                                visibleWhen(postModel.prefixIdProperty.isNotEmpty)
                             }
 
                             field("Added On:") {
@@ -97,9 +111,11 @@ class PostInfoView : View() {
         detailJob?.cancel()
         postUpdatesJob?.cancel()
         metadataUpdatesJob?.cancel()
+        queueUpdatesJob?.cancel()
         detailJob = null
         postUpdatesJob = null
         metadataUpdatesJob = null
+        queueUpdatesJob = null
         val token = ++selectionToken
 
         if (id == null) {
@@ -180,6 +196,16 @@ class PostInfoView : View() {
                 runLater {
                     if (token != selectionToken) return@runLater
                     postModel.altTitles = FXCollections.observableArrayList(it.data.resolvedNames)
+                }
+            }
+        }
+
+        queueUpdatesJob = coroutineScope.launch {
+            postController.queueStateUpdate.collect { state ->
+                val rank = state.rank.find { it.postEntityId == id }?.rank ?: -1L
+                runLater {
+                    if (token != selectionToken) return@runLater
+                    postModel.order = rank
                 }
             }
         }

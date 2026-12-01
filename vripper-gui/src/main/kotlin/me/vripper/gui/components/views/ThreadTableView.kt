@@ -164,6 +164,9 @@ class ThreadTableView : View() {
                         }
                     }
                 }
+                column("Prefix", ThreadModel::prefixIdProperty) {
+                    prefWidth = 120.0
+                }
                 column("Starter", ThreadModel::starterProperty) {
                     isVisible = widgetsController.currentSettings.threadsColumnsModel.starterProperty.get()
                     visibleProperty().onChange {
@@ -266,6 +269,7 @@ class ThreadTableView : View() {
                         threadModel.total = thread.total
                         threadModel.title = thread.title
                         threadModel.forum = thread.forum
+                        threadModel.prefixId = thread.prefixId
                         threadModel.starter = thread.starter
                         threadModel.lastPost = thread.lastPost
                         threadModel.lastPoster = thread.lastPoster
@@ -342,6 +346,7 @@ class ThreadTableView : View() {
                 thread.title.contains(query, ignoreCase = true) ||
                 thread.link.contains(query, ignoreCase = true) ||
                 thread.forum.contains(query, ignoreCase = true) ||
+                thread.prefixId.contains(query, ignoreCase = true) ||
                 thread.starter.contains(query, ignoreCase = true) ||
                 thread.threadId.toString().contains(query)
 

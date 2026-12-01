@@ -120,11 +120,7 @@ internal class ImageDownloadRunnable(
                 if (context.stopped) return
                 val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
                 LogContext.set(threadId = post.vgThreadId, postId = post.vgPostId)
-                if (post.status != Status.DOWNLOADING) {
-                    post.status = Status.DOWNLOADING
-                    dataAccessService.updatePost(post)
-                    vgAuthService.leaveThanks(post)
-                }
+                vgAuthService.leaveThanks(post)
             }
             log.debug("Getting image url and name from ${context.imageEntity.url} using ${context.imageEntity.host}")
             val host = hosts.first { it.isSupported(context.imageEntity.url) }

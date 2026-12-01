@@ -93,6 +93,7 @@ class PostWorkspaceState(
                         progress = postController.progress(post.total, post.done)
                         path = post.getDownloadFolder()
                         folderName = post.folderName
+                        prefixId = post.prefixId
                     }
                 }
             }
@@ -109,6 +110,13 @@ class PostWorkspaceState(
                         missingFields = FXCollections.observableArrayList(action.missingFields)
                     }
                 }
+            }
+        }
+
+        jobs += scope.launch {
+            postController.queueStateUpdate.collect { state ->
+                val rank = state.rank.find { it.postEntityId == postEntityId }?.rank ?: -1L
+                runLater { postModel.get()?.order = rank }
             }
         }
 

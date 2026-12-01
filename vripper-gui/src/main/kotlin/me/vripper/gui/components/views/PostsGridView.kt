@@ -287,12 +287,16 @@ class PostsGridView : View("Posts") {
                 Bindings.createStringBinding(
                     {
                         val status = newPost.status.lowercase().replaceFirstChar { it.uppercase() }
-                        listOfNotNull(status, newPost.progressCount)
+                        val queue = if (newPost.order > 0) "Queue #${newPost.order}" else null
+                        val prefix = newPost.prefixId.takeIf { it.isNotBlank() }?.let { "prefix: $it" }
+                        listOfNotNull(status, newPost.progressCount, queue, prefix)
                             .filter { it.isNotBlank() }
                             .joinToString(" • ")
                     },
                     newPost.statusProperty,
                     newPost.progressCountProperty,
+                    newPost.orderProperty,
+                    newPost.prefixIdProperty,
                 )
             )
             automationLabel.textProperty().bind(

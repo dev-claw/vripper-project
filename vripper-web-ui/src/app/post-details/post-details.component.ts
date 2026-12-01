@@ -107,6 +107,14 @@ export class PostDetailsComponent {
   readonly totalFormatter = totalFormatter;
   readonly actionStateLabel = actionStateLabel;
 
+  position(post: Post): number | null {
+    return (
+      this.endpoint
+        .queueState()
+        .rank.find((entry) => entry.postEntityId === post.id)?.rank ?? null
+    );
+  }
+
   constructor() {
     this.endpoint
       .postImages$(this.data.postId)

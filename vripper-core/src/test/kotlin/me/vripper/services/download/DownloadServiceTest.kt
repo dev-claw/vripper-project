@@ -2,7 +2,9 @@ package me.vripper.services.download
 
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
+import me.vripper.entities.Status
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
@@ -134,6 +136,31 @@ class DownloadServiceTest {
         )
 
         assertEquals(setOf(eligible), selected.keys)
+    }
+
+    @Test
+    fun `desired post status is downloading while any image runs`() {
+        assertEquals(
+            Status.DOWNLOADING,
+            QueueManager.desiredPostStatus(hasRunning = true, hasPending = true),
+        )
+        assertEquals(
+            Status.DOWNLOADING,
+            QueueManager.desiredPostStatus(hasRunning = true, hasPending = false),
+        )
+    }
+
+    @Test
+    fun `desired post status is pending when queued but not running`() {
+        assertEquals(
+            Status.PENDING,
+            QueueManager.desiredPostStatus(hasRunning = false, hasPending = true),
+        )
+    }
+
+    @Test
+    fun `desired post status is null when neither running nor pending`() {
+        assertNull(QueueManager.desiredPostStatus(hasRunning = false, hasPending = false))
     }
 
     @Test

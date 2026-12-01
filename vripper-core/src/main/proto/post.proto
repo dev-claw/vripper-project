@@ -34,4 +34,5 @@ message Post {
   int64 userId = 26;
   string postDate = 27;
   string edited = 28;
+  string prefixId = 29;
 }

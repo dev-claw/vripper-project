@@ -112,7 +112,8 @@ fun ThreadsScreen(
         } else {
             threads.filter {
                 it.title.contains(term, ignoreCase = true) ||
-                    it.link.contains(term, ignoreCase = true)
+                    it.link.contains(term, ignoreCase = true) ||
+                    it.prefixId.contains(term, ignoreCase = true)
             }
         }
     }
@@ -266,6 +267,7 @@ private fun ThreadCard(
                 )
             }
             val details = buildList {
+                if (thread.prefixId.isNotBlank()) add(thread.prefixId)
                 if (thread.forum.isNotBlank()) add(thread.forum)
                 if (thread.starter.isNotBlank()) add("by ${thread.starter}")
                 if (thread.replyCount > 0) add("${thread.replyCount} replies")
@@ -339,6 +341,7 @@ private fun ThreadPostsScreen(
             selections.filter {
                 it.title.contains(term, ignoreCase = true) ||
                     it.hosts.contains(term, ignoreCase = true) ||
+                    it.prefixId.contains(term, ignoreCase = true) ||
                     it.number.toString() == term
             }
         }
@@ -524,6 +527,7 @@ private fun ThreadPostRow(
                     if (item.postDate.isNotBlank()) add(item.postDate)
                     if (item.hosts.isNotBlank()) add(item.hosts)
                     if (item.imageCount > 0) add("${item.imageCount} images")
+                    if (item.prefixId.isNotBlank()) add(item.prefixId)
                     if (item.forum.isNotBlank()) add(item.forum)
                 }
                 if (details.isNotEmpty()) {

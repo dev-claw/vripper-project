@@ -10,6 +10,7 @@ data class PostEntity(
     val postTitle: String,
     val threadTitle: String,
     val forum: String,
+    val prefixId: String = "",
     val url: String,
     val token: String,
     val vgPostId: Long,

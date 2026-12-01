@@ -27,6 +27,9 @@ class PostDetailController(
     private val _images = MutableStateFlow<List<Image>>(emptyList())
     val images: StateFlow<List<Image>> = _images.asStateFlow()
 
+    private val _queueRank = MutableStateFlow<Long?>(null)
+    val queueRank: StateFlow<Long?> = _queueRank.asStateFlow()
+
     var isLoading by mutableStateOf(true)
         private set
 
@@ -100,6 +103,7 @@ class PostDetailController(
         try {
             _post.value = api.findPost(postId)
             _images.value = api.findImages(postId).sortedBy { it.index }
+            _queueRank.value = api.getQueueState().ranks[postId]
             error = null
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -123,6 +127,11 @@ class PostDetailController(
         scope.observeStream(
             api::onUpdatePosts,
             onValue = { post -> if (post.id == postId) _post.value = post },
+            onError = ::streamError,
+        )
+        scope.observeStream(
+            api::onQueueStateUpdate,
+            onValue = { state -> _queueRank.value = state.ranks[postId] },
             onError = ::streamError,
         )
     }

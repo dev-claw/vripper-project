@@ -15,7 +15,8 @@ class ThreadSelectionModel(
     hosts: String,
     val postId: Long,
     val threadId: Long,
-    previewList: List<String>
+    previewList: List<String>,
+    prefixId: String = "",
 ) {
     val indexProperty = SimpleIntegerProperty(index)
     var index: Int by indexProperty
@@ -28,6 +29,9 @@ class ThreadSelectionModel(
 
     val hostsProperty = SimpleStringProperty(hosts)
     var hosts: String by hostsProperty
+
+    val prefixIdProperty = SimpleStringProperty(prefixId)
+    var prefixId: String by prefixIdProperty
 
     val previewListProperty = SimpleListProperty(FXCollections.observableArrayList(previewList))
     var previewList: ObservableList<String> by previewListProperty
