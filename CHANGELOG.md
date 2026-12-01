@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.3.0](https://github.com/dev-claw/vripper-project/compare/7.2.1...7.3.0) (2026-12-01)
+
+
+### Features
+
+* **core:** support sock5 proxy ([a7f5d35](https://github.com/dev-claw/vripper-project/commit/a7f5d35136569392e94f9025b7a2d49ab5fa5e53))
+
+
+### Bug Fixes
+
+* **core:** don't remove zip artifacts when deleting a post ([3a722fb](https://github.com/dev-claw/vripper-project/commit/3a722fbaeecc47cc31b30d6e16d8ffe64fb9698b))
+* **gui:** show prefix field ([c48ed68](https://github.com/dev-claw/vripper-project/commit/c48ed6859755b79c8dcab7f14ffdc4a2713f8e99))
+
 ## [7.2.1](https://github.com/dev-claw/vripper-project/compare/7.2.0...7.2.1) (2026-11-30)
 
 
