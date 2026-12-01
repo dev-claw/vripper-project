@@ -10,6 +10,12 @@ import javafx.stage.FileChooser
 import javafx.stage.Window
 import java.io.File
 
+private fun Alert.makeResizable() {
+    isResizable = true
+    dialogPane.minWidth = 400.0
+    dialogPane.style = "-fx-max-width: infinity;"
+}
+
 private fun Alert.configure(
     header: String,
     content: String,
@@ -19,6 +25,7 @@ private fun Alert.configure(
     this.title = title
     headerText = header
     contentText = content
+    makeResizable()
     if (owner != null) initOwner(owner)
 }
 
@@ -52,6 +59,7 @@ fun confirmWithOption(
     val alert = Alert(Alert.AlertType.CONFIRMATION)
     alert.title = title
     alert.headerText = header
+    alert.makeResizable()
     if (owner != null) alert.initOwner(owner)
     alert.buttonTypes.setAll(confirmButton, cancelButton)
     val option = CheckBox(optionText)
@@ -93,6 +101,7 @@ fun alert(
     val alert = Alert(type)
     alert.title = title
     alert.contentText = content
+    alert.makeResizable()
     alert.showAndWait().ifPresent { button -> op(alert, button) }
 }
 

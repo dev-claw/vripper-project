@@ -418,8 +418,8 @@ internal class DataAccessService(
     /**
      * Deletes the downloaded image files for the given posts. A post folder is
      * removed only when it becomes empty; any remaining files (metadata,
-     * subtitles, ...) keep the folder in place. The persisted artifact (e.g. a
-     * compressed zip) is removed as well because it contains the same images.
+     * subtitles, ...) keep the folder in place. Zip artifacts produced by post
+     * processing are kept, even though they contain the same images.
      */
     private fun deletePostImages(postEntityIds: List<Long>) {
         postEntityIds.forEach { postEntityId ->
@@ -471,12 +471,19 @@ internal class DataAccessService(
                     Files.isRegularFile(folder) -> runCatching { Files.deleteIfExists(folder) }
                 }
             }
-            listOfNotNull(processingArtifact, triggerArtifact)
+            val keepProcessingZip = processing?.artifactType == ArtifactType.ZIP
+            val keepTriggerZip = trigger?.artifactType == ArtifactType.ZIP
+            listOfNotNull(
+                processingArtifact?.takeUnless { keepProcessingZip },
+                triggerArtifact?.takeUnless { keepTriggerZip },
+            )
                 .distinct()
                 .filter { Files.isRegularFile(it) }
                 .forEach { runCatching { Files.deleteIfExists(it) } }
-            runCatching {
-                Files.deleteIfExists(originalFolder.resolveSibling("${post.folderName}.zip"))
+            if (!keepProcessingZip) {
+                runCatching {
+                    Files.deleteIfExists(originalFolder.resolveSibling("${post.folderName}.zip"))
+                }
             }
             runCatching {
                 Files.deleteIfExists(originalFolder.resolveSibling("${post.folderName}.zip.tmp"))
