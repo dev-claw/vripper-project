@@ -90,6 +90,8 @@ export class SettingsComponent {
     maxGlobalConcurrent: new FormControl(0),
     timeout: new FormControl(0),
     maxAttempts: new FormControl(0),
+    socks5ProxyHost: new FormControl(''),
+    socks5ProxyPort: new FormControl(1080),
   });
 
   readonly systemSettingsForm = new FormGroup({

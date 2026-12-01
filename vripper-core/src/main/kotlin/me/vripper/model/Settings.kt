@@ -63,6 +63,8 @@ data class ConnectionSettings(
     val maxGlobalConcurrent: Int = 0,
     val timeout: Int = 30,
     val maxAttempts: Int = 3,
+    val socks5ProxyHost: String = "",
+    val socks5ProxyPort: Int = 1080,
 )
 
 @Serializable

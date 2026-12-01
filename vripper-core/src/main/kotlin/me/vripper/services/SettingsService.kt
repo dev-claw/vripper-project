@@ -191,6 +191,11 @@ class SettingsService(private val eventBus: EventBus) {
         if (settings.connectionSettings.maxAttempts < 1 || settings.connectionSettings.maxAttempts > 10) {
             throw ValidationException("Invalid maximum attempts settings, values must be in [1,10]")
         }
+        if (settings.connectionSettings.socks5ProxyHost.isNotBlank() &&
+            settings.connectionSettings.socks5ProxyPort !in 1..65535
+        ) {
+            throw ValidationException("Invalid SOCKS5 proxy port settings, values must be in [1,65535]")
+        }
         if (settings.systemSettings.maxEventLog < 10 || settings.systemSettings.maxEventLog > 10000) {
             throw ValidationException(
                 "Invalid maximum event log record settings, values must be in [100,10000]"

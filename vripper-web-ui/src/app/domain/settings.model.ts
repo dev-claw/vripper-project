@@ -17,6 +17,8 @@ export interface ConnectionSettings {
   maxGlobalConcurrent: number;
   timeout: number;
   maxAttempts: number;
+  socks5ProxyHost: string;
+  socks5ProxyPort: number;
 }
 
 export interface DownloadSettings {

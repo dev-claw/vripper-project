@@ -39,7 +39,10 @@ object AppManager : KoinComponent {
                 httpService.client.close()
                 httpService.buildRequestConfig(it.settings.connectionSettings.timeout.toLong())
                 httpService.buildConnectionConfig(it.settings.connectionSettings.timeout.toLong())
-                httpService.buildConnectionPool()
+                httpService.buildConnectionPool(
+                    it.settings.connectionSettings.socks5ProxyHost,
+                    it.settings.connectionSettings.socks5ProxyPort,
+                )
                 httpService.buildClientBuilder()
                 vgAuthService.authenticate(it.settings)
                 feedClient.invalidate()

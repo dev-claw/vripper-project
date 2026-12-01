@@ -13,10 +13,12 @@ import org.apache.hc.client5.http.impl.classic.HttpClients
 import org.apache.hc.client5.http.impl.io.BasicHttpClientConnectionManager
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
 import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.core5.http.io.SocketConfig
 import org.apache.hc.core5.pool.PoolConcurrencyPolicy
 import org.apache.hc.core5.pool.PoolReusePolicy
 import org.apache.hc.core5.util.TimeValue
 import org.apache.hc.core5.util.Timeout
+import java.net.InetSocketAddress
 
 internal class HTTPService {
     companion object {
@@ -48,13 +50,21 @@ internal class HTTPService {
         coroutineScope.cancel()
     }
 
-    fun buildConnectionPool() {
+    fun buildConnectionPool(socks5ProxyHost: String = "", socks5ProxyPort: Int = 1080) {
         pcm.close()
         connectionExpiryJob?.cancel()
+        val socketConfig = if (socks5ProxyHost.isNotBlank()) {
+            SocketConfig.custom()
+                .setSocksProxyAddress(InetSocketAddress(socks5ProxyHost.trim(), socks5ProxyPort))
+                .build()
+        } else {
+            SocketConfig.DEFAULT
+        }
         pcm = PoolingHttpClientConnectionManagerBuilder.create()
             .setPoolConcurrencyPolicy(PoolConcurrencyPolicy.LAX)
             .setConnPoolPolicy(PoolReusePolicy.FIFO)
             .setDefaultConnectionConfig(cc)
+            .setDefaultSocketConfig(socketConfig)
             .setMaxConnTotal(MAX_CONN_TOTAL)
             .setMaxConnPerRoute(MAX_CONN_PER_ROUTE)
             .build().also {

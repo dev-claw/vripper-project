@@ -145,6 +145,28 @@
               type="number" />
           </mat-form-field>
         </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>SOCKS5 proxy</legend>
+          <mat-form-field appearance="outline">
+            <mat-label>Proxy host</mat-label>
+            <input
+              formControlName="socks5ProxyHost"
+              matInput
+              name="socks5ProxyHost"
+              placeholder="127.0.0.1" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Proxy port</mat-label>
+            <input
+              formControlName="socks5ProxyPort"
+              matInput
+              max="65535"
+              min="1"
+              name="socks5ProxyPort"
+              type="number" />
+          </mat-form-field>
+        </fieldset>
       </form>
     </mat-tab>
 

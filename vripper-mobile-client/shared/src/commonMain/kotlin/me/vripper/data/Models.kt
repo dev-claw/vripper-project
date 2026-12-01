@@ -182,6 +182,8 @@ data class ConnectionSettings(
     val maxGlobalConcurrent: Int = 0,
     val timeout: Int = 0,
     val maxAttempts: Int = 0,
+    val socks5ProxyHost: String = "",
+    val socks5ProxyPort: Int = 1080,
 )
 
 data class SystemSettings(
@@ -354,6 +356,8 @@ fun ProtoConnectionSettings.toDomain(): ConnectionSettings = ConnectionSettings(
     maxGlobalConcurrent = maxGlobalConcurrent,
     timeout = timeout,
     maxAttempts = maxAttempts,
+    socks5ProxyHost = socks5ProxyHost,
+    socks5ProxyPort = socks5ProxyPort.takeIf { it > 0 } ?: 1080,
 )
 
 fun ProtoSystemSettings.toDomain(): SystemSettings = SystemSettings(
@@ -403,6 +407,8 @@ fun ConnectionSettings.toProto(): ProtoConnectionSettings = ProtoConnectionSetti
     maxGlobalConcurrent = maxGlobalConcurrent,
     timeout = timeout,
     maxAttempts = maxAttempts,
+    socks5ProxyHost = socks5ProxyHost,
+    socks5ProxyPort = socks5ProxyPort,
 )
 
 fun SystemSettings.toProto(): ProtoSystemSettings = ProtoSystemSettings(

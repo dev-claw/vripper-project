@@ -13,6 +13,8 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
     override val root = vbox {}
 
     init {
+        connectionSettingsModel.socks5ProxyHost = connectionSettings.socks5ProxyHost
+        connectionSettingsModel.socks5ProxyPort = connectionSettings.socks5ProxyPort
         with(root) {
             form {
                 fieldset("Concurrency") {
@@ -42,6 +44,18 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
                     field("Maximum attempts") {
                         add(Spinner<Int>(1, 10, connectionSettings.maxAttempts).apply {
                             connectionSettingsModel.maxAttemptsProperty.bind(valueProperty())
+                            isEditable = true
+                            atlantafx.base.util.IntegerStringConverter.createFor(this)
+                        })
+                    }
+                }
+                fieldset("SOCKS5 proxy") {
+                    field("Host") {
+                        textfield(connectionSettingsModel.socks5ProxyHostProperty)
+                    }
+                    field("Port") {
+                        add(Spinner<Int>(1, 65535, connectionSettings.socks5ProxyPort).apply {
+                            connectionSettingsModel.socks5ProxyPortProperty.bind(valueProperty())
                             isEditable = true
                             atlantafx.base.util.IntegerStringConverter.createFor(this)
                         })

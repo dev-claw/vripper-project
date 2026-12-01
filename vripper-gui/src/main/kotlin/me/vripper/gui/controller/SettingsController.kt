@@ -73,6 +73,8 @@ class SettingsController : Controller() {
                         connectionSettingsModel.maxTotalThreads,
                         connectionSettingsModel.timeout,
                         connectionSettingsModel.maxAttempts,
+                        connectionSettingsModel.socks5ProxyHost,
+                        connectionSettingsModel.socks5ProxyPort,
                     ),
                     viperSettings = ViperSettings(
                         viperSettingsModel.login,

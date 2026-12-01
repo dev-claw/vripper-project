@@ -338,6 +338,20 @@ private fun ConnectionSection(
                 update { it.copy(connection = it.connection.copy(maxAttempts = value)) }
             },
         )
+        SettingsTextField(
+            label = "SOCKS5 proxy host",
+            value = settings.connection.socks5ProxyHost,
+            onValueChange = { value ->
+                update { it.copy(connection = it.connection.copy(socks5ProxyHost = value)) }
+            },
+        )
+        IntField(
+            label = "SOCKS5 proxy port",
+            value = settings.connection.socks5ProxyPort,
+            onValueChange = { value ->
+                update { it.copy(connection = it.connection.copy(socks5ProxyPort = value)) }
+            },
+        )
     }
 }
 
