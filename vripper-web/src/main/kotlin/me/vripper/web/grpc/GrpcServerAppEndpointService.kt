@@ -45,7 +45,14 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
 
     override fun onDeletePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDeletePosts().map { EndpointServiceOuterClass.Id.newBuilder().setId(it).build() }
+        appEndpointService.onDeletePosts().map { id ->
+            EndpointServiceOuterClass.Id.newBuilder().setId(id).build()
+        }
+
+    override fun onDeletePostBatches(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.PostIdList> =
+        appEndpointService.onDeletePostBatches().map {
+            EndpointServiceOuterClass.PostIdList.newBuilder().addAllIds(it).build()
+        }
 
 
     override suspend fun findAllPosts(request: EndpointServiceOuterClass.EmptyRequest): PostsOuterClass.Posts =

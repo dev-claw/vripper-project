@@ -10,6 +10,7 @@ interface IPostEventEndpoint {
     fun onNewPosts(): Flow<Post>
     fun onUpdatePosts(): Flow<Post>
     fun onDeletePosts(): Flow<Long>
+    fun onDeletePostBatches(): Flow<List<Long>>
     fun onUpdateMetadata(): Flow<Metadata>
     fun onUpdateImagesByPostEntityId(postEntityId: Long): Flow<Image>
     fun onUpdateImages(): Flow<Image>

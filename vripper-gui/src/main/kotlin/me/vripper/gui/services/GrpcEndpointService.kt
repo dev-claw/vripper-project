@@ -6,6 +6,7 @@ import io.grpc.ManagedChannelBuilder
 import io.grpc.Status as GrpcStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.ActionState
 import me.vripper.entities.ArtifactType
@@ -143,6 +144,17 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     override fun onDeletePosts() = stub.onDeletePosts(EmptyRequest.getDefaultInstance()).map {
         it.id
     }
+
+    override fun onDeletePostBatches(): Flow<List<Long>> =
+        stub.onDeletePostBatches(EmptyRequest.getDefaultInstance())
+            .map { it.idsList }
+            .catch { throwable ->
+                if (GrpcStatus.fromThrowable(throwable).code == GrpcStatus.Code.UNIMPLEMENTED) {
+                    emitAll(stub.onDeletePosts(EmptyRequest.getDefaultInstance()).map { listOf(it.id) })
+                } else {
+                    throw throwable
+                }
+            }
 
 
     override fun onUpdateMetadata(): Flow<Metadata> =

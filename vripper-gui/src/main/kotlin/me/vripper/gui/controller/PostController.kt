@@ -44,8 +44,8 @@ class PostController : Controller() {
 
     val deletedPostsFlow =
         ChannelFlowBuilder.build(
-            localAppEndpointService::onDeletePosts,
-            remoteAppEndpointService::onDeletePosts
+            localAppEndpointService::onDeletePostBatches,
+            remoteAppEndpointService::onDeletePostBatches
         )
 
     val updateMetadataFlow = ChannelFlowBuilder.build(

@@ -156,15 +156,16 @@ class PostsTabController : Controller() {
 
     fun pruneSelection() {
         val validIds = items.items.mapTo(HashSet()) { it.id }
-        selectedPosts.removeIf { it.id !in validIds }
-        if (activePost != null && activePost?.id !in validIds) {
-            activePost = selectedPosts.lastOrNull()
+        val resolvedActive = pruneDeletedSelection(selectedPosts, activePost, validIds)
+        if (activePost?.id != resolvedActive?.id) {
+            activePost = resolvedActive
         }
     }
 
     fun removePostsByIds(postIds: Collection<Long>) {
-        items.items.removeIf { postIds.contains(it.id) }
-        postIds.forEach { postsById.remove(it) }
+        val deletedIds = postIds.toSet()
+        items.items.removeIf { it.id in deletedIds }
+        deletedIds.forEach { postsById.remove(it) }
         requestSort()
         pruneSelection()
     }
@@ -201,10 +202,7 @@ class PostsTabController : Controller() {
             coroutineScope.launch {
                 postController.delete(ids, deleteImages)
                 runLater {
-                    items.items.removeIf { ids.contains(it.id) }
-                    ids.forEach { postsById.remove(it) }
-                    requestSort()
-                    pruneSelection()
+                    removePostsByIds(ids)
                 }
             }
         }
@@ -367,12 +365,9 @@ class PostsTabController : Controller() {
 
         postController.deletedPostsFlow.let { flow ->
             coroutineScope.launch {
-                flow.collect { id ->
+                flow.collect { ids ->
                     runLater {
-                        items.items.removeIf { it.id == id }
-                        postsById.remove(id)
-                        requestSort()
-                        pruneSelection()
+                        removePostsByIds(ids)
                     }
                 }
             }
@@ -530,4 +525,13 @@ class PostsTabController : Controller() {
         }
         if (orderChanged) requestSort()
     }
+}
+
+internal fun pruneDeletedSelection(
+    selectedPosts: MutableList<PostModel>,
+    activePost: PostModel?,
+    validIds: Set<Long>,
+): PostModel? {
+    selectedPosts.removeIf { it.id !in validIds }
+    return activePost?.takeIf { it.id in validIds } ?: selectedPosts.lastOrNull()
 }

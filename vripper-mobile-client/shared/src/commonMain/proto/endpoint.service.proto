@@ -19,6 +19,9 @@ message Links {
 message IdList {
   repeated int64 ids = 1;
 }
+message PostIdList {
+  repeated int64 ids = 1;
+}
 message Id {
   int64 id = 1;
 }
@@ -155,6 +158,7 @@ service EndpointService {
   rpc onNewPosts (EmptyRequest) returns (stream Post) {}
   rpc onUpdatePosts (EmptyRequest) returns (stream Post) {}
   rpc onDeletePosts (EmptyRequest) returns (stream Id) {}
+  rpc onDeletePostBatches (EmptyRequest) returns (stream PostIdList) {}
   rpc findAllPosts (EmptyRequest) returns (Posts) {}
   rpc restartAll (IdList) returns (EmptyResponse) {}
   rpc stopAll (IdList) returns (EmptyResponse) {}
