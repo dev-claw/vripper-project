@@ -122,9 +122,17 @@ class PostsTabController : Controller() {
         val request = sortRequest
         if (request != null) {
             request()
-        } else {
-            items.sortedItems.comparator?.let { comparator -> FXCollections.sort(items.sortedItems, comparator) }
+            return
         }
+        val sortedItems = items.sortedItems
+        if (sortedItems.comparatorProperty().isBound) {
+            return
+        }
+        val comparator = sortedItems.comparator ?: return
+        // SortedList ignores setting the same comparator value, so clear it
+        // first to force a re-sort after item properties have changed.
+        sortedItems.comparator = null
+        sortedItems.comparator = comparator
     }
 
     fun setSelection(posts: List<PostModel>, active: PostModel?) {
@@ -379,6 +387,8 @@ class PostsTabController : Controller() {
                         postModel.actionState = action.state.name
                         postModel.actionError = action.lastError
                         postModel.missingFields = FXCollections.observableArrayList(action.missingFields)
+                        // The automation column may be the active sort key.
+                        requestSort()
                     }
                 }
             }
@@ -496,6 +506,10 @@ class PostsTabController : Controller() {
                 postModel.path = post.getDownloadFolder()
                 postModel.folderName = post.folderName
             }
+            // SortedList only re-sorts on structural changes or an explicit
+            // sort request. The properties above (progress, status, total...)
+            // can be the active sort key, so re-sort after applying updates.
+            requestSort()
         } finally {
             postUpdateScheduled.set(false)
             if (pendingPostUpdates.isNotEmpty() && postUpdateScheduled.compareAndSet(false, true)) {
