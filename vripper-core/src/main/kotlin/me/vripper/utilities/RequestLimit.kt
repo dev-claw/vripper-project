@@ -1,5 +1,6 @@
 package me.vripper.utilities
 
+import io.github.bucket4j.Bandwidth
 import io.github.bucket4j.Bucket
 import io.github.bucket4j.BucketConfiguration
 import io.github.bucket4j.TokensInheritanceStrategy
@@ -20,18 +21,14 @@ internal object RequestLimit : KoinComponent {
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val settingsService: SettingsService by inject()
     private val eventBus: EventBus by inject()
-    private val bucket: Bucket = Bucket.builder().addLimit {
-        it.capacity(settingsService.settings.viperSettings.requestLimit)
-            .refillGreedy(settingsService.settings.viperSettings.requestLimit, Duration.ofSeconds(1))
-    }.build()
+    private val bucket: Bucket = Bucket.builder()
+        .addLimit(requestLimitBandwidth(settingsService.settings.viperSettings.requestLimit))
+        .build()
 
     init {
         coroutineScope.launch {
             eventBus.events.filterIsInstance(SettingsUpdateEvent::class).collectLatest { event ->
-                bucket.replaceConfiguration(BucketConfiguration.builder().addLimit {
-                    it.capacity(event.settings.viperSettings.requestLimit)
-                        .refillGreedy(event.settings.viperSettings.requestLimit, Duration.ofSeconds(1))
-                }.build(), TokensInheritanceStrategy.RESET)
+                replaceRequestLimitConfiguration(bucket, event.settings.viperSettings.requestLimit)
             }
         }
     }
@@ -39,4 +36,18 @@ internal object RequestLimit : KoinComponent {
     fun getPermit(tokens: Long) {
         bucket.asBlocking().consume(tokens)
     }
+}
+
+internal fun requestLimitBandwidth(requestLimit: Long): Bandwidth = Bandwidth.builder()
+    .capacity(1)
+    .refillGreedy(requestLimit, Duration.ofSeconds(1))
+    .build()
+
+internal fun replaceRequestLimitConfiguration(bucket: Bucket, requestLimit: Long) {
+    bucket.replaceConfiguration(
+        BucketConfiguration.builder()
+            .addLimit(requestLimitBandwidth(requestLimit))
+            .build(),
+        TokensInheritanceStrategy.AS_IS,
+    )
 }
