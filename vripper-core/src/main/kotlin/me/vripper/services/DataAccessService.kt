@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import me.vripper.data.repositories.ImageRepository
 import me.vripper.data.repositories.MetadataRepository
 import me.vripper.data.repositories.PostActionRepository
@@ -26,7 +27,13 @@ import org.jetbrains.exposed.sql.transactions.transaction
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.io.path.pathString
 
 internal data class PostsSnapshot(
@@ -54,9 +61,18 @@ internal class DataAccessService(
 
     private val log by LoggerDelegate()
     private val newPostsMutex = Mutex()
+    private val postUpdateLock = ReentrantLock(true)
+    private val pendingPostUpdates = ConcurrentHashMap<Long, PostEntity>()
+    private val pendingImageUpdates = ConcurrentHashMap<Long, ImageEntity>()
+    private val eventFlushScheduled = AtomicBoolean()
 
     private companion object {
         private const val MAX_CACHED_POSTS = 10_000L
+        private const val EVENT_FLUSH_INTERVAL_MS = 100L
+        private val eventFlushExecutor: ScheduledExecutorService =
+            Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread.ofVirtual().name("event-flush").unstarted(runnable)
+            }
     }
 
     private val postEntityIdCache: LoadingCache<Long, PostEntity> =
@@ -75,6 +91,8 @@ internal class DataAccessService(
 
     private suspend fun <T> writeTransactionAsync(block: Transaction.() -> T): T =
         DatabaseManager.writeTransactionAsync(block)
+
+    private inline fun <T> withPostUpdateLock(block: () -> T): T = postUpdateLock.withLock(block)
 
     fun saveAndNotify(postEntity: PostEntity, images: List<ImageEntity>): PostEntity {
         val savedPost = writeTransaction {
@@ -103,33 +121,88 @@ internal class DataAccessService(
     private fun notifyPostsUpdated(postEntities: List<PostEntity>) {
         postEntities.forEach { postEntity ->
             postEntityIdCache.put(postEntity.id, postEntity)
+            pendingPostUpdates[postEntity.id] = postEntity.copy()
         }
-        log.debug("[{}] Publishing event: PostUpdateEvent for {} posts", System.currentTimeMillis(), postEntities.size)
-        eventBus.publishEvent(PostUpdateEvent(postEntities.map { it.copy() }))
+        scheduleEventFlush()
+    }
+
+    private fun notifyImagesUpdated(imageEntities: List<ImageEntity>) {
+        imageEntities.forEach { imageEntity ->
+            pendingImageUpdates[imageEntity.id] = imageEntity.copy()
+        }
+        scheduleEventFlush()
+    }
+
+    private fun scheduleEventFlush() {
+        if (!eventFlushScheduled.compareAndSet(false, true)) {
+            return
+        }
+        eventFlushExecutor.schedule(::flushPendingEvents, EVENT_FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
+    }
+
+    @Synchronized
+    private fun flushPendingEvents() {
+        eventFlushScheduled.set(false)
+        val posts = drain(pendingPostUpdates)
+        val images = drain(pendingImageUpdates)
+        if (posts.isNotEmpty()) {
+            log.debug("[{}] Publishing event: PostUpdateEvent for {} posts", System.currentTimeMillis(), posts.size)
+            eventBus.publishEvent(PostUpdateEvent(posts))
+        }
+        if (images.isNotEmpty()) {
+            log.debug("[{}] Publishing event: ImageEvent for {} images", System.currentTimeMillis(), images.size)
+            eventBus.publishEvent(ImageEvent(images))
+        }
+        if (pendingPostUpdates.isNotEmpty() || pendingImageUpdates.isNotEmpty()) {
+            scheduleEventFlush()
+        }
+    }
+
+    private fun <T> drain(updates: ConcurrentHashMap<Long, T>): List<T> {
+        if (updates.isEmpty()) {
+            return emptyList()
+        }
+        val drained = ArrayList<T>(updates.size)
+        for (key in updates.keys) {
+            updates.remove(key)?.let(drained::add)
+        }
+        return drained
+    }
+
+    internal fun flushEventsNow() {
+        flushPendingEvents()
     }
 
     fun updatePosts(postEntities: List<PostEntity>) {
-        writeTransaction { persistPosts(postEntities) }
-        notifyPostsUpdated(postEntities)
+        withPostUpdateLock {
+            writeTransaction { persistPosts(postEntities) }
+            notifyPostsUpdated(postEntities)
+        }
     }
 
     suspend fun updatePostsAsync(postEntities: List<PostEntity>) {
-        writeTransactionAsync { persistPosts(postEntities) }
-        notifyPostsUpdated(postEntities)
+        withContext(Dispatchers.IO) {
+            withPostUpdateLock {
+                writeTransaction { persistPosts(postEntities) }
+                notifyPostsUpdated(postEntities)
+            }
+        }
     }
 
     fun updatePost(postEntity: PostEntity) {
-        writeTransaction { postRepository.update(postEntity) }
-        postEntityIdCache.put(postEntity.id, postEntity)
-        log.debug("[{}] Publishing event: PostUpdateEvent for post {}", System.currentTimeMillis(), postEntity.id)
-        eventBus.publishEvent(PostUpdateEvent(listOf(postEntity.copy())))
+        withPostUpdateLock {
+            writeTransaction { postRepository.update(postEntity) }
+            notifyPostsUpdated(listOf(postEntity))
+        }
     }
 
     suspend fun updatePostAsync(postEntity: PostEntity) {
-        writeTransactionAsync { postRepository.update(postEntity) }
-        postEntityIdCache.put(postEntity.id, postEntity)
-        log.debug("[{}] Publishing event: PostUpdateEvent for post {}", System.currentTimeMillis(), postEntity.id)
-        eventBus.publishEvent(PostUpdateEvent(listOf(postEntity.copy())))
+        withContext(Dispatchers.IO) {
+            withPostUpdateLock {
+                writeTransaction { postRepository.update(postEntity) }
+                notifyPostsUpdated(listOf(postEntity))
+            }
+        }
     }
 
     fun save(threadEntity: ThreadEntity) {
@@ -198,11 +271,6 @@ internal class DataAccessService(
         imageRepository.update(imageEntities)
     }
 
-    private fun notifyImagesUpdated(imageEntities: List<ImageEntity>) {
-        log.debug("[{}] Publishing event: ImageEvent for {} images", System.currentTimeMillis(), imageEntities.size)
-        eventBus.publishEvent(ImageEvent(imageEntities))
-    }
-
     fun updateImages(imageEntities: List<ImageEntity>) {
         writeTransaction { persistImages(imageEntities) }
         notifyImagesUpdated(imageEntities)
@@ -217,19 +285,70 @@ internal class DataAccessService(
         if (postEntities.isEmpty() && imageEntities.isEmpty()) {
             return
         }
-        writeTransaction {
+        withPostUpdateLock {
+            writeTransaction {
+                if (postEntities.isNotEmpty()) {
+                    persistPosts(postEntities)
+                }
+                if (imageEntities.isNotEmpty()) {
+                    persistImages(imageEntities)
+                }
+            }
             if (postEntities.isNotEmpty()) {
-                persistPosts(postEntities)
+                notifyPostsUpdated(postEntities)
             }
-            if (imageEntities.isNotEmpty()) {
-                persistImages(imageEntities)
-            }
-        }
-        if (postEntities.isNotEmpty()) {
-            notifyPostsUpdated(postEntities)
         }
         if (imageEntities.isNotEmpty()) {
             notifyImagesUpdated(imageEntities)
+        }
+    }
+
+    fun updatePostAndImage(postEntity: PostEntity, imageEntity: ImageEntity) {
+        withPostUpdateLock {
+            writeTransaction {
+                postRepository.update(postEntity)
+                imageRepository.update(imageEntity)
+            }
+            notifyPostsUpdated(listOf(postEntity))
+        }
+        notifyImagesUpdated(listOf(imageEntity))
+    }
+
+    fun updatePostQueueStatuses(statuses: Map<Long, Status>) {
+        if (statuses.isEmpty()) {
+            return
+        }
+        withPostUpdateLock {
+            // Reconciliation runs on every queue-state change. Read only id/status first (single
+            // short-lived query, no global write lock) and skip the write entirely when the
+            // scheduler state already matches the database. This keeps the download hot path
+            // free of unnecessary write transactions and cache churn.
+            val currentStatuses = transaction { postRepository.findStatusesByIds(statuses.keys.toList()) }
+            val changedStatuses = statuses.filter { (postEntityId, desired) ->
+                val current = currentStatuses[postEntityId] ?: return@filter false
+                current != desired && (current == Status.PENDING || current == Status.DOWNLOADING)
+            }
+            if (changedStatuses.isEmpty()) {
+                return@withPostUpdateLock
+            }
+            val (updatedPosts, cacheEntries) = writeTransaction {
+                val posts = postRepository.findByIds(changedStatuses.keys.toList())
+                val changedById = posts
+                    .filter { post -> post.status == Status.PENDING || post.status == Status.DOWNLOADING }
+                    .filter { post -> changedStatuses[post.id] != post.status }
+                    .associate { post -> post.id to post.copy(status = changedStatuses.getValue(post.id)) }
+                changedStatuses.entries.groupBy { it.value }.forEach { (status, entries) ->
+                    postRepository.updateQueueStatusesIfActive(entries.map { it.key }, status)
+                }
+                changedById.values.toList() to posts.map { post -> changedById[post.id] ?: post }
+            }
+            // Refresh the cache from the rows read in the transaction instead of
+            // evicting every active post (which forced a database round-trip per read).
+            cacheEntries.forEach { postEntityIdCache.put(it.id, it) }
+            if (updatedPosts.isNotEmpty()) {
+                updatedPosts.forEach { pendingPostUpdates[it.id] = it.copy() }
+                scheduleEventFlush()
+            }
         }
     }
 
@@ -239,16 +358,14 @@ internal class DataAccessService(
                 imageRepository.update(imageEntity)
             }
         }
-        log.debug("[{}] Publishing event: ImageEvent for image {}", System.currentTimeMillis(), imageEntity.id)
-        eventBus.publishEvent(ImageEvent(listOf(imageEntity)))
+        notifyImagesUpdated(listOf(imageEntity))
     }
 
     suspend fun updateImageAsync(imageEntity: ImageEntity, persist: Boolean = true) {
         if (persist) {
             writeTransactionAsync { imageRepository.update(imageEntity) }
         }
-        log.debug("[{}] Publishing event: ImageEvent for image {}", System.currentTimeMillis(), imageEntity.id)
-        eventBus.publishEvent(ImageEvent(listOf(imageEntity)))
+        notifyImagesUpdated(listOf(imageEntity))
     }
 
     fun exists(postEntityId: Long): Boolean {
@@ -392,6 +509,9 @@ internal class DataAccessService(
             postRepository.deleteAll(postEntityIds)
         }
         postEntityIdCache.invalidateAll(postEntityIds)
+        val deletedIds = postEntityIds.toSet()
+        deletedIds.forEach { pendingPostUpdates.remove(it) }
+        pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIds }
         log.debug("[{}] Publishing event: PostDeleteEvent for {} posts", System.currentTimeMillis(), postEntityIds.size)
         eventBus.publishEvent(PostDeleteEvent(postEntityIds = postEntityIds))
         log.debug("[{}] Publishing event: ErrorCountEvent after post deletion", System.currentTimeMillis())
@@ -409,6 +529,9 @@ internal class DataAccessService(
             postRepository.deleteAll(postEntityIds)
         }
         postEntityIdCache.invalidateAll(postEntityIds)
+        val deletedIds = postEntityIds.toSet()
+        deletedIds.forEach { pendingPostUpdates.remove(it) }
+        pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIds }
         log.debug("[{}] Publishing event: PostDeleteEvent for {} posts", System.currentTimeMillis(), postEntityIds.size)
         eventBus.publishEvent(PostDeleteEvent(postEntityIds = postEntityIds))
         log.debug("[{}] Publishing event: ErrorCountEvent after post deletion", System.currentTimeMillis())

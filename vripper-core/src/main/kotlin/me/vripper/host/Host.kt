@@ -10,7 +10,6 @@ import me.vripper.services.DataAccessService
 import me.vripper.services.DownloadSpeedService
 import me.vripper.services.HTTPService
 import me.vripper.services.download.ImageDownloadRunnable.Context
-import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.HtmlUtils
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.PathUtils.getFileNameWithoutExtension
@@ -90,52 +89,55 @@ internal abstract class Host(
         val mimeType = getImageMimeType(response.headers)
             ?: throw HostException("Unsupported image type ${response.getFirstHeader("content-type")}")
 
-        val tempImage = Files.createTempFile(
-            Path.of(context.settings.systemSettings.tempPath),
-            "vripper_",
-            ".tmp"
-        )
-        return BufferedOutputStream(Files.newOutputStream(tempImage)).use { bos ->
-            synchronized(context.imageEntity.postEntityId.toString().intern()) {
-                val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
-                val size = if (context.imageEntity.size < 0) {
-                    response.entity.contentLength
-                } else {
-                    0
+        synchronized(context.imageEntity.postEntityId.toString().intern()) {
+            val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
+            val size = if (context.imageEntity.size < 0 && response.entity.contentLength > 0) {
+                response.entity.contentLength
+            } else {
+                0
+            }
+            context.imageEntity.size = response.entity.contentLength
+            post.size += size
+            dataAccessService.updatePostAndImage(post, context.imageEntity)
+        }
+        val configuredTempDirectory = Path.of(context.settings.systemSettings.tempPath)
+        Files.createDirectories(configuredTempDirectory)
+        val tempImage = Files.createTempFile(configuredTempDirectory, "vripper_", ".tmp")
+        return try {
+            BufferedOutputStream(Files.newOutputStream(tempImage)).use { bos ->
+                log.debug(
+                    "Length is ${context.imageEntity.size}"
+                )
+                log.debug(
+                    "Starting data transfer"
+                )
+                val buffer = ByteArray(READ_BUFFER_SIZE)
+                val reporterJob = context.launchCoroutine {
+                    while (isActive) {
+                        dataAccessService.updateImage(context.imageEntity, false)
+                        delay(500.milliseconds)
+                    }
                 }
-                context.imageEntity.size = response.entity.contentLength
-                post.size += size
-                DatabaseManager.writeTransaction {
-                    dataAccessService.updateImage(context.imageEntity)
-                    dataAccessService.updatePost(post)
+                try {
+                    while (true) {
+                        val read = response.entity.content.read(buffer)
+                        if (read == -1) {
+                            break
+                        }
+                        bos.write(buffer, 0, read)
+                        context.imageEntity.downloaded += read
+                        downloadSpeedService.reportDownloadedBytes(read.toLong())
+                    }
+                } finally {
+                    runBlocking {
+                        reporterJob.cancelAndJoin()
+                    }
                 }
+                Pair(tempImage, mimeType)
             }
-            log.debug(
-                "Length is ${context.imageEntity.size}"
-            )
-            log.debug(
-                "Starting data transfer"
-            )
-            val buffer = ByteArray(READ_BUFFER_SIZE)
-            var read: Int
-            val reporterJob = context.launchCoroutine {
-                while (isActive) {
-                    dataAccessService.updateImage(context.imageEntity, false)
-                    delay(100.milliseconds)
-                }
-            }
-            while (response.entity.content.read(buffer)
-                    .also { read = it } != -1
-            ) {
-                bos.write(buffer, 0, read)
-                context.imageEntity.downloaded += read
-                downloadSpeedService.reportDownloadedBytes(read.toLong())
-            }
-            runBlocking {
-                reporterJob.cancelAndJoin()
-            }
-            dataAccessService.updateImage(context.imageEntity)
-            Pair(tempImage, mimeType)
+        } catch (e: Exception) {
+            runCatching { Files.deleteIfExists(tempImage) }
+            throw e
         }
     }
 

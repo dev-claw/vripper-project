@@ -15,9 +15,11 @@ import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
 import me.vripper.services.download.SharedLock.downloadManagerCondition
 import me.vripper.services.download.SharedLock.downloadManagerLock
+import me.vripper.services.download.SharedLock.downloadOperationLock
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.downloadRunner
 import java.util.*
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.withLock
 
 internal class QueueManager(
@@ -30,10 +32,15 @@ internal class QueueManager(
     private val log by LoggerDelegate()
     private val running: MutableList<ImageDownloadRunnable> = mutableListOf()
     private val pending: MutableList<MutableList<ImageQueueElement>> = mutableListOf()
+    private val errorCountUpdateRequested = AtomicBoolean()
+    private val errorCountUpdateRunning = AtomicBoolean()
+    private val postStatusUpdateRequested = AtomicBoolean()
+    private val postStatusUpdateRunning = AtomicBoolean()
 
     internal companion object {
         private const val STOP_POLL_INTERVAL_MS = 50L
         private const val STOP_TIMEOUT_MS = 30_000L
+        private const val ERROR_COUNT_REFRESH_DELAY_MS = 250L
 
         internal fun desiredPostStatus(hasRunning: Boolean, hasPending: Boolean): Status? = when {
             hasRunning -> Status.DOWNLOADING
@@ -42,14 +49,17 @@ internal class QueueManager(
         }
     }
 
-    fun addPending(imageQueueElementList: List<ImageQueueElement>) {
-        pending.add(imageQueueElementList.toMutableList())
+    fun addPendingGroups(imageQueueElementLists: List<List<ImageQueueElement>>) {
+        val groupsToAdd = imageQueueElementLists.filter { it.isNotEmpty() }
+        if (groupsToAdd.isEmpty()) {
+            return
+        }
+        pending.addAll(groupsToAdd.map { it.toMutableList() })
         log.debug(
-            "addPending: {} image(s) for post(s) {} (perHost={}); pending={}",
-            imageQueueElementList.size,
-            imageQueueElementList.map { it.postEntityId }.distinct(),
-            imageQueueElementList.groupingBy { it.host }.eachCount(),
-            pending.flatten().size
+            "addPending: {} image(s) for {} post(s); pending={}",
+            groupsToAdd.sumOf { it.size },
+            groupsToAdd.size,
+            pending.sumOf { it.size }
         )
         reportQueueState()
     }
@@ -139,8 +149,18 @@ internal class QueueManager(
         return pending.flatten()
     }
 
+    fun pendingSequence(): Sequence<ImageQueueElement> {
+        return pending.asSequence().flatten()
+    }
+
+    fun pendingCount(): Int {
+        return pending.sumOf { it.size }
+    }
+
     fun isPending(postEntityId: Long): Boolean {
-        return pending.flatten().any { it.postEntityId == postEntityId }
+        // Groups are post-scoped, so avoid flattening every pending image on each
+        // completion check (this runs twice per finished download under the manager lock).
+        return pending.any { group -> group.firstOrNull()?.postEntityId == postEntityId }
     }
 
     fun isRunning(postEntityId: Long): Boolean {
@@ -183,10 +203,26 @@ internal class QueueManager(
     }
 
     fun getQueueState(): QueueState {
-        val ranks = downloadManagerLock.withLock {
-            pending.mapIndexed { index, elements -> Rank(elements.first().postEntityId, index + 1L) }
+        return downloadManagerLock.withLock {
+            val ranks = pending.mapIndexed { index, elements -> Rank(elements.first().postEntityId, index + 1L) }
+            QueueState(running.size, pending.sumOf { it.size }, ranks)
         }
-        return QueueState(running.size, pending().size, ranks)
+    }
+
+    internal fun awaitPostStatusReconciliation(timeoutMs: Long = 5_000L) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (postStatusUpdateRunning.get() || postStatusUpdateRequested.get()) {
+            if (System.currentTimeMillis() >= deadline) {
+                log.warn("Timed out waiting for post status reconciliation to complete")
+                return
+            }
+            try {
+                Thread.sleep(1)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            }
+        }
     }
 
     private fun launch(runnable: ImageDownloadRunnable) {
@@ -209,25 +245,88 @@ internal class QueueManager(
     }
 
     private fun afterJobFinish(imageDownloadRunnable: ImageDownloadRunnable) {
-        downloadManagerLock.withLock {
-            try {
-                val image = imageDownloadRunnable.context.imageEntity
-                clearRunningRunnable(imageDownloadRunnable.context.imageEntity.id)
-                val finishing = !isPending(image.postEntityId) && !isRunning(image.postEntityId) && !imageDownloadRunnable.context.stopped
-                log.debug(
-                    "afterJobFinish: image {} (post={}, host={}, stopped={}); running={}, finishingPost={}",
-                    image.id, image.postEntityId, image.host, imageDownloadRunnable.context.stopped, running.size, finishing
-                )
-                if (finishing) {
-                    dataAccessService.finishPost(image.postEntityId, true)
+        try {
+            val shouldFinishPost = downloadManagerLock.withLock {
+                try {
+                    val image = imageDownloadRunnable.context.imageEntity
+                    clearRunningRunnable(image.id)
+                    val finishing = !isPending(image.postEntityId) && !isRunning(image.postEntityId) &&
+                        !imageDownloadRunnable.context.stopped
+                    log.debug(
+                        "afterJobFinish: image {} (post={}, host={}, stopped={}); running={}, finishingPost={}",
+                        image.id, image.postEntityId, image.host, imageDownloadRunnable.context.stopped, running.size, finishing
+                    )
+                    finishing
+                } finally {
+                    downloadManagerCondition.signal()
                 }
-                reportQueueState()
-                log.debug("[{}] Event published: ErrorCountEvent after job finish", System.currentTimeMillis())
-                eventBus.publishEvent(ErrorCountEvent(ErrorCount(dataAccessService.countImagesInError())))
-            } catch (e: Exception) {
-                log.error("Error while finalizing download for ${imageDownloadRunnable.context.imageEntity.url}", e)
+            }
+            reportQueueState()
+
+            if (shouldFinishPost) {
+                downloadOperationLock.withLock {
+                    val stillFinishing = downloadManagerLock.withLock {
+                        !isPending(imageDownloadRunnable.context.imageEntity.postEntityId) &&
+                            !isRunning(imageDownloadRunnable.context.imageEntity.postEntityId) &&
+                            !imageDownloadRunnable.context.stopped
+                    }
+                    if (stillFinishing) {
+                        dataAccessService.finishPost(imageDownloadRunnable.context.imageEntity.postEntityId, true)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            log.error("Error while finalizing download for ${imageDownloadRunnable.context.imageEntity.url}", e)
+        } finally {
+            scheduleErrorCountUpdate()
+        }
+    }
+
+    private fun scheduleErrorCountUpdate() {
+        errorCountUpdateRequested.set(true)
+        if (!errorCountUpdateRunning.compareAndSet(false, true)) {
+            return
+        }
+        Thread.ofVirtual().name("Error count refresh").start {
+            try {
+                while (errorCountUpdateRequested.getAndSet(false)) {
+                    Thread.sleep(ERROR_COUNT_REFRESH_DELAY_MS)
+                    try {
+                        eventBus.publishEvent(ErrorCountEvent(ErrorCount(dataAccessService.countImagesInError())))
+                    } catch (e: Exception) {
+                        log.error("Unable to refresh the global error count", e)
+                    }
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
             } finally {
-                downloadManagerCondition.signal()
+                errorCountUpdateRunning.set(false)
+                if (errorCountUpdateRequested.get()) {
+                    scheduleErrorCountUpdate()
+                }
+            }
+        }
+    }
+
+    private fun schedulePostStatusReconciliation() {
+        postStatusUpdateRequested.set(true)
+        if (!postStatusUpdateRunning.compareAndSet(false, true)) {
+            return
+        }
+        Thread.ofVirtual().name("Post status reconciliation").start {
+            try {
+                while (postStatusUpdateRequested.getAndSet(false)) {
+                    try {
+                        reconcilePostStatuses()
+                    } catch (e: Exception) {
+                        log.error("Unable to reconcile queued post statuses", e)
+                    }
+                }
+            } finally {
+                postStatusUpdateRunning.set(false)
+                if (postStatusUpdateRequested.get()) {
+                    schedulePostStatusReconciliation()
+                }
             }
         }
     }
@@ -240,37 +339,35 @@ internal class QueueManager(
      * PENDING. Terminal states are left to finishPost().
      */
     internal fun reconcilePostStatuses() {
-        val affected = LinkedHashSet<Long>()
-        pending.forEach { group -> group.firstOrNull()?.let { affected.add(it.postEntityId) } }
-        running.forEach { affected.add(it.context.imageEntity.postEntityId) }
-
-        affected.forEach { postEntityId ->
-            val desired = desiredPostStatus(
-                hasRunning = running.any { it.context.imageEntity.postEntityId == postEntityId },
-                hasPending = pending.any { group -> group.any { it.postEntityId == postEntityId } },
-            ) ?: return@forEach
-
-            val post = dataAccessService.findPostByEntityId(postEntityId)
-            if (post.status != desired && post.status != Status.STOPPED) {
-                log.debug(
-                    "reconcilePostStatuses: post {} status {} -> {}",
-                    postEntityId, post.status, desired
-                )
-                post.status = desired
-                dataAccessService.updatePost(post)
+        val desiredStatuses = downloadManagerLock.withLock {
+            val statuses = LinkedHashMap<Long, Status>()
+            // Groups are post-scoped, so one lookup per group is enough. Iterating every
+            // pending image here would add O(total images) work to each scheduler event.
+            pending.forEach { group ->
+                group.firstOrNull()?.let { statuses.putIfAbsent(it.postEntityId, Status.PENDING) }
             }
+            running.forEach { runnable ->
+                statuses[runnable.context.imageEntity.postEntityId] = Status.DOWNLOADING
+            }
+            statuses
         }
+        dataAccessService.updatePostQueueStatuses(desiredStatuses)
     }
 
     private fun reportQueueState() {
-        reconcilePostStatuses()
-        val queueState = getQueueState()
-        log.debug(
-            "[{}] Publishing event: QueueStateEvent(running={}, remaining={})",
-            System.currentTimeMillis(),
-            queueState.running,
-            queueState.remaining
-        )
-        eventBus.publishEvent(QueueStateEvent(queueState))
+        // Snapshot and publish under the same lock so concurrent reports cannot be
+        // delivered out of order (a stale running/pending state would otherwise
+        // become the last one the UI sees).
+        downloadManagerLock.withLock {
+            val queueState = getQueueState()
+            log.debug(
+                "[{}] Publishing event: QueueStateEvent(running={}, remaining={})",
+                System.currentTimeMillis(),
+                queueState.running,
+                queueState.remaining
+            )
+            eventBus.publishEvent(QueueStateEvent(queueState))
+        }
+        schedulePostStatusReconciliation()
     }
 }

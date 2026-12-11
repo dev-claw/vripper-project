@@ -213,8 +213,8 @@ internal class AppEndpointService(
 
     override fun onUpdatePosts(): Flow<Post> =
         EventBus.events.filterIsInstance(PostUpdateEvent::class)
-            .map { it.postEntities.map { post -> mapper(post) } }
-            .flatMapConcat { it.asFlow() }
+            .flatMapConcat { it.postEntities.asFlow() }
+            .map { postEntity -> mapper(postEntity, emptyList(), null, null) }
 
 
     override fun onDeletePosts(): Flow<Long> =
