@@ -218,7 +218,11 @@ internal class AppEndpointService(
 
 
     override fun onDeletePosts(): Flow<Long> =
-        EventBus.events.filterIsInstance(PostDeleteEvent::class).flatMapConcat { it.postEntityIds.asFlow() }
+        EventBus.events.filterIsInstance(PostDeleteEvent::class)
+            .flatMapConcat { it.postEntityIds.asFlow() }
+
+    override fun onDeletePostBatches(): Flow<List<Long>> =
+        EventBus.events.filterIsInstance(PostDeleteEvent::class).map { it.postEntityIds }
 
 
     override fun onUpdateMetadata(): Flow<Metadata> =
