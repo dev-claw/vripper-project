@@ -103,6 +103,9 @@ class WidgetsController : Controller() {
         currentSettings.postsColumnsModel.titleProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
+        currentSettings.postsColumnsModel.automationProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
         currentSettings.postsColumnsModel.totalProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
@@ -128,6 +131,9 @@ class WidgetsController : Controller() {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.postsColumnsWidthModel.titleProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.postsColumnsWidthModel.automationProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.postsColumnsWidthModel.totalProperty.onChange {

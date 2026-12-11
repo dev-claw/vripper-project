@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import me.vripper.gui.model.PostsColumnsModel
+import me.vripper.gui.model.PostsColumnsWidthModel
 import me.vripper.gui.model.WidgetsViewModel
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import java.nio.file.Files
@@ -240,6 +242,32 @@ object WidgetSettings {
         saveRequests.trySend(Unit)
     }
 
+    internal fun postsTableColumns(model: PostsColumnsModel) = PostsTableColumns(
+        preview = model.preview,
+        title = model.title,
+        progress = model.progress,
+        status = model.status,
+        automation = model.automation,
+        path = model.path,
+        total = model.total,
+        hosts = model.hosts,
+        addedOn = model.addedOn,
+        order = model.order,
+    )
+
+    internal fun postsTableColumnsWidth(model: PostsColumnsWidthModel) = PostsTableColumnsWidth(
+        preview = model.preview,
+        title = model.title,
+        progress = model.progress,
+        status = model.status,
+        automation = model.automation,
+        path = model.path,
+        total = model.total,
+        hosts = model.hosts,
+        addedOn = model.addedOn,
+        order = model.order,
+    )
+
     /**
      * Writes the latest queued settings synchronously. Intended for application
      * shutdown, where the debounced background save may not get a chance to run.
@@ -267,17 +295,7 @@ object WidgetSettings {
                     currentSettings.width,
                     currentSettings.height,
                     currentSettings.cachePath,
-                    PostsTableColumns(
-                        currentSettings.postsColumnsModel.preview,
-                        currentSettings.postsColumnsModel.title,
-                        currentSettings.postsColumnsModel.progress,
-                        currentSettings.postsColumnsModel.status,
-                        currentSettings.postsColumnsModel.path,
-                        currentSettings.postsColumnsModel.total,
-                        currentSettings.postsColumnsModel.hosts,
-                        currentSettings.postsColumnsModel.addedOn,
-                        currentSettings.postsColumnsModel.order,
-                    ),
+                    postsTableColumns(currentSettings.postsColumnsModel),
                     ImagesTableColumns(
                         currentSettings.imagesColumnsModel.preview,
                         currentSettings.imagesColumnsModel.index,
@@ -318,17 +336,7 @@ object WidgetSettings {
                         currentSettings.remoteSessionModel.port,
                         currentSettings.remoteSessionModel.passcode
                     ),
-                    PostsTableColumnsWidth(
-                        currentSettings.postsColumnsWidthModel.preview,
-                        currentSettings.postsColumnsWidthModel.title,
-                        currentSettings.postsColumnsWidthModel.progress,
-                        currentSettings.postsColumnsWidthModel.status,
-                        currentSettings.postsColumnsWidthModel.path,
-                        currentSettings.postsColumnsWidthModel.total,
-                        currentSettings.postsColumnsWidthModel.hosts,
-                        currentSettings.postsColumnsWidthModel.addedOn,
-                        currentSettings.postsColumnsWidthModel.order,
-                    ),
+                    postsTableColumnsWidth(currentSettings.postsColumnsWidthModel),
                     ImagesTableColumnsWidth(
                         currentSettings.imagesColumnsWidthModel.preview,
                         currentSettings.imagesColumnsWidthModel.index,
