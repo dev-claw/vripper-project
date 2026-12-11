@@ -25,7 +25,8 @@ import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -115,10 +116,11 @@ internal class ImageDownloadRunnable(
         try {
             context.imageEntity.status = Status.DOWNLOADING
             context.imageEntity.downloaded = 0
-            dataAccessService.updateImage(context.imageEntity)
             synchronized(context.imageEntity.postEntityId.toString().intern()) {
                 if (context.stopped) return
                 val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
+                post.status = Status.DOWNLOADING
+                dataAccessService.updatePostAndImage(post, context.imageEntity)
                 LogContext.set(threadId = post.vgThreadId, postId = post.vgPostId)
                 vgAuthService.leaveThanks(post)
             }
@@ -130,32 +132,31 @@ internal class ImageDownloadRunnable(
             synchronized(context.imageEntity.postEntityId.toString().intern()) {
                 val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
                 val downloadDirectory = Path(post.downloadDirectory, post.folderName).pathString
-                checkImageTypeAndRename(
-                    downloadDirectory, downloadedImage, context.imageEntity.index
-                )
                 if (context.imageEntity.downloaded == context.imageEntity.size && context.imageEntity.size > 0) {
+                    context.imageEntity.filename = checkImageTypeAndRename(
+                        downloadDirectory, downloadedImage, context.imageEntity.index
+                    )
                     context.imageEntity.status = Status.FINISHED
                     post.done += 1
                     post.downloaded += context.imageEntity.size
-                    dataAccessService.updatePost(post)
+                    dataAccessService.updatePostAndImage(post, context.imageEntity)
                 } else {
                     context.imageEntity.status = Status.ERROR
+                    Files.deleteIfExists(downloadedImage.path)
                 }
-                dataAccessService.updateImage(context.imageEntity)
             }
         } catch (e: Exception) {
             if (context.stopped) {
                 return
             }
             context.imageEntity.status = Status.ERROR
-            dataAccessService.updateImage(context.imageEntity)
             throw DownloadException(e)
         }
     }
 
     private fun checkImageTypeAndRename(
         downloadDirectory: String, downloadedImage: DownloadedImage, index: Int
-    ) {
+    ): String {
         val existingExtension = getExtension(downloadedImage.name).lowercase()
         val fileNameWithoutExtension = getFileNameWithoutExtension(downloadedImage.name)
         val extension = when (downloadedImage.type) {
@@ -171,7 +172,7 @@ internal class ImageDownloadRunnable(
                 fileNameWithoutExtension
             )
         }.$extension"
-        try {
+        return try {
             val downloadDestinationFolder = Path.of(downloadDirectory)
             Files.createDirectories(downloadDestinationFolder)
             val finalFilename = "${
@@ -179,35 +180,46 @@ internal class ImageDownloadRunnable(
                     "%03d_", index + 1
                 ) else ""
             }$filename"
-            context.imageEntity.filename = finalFilename
             val imageDownloadPath = downloadDestinationFolder.resolve(finalFilename)
-            Files.copy(downloadedImage.path, imageDownloadPath, StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: Exception) {
-            throw HostException("Failed to rename the image", e)
-        } finally {
             try {
-                Files.delete(downloadedImage.path)
-            } catch (_: IOException) {
+                Files.move(
+                    downloadedImage.path,
+                    imageDownloadPath,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(downloadedImage.path, imageDownloadPath, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: FileAlreadyExistsException) {
+                Files.move(downloadedImage.path, imageDownloadPath, StandardCopyOption.REPLACE_EXISTING)
             }
+            finalFilename
+        } catch (e: Exception) {
+            runCatching { Files.deleteIfExists(downloadedImage.path) }
+            throw HostException("Failed to rename the image", e)
         }
     }
 
     override fun run() {
         context.completed = false
+        var imagePersistedAsFinished = false
         try {
             context.init()
             if (context.stopped) {
                 return
             }
             download()
+            imagePersistedAsFinished = context.imageEntity.status == Status.FINISHED
         } finally {
             LogContext.clear()
             context.completed = true
             context.clear()
-            if (context.stopped && context.imageEntity.downloaded != context.imageEntity.size) {
+            if (context.stopped && context.imageEntity.status != Status.FINISHED) {
                 context.imageEntity.status = Status.STOPPED
             }
-            dataAccessService.updateImage(context.imageEntity)
+            if (!imagePersistedAsFinished || context.imageEntity.status != Status.FINISHED) {
+                dataAccessService.updateImage(context.imageEntity)
+            }
         }
     }
 

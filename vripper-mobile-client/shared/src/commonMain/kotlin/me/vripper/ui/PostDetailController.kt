@@ -126,7 +126,19 @@ class PostDetailController(
         )
         scope.observeStream(
             api::onUpdatePosts,
-            onValue = { post -> if (post.id == postId) _post.value = post },
+            onValue = { post ->
+                if (post.id == postId) {
+                    val existing = _post.value
+                    _post.value = if (existing != null && existing.id == post.id) {
+                        post.copy(
+                            previews = existing.previews,
+                            resolvedNames = existing.resolvedNames,
+                        )
+                    } else {
+                        post
+                    }
+                }
+            },
             onError = ::streamError,
         )
         scope.observeStream(

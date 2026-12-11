@@ -1,17 +1,19 @@
 package me.vripper.services.download
 
-import me.vripper.data.repositories.impl.ImageRepositoryImpl
-import me.vripper.data.repositories.impl.MetadataRepositoryImpl
-import me.vripper.data.repositories.impl.PostActionRepositoryImpl
-import me.vripper.data.repositories.impl.PostRepositoryImpl
-import me.vripper.data.repositories.impl.SubscriptionRepositoryImpl
-import me.vripper.data.repositories.impl.ThreadRepositoryImpl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
+import me.vripper.data.repositories.impl.*
 import me.vripper.data.tables.ImageTable
 import me.vripper.data.tables.PostTable
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
+import me.vripper.event.PostUpdateEvent
+import me.vripper.event.QueueStateEvent
 import me.vripper.services.DataAccessService
 import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
@@ -25,6 +27,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 
 class LiveAddEnqueueTest {
 
@@ -61,6 +68,7 @@ class LiveAddEnqueueTest {
 
     @AfterEach
     fun tearDown() {
+        queueManager.awaitPostStatusReconciliation()
         val field = DatabaseManager::class.java.getDeclaredField("database")
         field.isAccessible = true
         field.set(DatabaseManager, null)
@@ -99,6 +107,185 @@ class LiveAddEnqueueTest {
         assertEquals(Status.PENDING, dataAccessService.findPostByEntityId(queued.id).status)
     }
 
+    @Test
+    fun `queue status reconciliation publishes updated post status`() {
+        val post = savePost(vgPostId = 1, host = 1)
+        val postUpdates = mutableListOf<PostEntity>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+        }
+        try {
+            dataAccessService.updatePost(post.copy(status = Status.DOWNLOADING))
+            dataAccessService.flushEventsNow()
+            postUpdates.clear()
+
+            dataAccessService.updatePostQueueStatuses(mapOf(post.id to Status.PENDING))
+            dataAccessService.flushEventsNow()
+
+            assertEquals(Status.PENDING, dataAccessService.findPostByEntityId(post.id).status)
+            assertEquals(Status.PENDING, postUpdates.single { it.id == post.id }.status)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `reconciliation does not republish an unchanged post status`() {
+        val post = savePost(vgPostId = 1, host = 1)
+        val image = transaction { imageRepository.findByPostEntityId(post.id).first() }
+        val postUpdates = mutableListOf<PostEntity>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+        }
+        try {
+            dataAccessService.updatePostAndImage(
+                post.copy(status = Status.DOWNLOADING),
+                image.copy(status = Status.DOWNLOADING),
+            )
+            dataAccessService.flushEventsNow()
+            postUpdates.clear()
+
+            dataAccessService.updatePostQueueStatuses(mapOf(post.id to Status.DOWNLOADING))
+            dataAccessService.flushEventsNow()
+
+            assertEquals(Status.DOWNLOADING, dataAccessService.findPostByEntityId(post.id).status)
+            assertTrue(postUpdates.isEmpty())
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `queue reconciliation cannot publish over a concurrent completion`() {
+        val post = savePost(vgPostId = 1, host = 1)
+        val image = transaction { imageRepository.findByPostEntityId(post.id).first() }
+        dataAccessService.updatePost(post.copy(status = Status.DOWNLOADING))
+        dataAccessService.flushEventsNow()
+
+        val postUpdates = mutableListOf<PostEntity>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+        }
+        val lockField = dataAccessService.javaClass.getDeclaredField("postUpdateLock").apply { isAccessible = true }
+        val updateLock = lockField.get(dataAccessService) as ReentrantLock
+        val executor = Executors.newFixedThreadPool(2)
+        updateLock.lock()
+        var lockReleased = false
+        try {
+            val reconciliationThread = AtomicReference<Thread>()
+            val reconciliationStarted = CountDownLatch(1)
+            val reconciliation = executor.submit {
+                reconciliationThread.set(Thread.currentThread())
+                reconciliationStarted.countDown()
+                dataAccessService.updatePostQueueStatuses(mapOf(post.id to Status.PENDING))
+            }
+            assertTrue(reconciliationStarted.await(5, TimeUnit.SECONDS))
+            awaitLockQueue(updateLock, reconciliationThread.get())
+
+            val completionThread = AtomicReference<Thread>()
+            val completionStarted = CountDownLatch(1)
+            val completion = executor.submit {
+                completionThread.set(Thread.currentThread())
+                completionStarted.countDown()
+                dataAccessService.updatePostAndImage(
+                    post.copy(status = Status.FINISHED, done = 1),
+                    image.copy(status = Status.FINISHED),
+                )
+            }
+            assertTrue(completionStarted.await(5, TimeUnit.SECONDS))
+            awaitLockQueue(updateLock, completionThread.get())
+
+            updateLock.unlock()
+            lockReleased = true
+            reconciliation.get(5, TimeUnit.SECONDS)
+            completion.get(5, TimeUnit.SECONDS)
+            dataAccessService.flushEventsNow()
+
+            assertEquals(Status.FINISHED, transaction { postRepository.findById(post.id)!!.status })
+            assertEquals(Status.FINISHED, dataAccessService.findPostByEntityId(post.id).status)
+            assertEquals(Status.FINISHED, postUpdates.last { it.id == post.id }.status)
+        } finally {
+            if (!lockReleased) {
+                updateLock.unlock()
+            }
+            executor.shutdownNow()
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `image completion and post counters are persisted together`() {
+        val post = savePost(vgPostId = 1, host = 1)
+        val image = transaction { imageRepository.findByPostEntityId(post.id).first() }
+        val completedImage = image.copy(size = 128, downloaded = 128, status = Status.FINISHED, filename = "image.jpg")
+        val completedPost = post.copy(status = Status.FINISHED, done = 1, size = 128, downloaded = 128)
+
+        dataAccessService.updatePostAndImage(completedPost, completedImage)
+
+        val persistedPost = dataAccessService.findPostByEntityId(post.id)
+        val persistedImage = transaction { imageRepository.findByPostEntityId(post.id).first() }
+        assertEquals(Status.FINISHED, persistedPost.status)
+        assertEquals(1, persistedPost.done)
+        assertEquals(128, persistedPost.downloaded)
+        assertEquals(Status.FINISHED, persistedImage.status)
+        assertEquals(128, persistedImage.downloaded)
+        assertEquals("image.jpg", persistedImage.filename)
+
+        dataAccessService.updatePostQueueStatuses(mapOf(post.id to Status.PENDING))
+        assertEquals(Status.FINISHED, dataAccessService.findPostByEntityId(post.id).status)
+    }
+
+    @Test
+    fun `restart of a large database queue publishes one snapshot`() {
+        val postCount = 1_000
+        val imagesPerPost = 100
+        val posts = (1..postCount).map { index ->
+            PostEntity(
+                postTitle = "post $index",
+                threadTitle = "thread",
+                forum = "forum",
+                url = "https://example.com/thread/$index",
+                token = "token",
+                vgPostId = index.toLong(),
+                vgThreadId = 1,
+                total = imagesPerPost,
+                hosts = setOf("1"),
+                downloadDirectory = "/tmp",
+                folderName = "folder-$index",
+            )
+        }
+        val savedPosts = DatabaseManager.writeTransaction { postRepository.save(posts) }
+        DatabaseManager.writeTransaction {
+            savedPosts.forEach { post ->
+                imageRepository.save((0 until imagesPerPost).map { imageIndex ->
+                    ImageEntity(
+                        url = "https://example.com/${post.id}/$imageIndex.jpg",
+                        thumbUrl = "https://example.com/${post.id}/$imageIndex-thumb.jpg",
+                        host = 1,
+                        index = imageIndex,
+                        postEntityId = post.id,
+                    )
+                })
+            }
+        }
+
+        val queueEvents = mutableListOf<QueueStateEvent>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<QueueStateEvent>().collect { queueEvents.add(it) }
+        }
+        try {
+            downloadService.restartAll(savedPosts)
+        } finally {
+            collector.cancel()
+        }
+
+        val queueState = queueManager.getQueueState()
+        assertEquals(postCount * imagesPerPost, queueState.remaining)
+        assertEquals(postCount, queueState.rank.size)
+        assertEquals(1, queueEvents.size)
+        assertEquals(Status.PENDING, dataAccessService.findPostByEntityId(savedPosts.first().id).status)
+    }
+
     private fun savePost(vgPostId: Long, host: Byte): PostEntity {
         val post = PostEntity(
             postTitle = "post $vgPostId",
@@ -128,5 +315,13 @@ class LiveAddEnqueueTest {
             )
             saved
         }
+    }
+
+    private fun awaitLockQueue(lock: ReentrantLock, thread: Thread) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!lock.hasQueuedThread(thread) && System.nanoTime() < deadline) {
+            Thread.yield()
+        }
+        assertTrue(lock.hasQueuedThread(thread))
     }
 }

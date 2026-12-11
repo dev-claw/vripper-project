@@ -10,9 +10,9 @@ import me.vripper.services.DataAccessService
 import me.vripper.services.SettingsService
 import me.vripper.services.download.SharedLock.downloadManagerCondition
 import me.vripper.services.download.SharedLock.downloadManagerLock
+import me.vripper.services.download.SharedLock.downloadOperationLock
 import me.vripper.utilities.LoggerDelegate
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 internal class DownloadService(
@@ -24,7 +24,7 @@ internal class DownloadService(
 
     private val log by LoggerDelegate()
     private var downloadMonitorThread: Thread? = null
-    private val operationLock = ReentrantLock()
+    private val operationLock = downloadOperationLock
 
     companion object {
         internal const val MAX_POOL_SIZE = 24
@@ -32,12 +32,12 @@ internal class DownloadService(
         private const val SCHEDULER_POLL_MS = 1_000L
 
         internal fun selectCandidates(
-            pending: List<ImageQueueElement>,
+            pending: Iterable<ImageQueueElement>,
             running: Map<Byte, Int>,
             maxGlobalConcurrent: Int,
             maxConcurrentPerHost: Int,
         ): List<ImageQueueElement> {
-            if (pending.isEmpty()) {
+            if (pending.none()) {
                 return emptyList()
             }
             val runningPerHost = running.toMutableMap()
@@ -198,7 +198,7 @@ internal class DownloadService(
             if (toProcess.isEmpty()) {
                 log.debug(
                     "Restart: nothing to enqueue (posts={}, pending={}, running={})",
-                    posts.size, queueManager.pending().size, queueManager.runningTotalCount()
+                    posts.size, queueManager.pendingCount(), queueManager.runningTotalCount()
                 )
                 return@withLock
             }
@@ -209,20 +209,21 @@ internal class DownloadService(
             )
 
             downloadManagerLock.withLock {
-                sortForRestart(toProcess).forEach { (post, images) ->
+                val queueGroups = sortForRestart(toProcess).map { (post, images) ->
                     images.map { image ->
                         log.debug("Enqueuing a job for ${post.url}")
                         ImageQueueElement(
                             image.id, image.postEntityId, image.host
                         )
-                    }.also { queueManager.addPending(it) }
+                    }
                 }
+                queueManager.addPendingGroups(queueGroups)
                 log.debug(
                     "Restart: enqueued {} image(s) for {} post(s) {}; pending={}, running={}",
                     toProcess.values.sumOf { it.size },
                     toProcess.size,
                     toProcess.keys.map { it.id },
-                    queueManager.pending().size,
+                    queueManager.pendingCount(),
                     queueManager.runningTotalCount()
                 )
                 downloadManagerCondition.signal()
@@ -232,24 +233,28 @@ internal class DownloadService(
 
     private fun nextAcceptedCandidates(): List<ImageQueueElement> {
         val connectionSettings = settingsService.settings.connectionSettings
-        val pending = queueManager.pending()
+        // Lazy view: the scheduler runs on every queue signal, so materializing the full
+        // pending list here would add O(total pending images) allocation under the lock.
+        val pending = queueManager.pendingSequence()
         val running = queueManager.runningTotalCount()
         val accepted = selectCandidates(
-            pending,
+            pending.asIterable(),
             running,
             connectionSettings.maxGlobalConcurrent,
             connectionSettings.maxConcurrentPerHost,
         )
-        log.debug(
-            "Scheduler tick: pending={} (perHost={}), running={}, limits=(global={}, perHost={}), accepted={} (perHost={})",
-            pending.size,
-            pending.groupingBy { it.host }.eachCount(),
-            running,
-            connectionSettings.maxGlobalConcurrent,
-            connectionSettings.maxConcurrentPerHost,
-            accepted.size,
-            accepted.groupingBy { it.host }.eachCount(),
-        )
+        if (log.isDebugEnabled) {
+            log.debug(
+                "Scheduler tick: pending={} (perHost={}), running={}, limits=(global={}, perHost={}), accepted={} (perHost={})",
+                queueManager.pendingCount(),
+                pending.asIterable().groupingBy { it.host }.eachCount(),
+                running,
+                connectionSettings.maxGlobalConcurrent,
+                connectionSettings.maxConcurrentPerHost,
+                accepted.size,
+                accepted.groupingBy { it.host }.eachCount(),
+            )
+        }
         return accepted
     }
 }

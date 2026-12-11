@@ -123,8 +123,8 @@ class PostsController(
     }
 
     private fun startObservers() {
-        scope.observeStream(api::onNewPosts, ::upsert, ::streamError)
-        scope.observeStream(api::onUpdatePosts, ::upsert, ::streamError)
+        scope.observeStream(api::onNewPosts, { upsert(it) }, ::streamError)
+        scope.observeStream(api::onUpdatePosts, { upsert(it, mergeExisting = true) }, ::streamError)
         scope.observeStream(
             api::onDeletePosts,
             onValue = { id -> _posts.update { current -> current.filterNot { it.id == id } } },
@@ -140,14 +140,23 @@ class PostsController(
         error = t.userMessage("Connection to the server was lost")
     }
 
-    private fun upsert(post: Post) {
+    private fun upsert(post: Post, mergeExisting: Boolean = false) {
         error = null
         _posts.update { current ->
             val index = current.indexOfFirst { it.id == post.id }
             if (index == -1) {
                 current + post
             } else {
-                current.toMutableList().also { it[index] = post }
+                val existing = current[index]
+                val merged = if (mergeExisting) {
+                    post.copy(
+                        previews = existing.previews,
+                        resolvedNames = existing.resolvedNames,
+                    )
+                } else {
+                    post
+                }
+                current.toMutableList().also { it[index] = merged }
             }
         }
     }

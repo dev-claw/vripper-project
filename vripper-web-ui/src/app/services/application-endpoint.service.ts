@@ -96,7 +96,7 @@ export class ApplicationEndpointService {
       .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
     this.rxStomp
       .watch('/topic/posts/updated')
-      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
+      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body)), true));
     this.rxStomp
       .watch('/topic/posts/deleted')
       .subscribe((e) => {
@@ -157,12 +157,28 @@ export class ApplicationEndpointService {
       .subscribe(() => this.tasks.set([]));
   }
 
-  private upsertPosts(updated: Post[]) {
+  private upsertPosts(updated: Post[], mergeExisting = false) {
     this.posts.update((posts) => {
       const byId = new Map(posts.map((post) => [post.id, post]));
-      updated.forEach((post) => byId.set(post.id, post));
+      updated.forEach((post) => {
+        const existing = byId.get(post.id);
+        byId.set(post.id, existing && mergeExisting ? this.mergePost(existing, post) : post);
+      });
       return [...byId.values()];
     });
+  }
+
+  private mergePost(existing: Post, updated: Post): Post {
+    return {
+      ...existing,
+      ...updated,
+      previews: existing.previews,
+      resolvedNames: existing.resolvedNames,
+      customFields: existing.customFields,
+      actionState: existing.actionState,
+      actionError: existing.actionError,
+      missingFields: existing.missingFields,
+    };
   }
 
   private upsertThreads(target: WritableSignal<Thread[]>, updated: Thread[]) {

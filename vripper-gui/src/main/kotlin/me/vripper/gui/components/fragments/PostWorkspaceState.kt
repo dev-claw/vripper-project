@@ -13,6 +13,7 @@ import me.vripper.gui.controller.PostController
 import me.vripper.gui.model.ImageModel
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.fx.runLater
+import me.vripper.model.Post
 
 /**
  * Shared state for a single post workspace: the post itself and its images,
@@ -34,6 +35,21 @@ class PostWorkspaceState(
     private val jobs = mutableListOf<Job>()
 
     fun start() {
+        var pendingPostUpdate: Post? = null
+
+        fun applyPostUpdate(model: PostModel, post: Post) {
+            model.apply {
+                status = post.status.stringValue.lowercase().replaceFirstChar { it.uppercase() }
+                progressCount = postController.progressCount(post.total, post.done, post.downloaded)
+                done = post.done
+                total = post.total
+                progress = postController.progress(post.total, post.done)
+                path = post.getDownloadFolder()
+                folderName = post.folderName
+                prefixId = post.prefixId
+            }
+        }
+
         jobs += scope.launch {
             val list = imageController.findImages(postEntityId)
             runLater {
@@ -71,7 +87,13 @@ class PostWorkspaceState(
             val model = postController.find(postEntityId)
             runLater {
                 // A live update may have installed a fresher model already.
-                if (model != null && postModel.get() == null) postModel.set(model)
+                if (model != null && postModel.get() == null) {
+                    postModel.set(model)
+                    pendingPostUpdate?.let { post ->
+                        applyPostUpdate(model, post)
+                        pendingPostUpdate = null
+                    }
+                }
             }
         }
 
@@ -80,21 +102,13 @@ class PostWorkspaceState(
                 runLater {
                     val model = postModel.get()
                     if (model == null) {
-                        // The initial fetch has not landed yet: use this live
-                        // snapshot so an update is never dropped.
-                        postModel.set(postController.toModel(post))
+                        // The initial fetch has not landed yet: remember the
+                        // latest snapshot and apply it once the full model
+                        // (including previews/metadata) is available.
+                        pendingPostUpdate = post
                         return@runLater
                     }
-                    model.apply {
-                        status = post.status.stringValue.lowercase().replaceFirstChar { it.uppercase() }
-                        progressCount = postController.progressCount(post.total, post.done, post.downloaded)
-                        done = post.done
-                        total = post.total
-                        progress = postController.progress(post.total, post.done)
-                        path = post.getDownloadFolder()
-                        folderName = post.folderName
-                        prefixId = post.prefixId
-                    }
+                    applyPostUpdate(model, post)
                 }
             }
         }
