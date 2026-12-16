@@ -9,6 +9,9 @@ internal interface ImageRepository {
     fun deleteAllByPostEntityId(postEntityId: Long)
     fun findByPostEntityId(postEntityId: Long): List<ImageEntity>
     fun findAll(): List<ImageEntity>
+
+    /** First [limitPerPost] non-blank thumbnail URLs of every post, keyed by post entity id, in image id order. */
+    fun findPreviewThumbUrls(limitPerPost: Int): Map<Long, List<String>>
     fun countError(): Int
     fun countByPostEntityIdAndIsError(postEntityId: Long): Int
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity>
