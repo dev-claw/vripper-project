@@ -396,4 +396,12 @@
             </column>
         </addColumn>
     </changeSet>
+    <!-- Images are looked up by POST_ID_REF, which has never had an index (0005 indexed the old
+         POST_ID column; 0009/0010 dropped that index and column), so every per-post image lookup
+         scanned the whole IMAGE table. -->
+    <changeSet author="vripper" id="0020">
+        <sql>
+            CREATE INDEX IF NOT EXISTS IMAGE_POST_ID_REF_IDX ON IMAGE(POST_ID_REF);
+        </sql>
+    </changeSet>
 </databaseChangeLog>
