@@ -24,6 +24,8 @@ message DownloadSettings {
   bool clearCompleted = 7;
   bool appendPostId = 8;
   bool siteSubDirectory = 9;
+  // Fork-only field: a high number so it cannot collide with fields official VRipper adds later.
+  bool lowercaseExtensions = 1001;
 }
 
 message ConnectionSettings {

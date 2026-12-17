@@ -320,6 +320,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     threadSubLocation = request.downloadSettings.threadSubLocation,
                     clearCompleted = request.downloadSettings.clearCompleted,
                     appendPostId = request.downloadSettings.appendPostId,
+                    lowercaseExtensions = request.downloadSettings.lowercaseExtensions,
                 ), viperSettings = ViperSettings(
                     login = request.viperSettings.login,
                     username = request.viperSettings.username,
@@ -459,6 +460,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             threadSubLocation = settings.downloadSettings.threadSubLocation
             clearCompleted = settings.downloadSettings.clearCompleted
             appendPostId = settings.downloadSettings.appendPostId
+            lowercaseExtensions = settings.downloadSettings.lowercaseExtensions
             build()
         }
 
