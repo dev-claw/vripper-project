@@ -64,6 +64,11 @@ internal class LeaveThanksTask(
             }
             when (reply) {
                 ThanksReply.CONFIRMED -> Unit
+                ThanksReply.ALREADY_THANKED -> {
+                    status = TaskStatus.SUCCESS
+                    result = "Already thanked post #${postEntity.vgPostId}"
+                    return@with
+                }
                 ThanksReply.DEAD_TOKEN ->
                     throw VripperException("Security token still rejected after refresh for post #${postEntity.vgPostId}")
 
@@ -91,11 +96,12 @@ internal class LeaveThanksTask(
         }
     }
 
-    private enum class ThanksReply { CONFIRMED, DEAD_TOKEN, UNCONFIRMED }
+    private enum class ThanksReply { CONFIRMED, ALREADY_THANKED, DEAD_TOKEN, UNCONFIRMED }
 
     /**
-     * CONFIRMED only when the forum's reply names the logged-in user; DEAD_TOKEN when the token was
-     * rejected; UNCONFIRMED for any other 2xx reply. Throws on any other failure.
+     * CONFIRMED only when the forum's reply names the logged-in user; ALREADY_THANKED for an empty 2xx
+     * reply (what the forum sends when this user already thanked the post); DEAD_TOKEN when the token
+     * was rejected; UNCONFIRMED for any other 2xx reply. Throws on any other failure.
      */
     private fun sendThanks(token: String): ThanksReply {
         val postThanks = HttpPost("${settingsService.settings.viperSettings.host}/post_thanks.php").also {
@@ -120,6 +126,7 @@ internal class LeaveThanksTask(
                     throw VripperException("Unexpected response code '${response.code}' for $postThanks")
 
                 SharedSecurityToken.confirmsThanks(body, settingsService.settings.viperSettings.username) -> ThanksReply.CONFIRMED
+                SharedSecurityToken.isAlreadyThankedReply(body) -> ThanksReply.ALREADY_THANKED
                 else -> ThanksReply.UNCONFIRMED
             }
         }

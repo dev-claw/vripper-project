@@ -65,6 +65,13 @@ class SharedSecurityTokenTest {
     }
 
     @Test
+    fun `empty reply means already thanked`() {
+        assertTrue(SharedSecurityToken.isAlreadyThankedReply(""))
+        assertTrue(SharedSecurityToken.isAlreadyThankedReply(" \n"))
+        assertFalse(SharedSecurityToken.isAlreadyThankedReply("<div>thanks</div>"))
+    }
+
+    @Test
     fun `dead token detection`() {
         assertTrue(SharedSecurityToken.isDeadTokenResponse(500, ""))
         assertTrue(SharedSecurityToken.isDeadTokenResponse(200, "Invalid security token"))

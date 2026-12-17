@@ -65,6 +65,9 @@ internal class SharedSecurityToken(
             return Regex("(?<![\\w])" + Regex.escape(name) + "(?![\\w])", RegexOption.IGNORE_CASE).containsMatchIn(body)
         }
 
+        /** The forum answers an already-thanked post with an empty 200 reply (observed). */
+        fun isAlreadyThankedReply(body: String): Boolean = body.isBlank()
+
         /** A dead token shows up as a 500 (observed), 403/400, or a vBulletin "security token" error body. */
         fun isDeadTokenResponse(code: Int, body: String): Boolean =
             code == 500 || code == 403 || code == 400 ||
