@@ -1,5 +1,6 @@
 package me.vripper
 
+import me.vripper.tasks.SharedSecurityToken
 import me.vripper.data.repositories.*
 import me.vripper.data.repositories.impl.*
 import me.vripper.event.EventBus
@@ -60,6 +61,9 @@ val coreModule = module {
     }
     single<VGAuthService> {
         VGAuthService(get(), get(), get(), get())
+    }
+    single<SharedSecurityToken> {
+        SharedSecurityToken()
     }
     single<FeedClient> {
         FeedClient(get(), get())
