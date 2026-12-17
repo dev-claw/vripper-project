@@ -33,4 +33,7 @@ class DownloadSettingsModel {
 
     val appendPostIdProperty = SimpleBooleanProperty()
     var appendPostId: Boolean by appendPostIdProperty
+
+    val lowercaseExtensionsProperty = SimpleBooleanProperty()
+    var lowercaseExtensions: Boolean by lowercaseExtensionsProperty
 }

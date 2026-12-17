@@ -158,14 +158,7 @@ internal class ImageDownloadRunnable(
     ) {
         val existingExtension = getExtension(downloadedImage.name).lowercase()
         val fileNameWithoutExtension = getFileNameWithoutExtension(downloadedImage.name)
-        val extension = when (downloadedImage.type) {
-            ImageMimeType.IMAGE_BMP -> "BMP"
-            ImageMimeType.IMAGE_GIF -> "GIF"
-            ImageMimeType.IMAGE_JPEG -> "JPG"
-            ImageMimeType.IMAGE_PNG -> "PNG"
-            ImageMimeType.IMAGE_WEBP -> "WEBP"
-            ImageMimeType.IMAGE_SVG -> "SVG"
-        }
+        val extension = extensionFor(downloadedImage.type, context.settings.downloadSettings.lowercaseExtensions)
         val filename = if (existingExtension.isBlank()) "${sanitize(downloadedImage.name)}.$extension" else "${
             sanitize(
                 fileNameWithoutExtension
@@ -229,5 +222,19 @@ internal class ImageDownloadRunnable(
 
     override fun hashCode(): Int {
         return Objects.hash(context.imageEntity.id)
+    }
+
+    companion object {
+        internal fun extensionFor(type: ImageMimeType, lowercase: Boolean): String {
+            val extension = when (type) {
+                ImageMimeType.IMAGE_BMP -> "BMP"
+                ImageMimeType.IMAGE_GIF -> "GIF"
+                ImageMimeType.IMAGE_JPEG -> "JPG"
+                ImageMimeType.IMAGE_PNG -> "PNG"
+                ImageMimeType.IMAGE_WEBP -> "WEBP"
+                ImageMimeType.IMAGE_SVG -> "SVG"
+            }
+            return if (lowercase) extension.lowercase() else extension
+        }
     }
 }

@@ -54,7 +54,8 @@ data class DownloadSettings(
     val siteSubDirectory: Boolean = false,
     val threadSubLocation: Boolean = false,
     val clearCompleted: Boolean = false,
-    val appendPostId: Boolean = false
+    val appendPostId: Boolean = false,
+    val lowercaseExtensions: Boolean = false
 )
 
 @Serializable

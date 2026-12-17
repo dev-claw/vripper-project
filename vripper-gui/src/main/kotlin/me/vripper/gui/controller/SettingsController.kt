@@ -66,7 +66,8 @@ class SettingsController : Controller() {
                         downloadSettingsModel.siteSubDirectory,
                         downloadSettingsModel.threadSubLocation,
                         downloadSettingsModel.clearCompleted,
-                        downloadSettingsModel.appendPostId
+                        downloadSettingsModel.appendPostId,
+                        downloadSettingsModel.lowercaseExtensions
                     ),
                     connectionSettings = ConnectionSettings(
                         connectionSettingsModel.maxThreads,
