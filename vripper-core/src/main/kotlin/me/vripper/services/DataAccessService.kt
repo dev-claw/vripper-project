@@ -31,9 +31,13 @@ import kotlin.io.path.pathString
 
 internal data class PostsSnapshot(
     val posts: List<PostEntity>,
-    val images: List<ImageEntity>,
+    /** Preview thumbnail URLs by post entity id, at most [PREVIEWS_PER_POST] each. */
+    val previews: Map<Long, List<String>>,
     val metadata: List<MetadataEntity>,
 )
+
+/** The GUI shows at most four preview thumbnails per post. */
+internal const val PREVIEWS_PER_POST = 4
 
 internal data class PostSnapshot(
     val post: PostEntity,
@@ -619,7 +623,7 @@ internal class DataAccessService(
         return dbQuery {
             PostsSnapshot(
                 posts = postRepository.findAll(),
-                images = imageRepository.findAll(),
+                previews = imageRepository.findPreviewThumbUrls(PREVIEWS_PER_POST),
                 metadata = metadataRepository.findAll(),
             )
         }

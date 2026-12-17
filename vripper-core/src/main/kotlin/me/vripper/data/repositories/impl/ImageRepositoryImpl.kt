@@ -58,6 +58,23 @@ internal class ImageRepositoryImpl : ImageRepository {
         return ImageTable.selectAll().map(this::transform)
     }
 
+    override fun findPreviewThumbUrls(limitPerPost: Int): Map<Long, List<String>> {
+        // Streams two columns instead of materialising every ImageEntity: libraries with
+        // millions of images ran out of heap when the post list loaded.
+        val result = HashMap<Long, MutableList<String>>()
+        val conn = TransactionManager.current().connection.connection as Connection
+        conn.prepareStatement("SELECT POST_ID_REF, THUMB_URL FROM IMAGE WHERE THUMB_URL <> '' ORDER BY ID").use { ps ->
+            ps.fetchSize = 10_000
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    val previews = result.getOrPut(rs.getLong(1)) { ArrayList(limitPerPost) }
+                    if (previews.size < limitPerPost) previews.add(rs.getString(2))
+                }
+            }
+        }
+        return result
+    }
+
     override fun countError(): Int {
         return ImageTable
             .select(ImageTable.id)

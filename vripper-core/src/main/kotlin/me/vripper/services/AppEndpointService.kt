@@ -227,14 +227,13 @@ internal class AppEndpointService(
 
     override suspend fun findAllPosts(): List<Post> {
         val snapshot = dataAccessService.findAllPostsSnapshotAsync()
-        val imagesByPost = snapshot.images.groupBy { it.postEntityId }
         val metadataByPost = snapshot.metadata.associateBy { it.postIdRef }
         val actionsByPost = withContext(Dispatchers.IO) { dataAccessService.findAllPostActions() }
             .associateBy { it.postIdRef }
         return snapshot.posts.map { postEntity ->
             mapper(
                 postEntity,
-                imagesByPost[postEntity.id].orEmpty(),
+                snapshot.previews[postEntity.id].orEmpty(),
                 metadataByPost[postEntity.id],
                 actionsByPost[postEntity.id]
             )
@@ -245,12 +244,12 @@ internal class AppEndpointService(
         val images = dataAccessService.findImagesByPostEntityIdAsync(postEntity.id)
         val metadata = dataAccessService.findMetadataByPostEntityIdAsync(postEntity.id).orElse(null)
         val action = dataAccessService.findPostActionAsync(postEntity.id)
-        return mapper(postEntity, images, metadata, action)
+        return mapper(postEntity, images.map { it.thumbUrl }, metadata, action)
     }
 
     private fun mapper(
         postEntity: PostEntity,
-        images: List<ImageEntity>,
+        previews: List<String>,
         metadata: MetadataEntity?,
         action: PostActionEntity? = null,
     ): Post {
@@ -273,7 +272,7 @@ internal class AppEndpointService(
             postEntity.done,
             postEntity.size,
             postEntity.downloaded,
-            images.map { it.thumbUrl },
+            previews,
             metadata?.data?.resolvedNames ?: emptyList(),
             metadata?.data?.customFields ?: emptyList(),
             action?.state ?: ActionState.NONE,
@@ -289,7 +288,7 @@ internal class AppEndpointService(
     override suspend fun findPost(postEntityId: Long): Post {
         val snapshot = dataAccessService.findPostSnapshotAsync(postEntityId)
         val action = dataAccessService.findPostActionAsync(postEntityId)
-        return mapper(snapshot.post, snapshot.images, snapshot.metadata, action)
+        return mapper(snapshot.post, snapshot.images.map { it.thumbUrl }, snapshot.metadata, action)
     }
 
     override suspend fun findImagesByPostEntityId(postEntityId: Long): List<Image> {
