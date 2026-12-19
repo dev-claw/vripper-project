@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.3.1](https://github.com/dev-claw/vripper-project/compare/7.3.0...7.3.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **core:** performance issue ([526a715](https://github.com/dev-claw/vripper-project/commit/526a715bad831f24f1b1c13cd3f4e0953da2b15c))
+* **core:** rate limit logic bug ([6ee659e](https://github.com/dev-claw/vripper-project/commit/6ee659e1a04c653f362d1b67643de32d38a466b5))
+* **gui:** columns with not saved ([ede6fb9](https://github.com/dev-claw/vripper-project/commit/ede6fb981c283295a00135b291b6229159ac7390)), closes [#418](https://github.com/dev-claw/vripper-project/issues/418)
+* **gui:** multi post delete issue ([ad2e888](https://github.com/dev-claw/vripper-project/commit/ad2e8888fe477928e5770a489943b7a94b9c0ce1)), closes [#420](https://github.com/dev-claw/vripper-project/issues/420)
+* **gui:** table sorting regression ([2dae026](https://github.com/dev-claw/vripper-project/commit/2dae026e05fa2f39bad84bdf2c8d75f951b56db1)), closes [#419](https://github.com/dev-claw/vripper-project/issues/419)
+
 ## [7.3.0](https://github.com/dev-claw/vripper-project/compare/7.2.1...7.3.0) (2026-12-01)
 
 
