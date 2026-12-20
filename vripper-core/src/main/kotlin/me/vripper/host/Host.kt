@@ -6,6 +6,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
+import me.vripper.exception.TooManyRequestsException
 import me.vripper.services.DataAccessService
 import me.vripper.services.DownloadSpeedService
 import me.vripper.services.HTTPService
@@ -176,6 +177,11 @@ internal abstract class Host(
             }.also { context.requests.add(it) }
         log.info("{}", httpGet)
         return httpService.client.execute(httpGet, context.httpContext) {
+            if (it.code == 429) {
+                throw TooManyRequestsException(
+                    TooManyRequestsException.parseRetryAfter(it.getFirstHeader("Retry-After")?.value)
+                )
+            }
             if (it.code / 100 != 2) {
                 throw DownloadException("Server returned code ${it.code}")
             }
