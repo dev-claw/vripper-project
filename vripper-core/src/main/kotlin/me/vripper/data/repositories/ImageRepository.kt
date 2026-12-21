@@ -8,7 +8,7 @@ internal interface ImageRepository {
     fun save(imageEntityList: List<ImageEntity>)
     fun deleteAllByPostEntityId(postEntityId: Long)
     fun findByPostEntityId(postEntityId: Long): List<ImageEntity>
-    fun findAll(): List<ImageEntity>
+    fun findPreviewThumbUrlsByPostEntityId(postEntityId: Long): List<String>
     fun countError(): Int
     fun countByPostEntityIdAndIsError(postEntityId: Long): Int
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity>

@@ -54,8 +54,15 @@ internal class ImageRepositoryImpl : ImageRepository {
         }.map(this::transform)
     }
 
-    override fun findAll(): List<ImageEntity> {
-        return ImageTable.selectAll().map(this::transform)
+    override fun findPreviewThumbUrlsByPostEntityId(postEntityId: Long): List<String> {
+        return ImageTable
+            .select(ImageTable.thumbUrl)
+            .where {
+                (ImageTable.postIdRef eq postEntityId) and (ImageTable.thumbUrl neq "")
+            }
+            .orderBy(ImageTable.id to SortOrder.ASC)
+            .limit(4)
+            .map { it[ImageTable.thumbUrl] }
     }
 
     override fun countError(): Int {

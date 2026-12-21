@@ -38,13 +38,11 @@ import kotlin.io.path.pathString
 
 internal data class PostsSnapshot(
     val posts: List<PostEntity>,
-    val images: List<ImageEntity>,
     val metadata: List<MetadataEntity>,
 )
 
 internal data class PostSnapshot(
     val post: PostEntity,
-    val images: List<ImageEntity>,
     val metadata: MetadataEntity?,
 )
 
@@ -746,7 +744,6 @@ internal class DataAccessService(
         return dbQuery {
             PostsSnapshot(
                 posts = postRepository.findAll(),
-                images = imageRepository.findAll(),
                 metadata = metadataRepository.findAll(),
             )
         }
@@ -757,7 +754,6 @@ internal class DataAccessService(
         return dbQuery {
             PostSnapshot(
                 post = post,
-                images = imageRepository.findByPostEntityId(id),
                 metadata = metadataRepository.findByPostEntityId(id).orElse(null),
             )
         }
@@ -789,6 +785,10 @@ internal class DataAccessService(
 
     suspend fun findImagesByPostEntityIdAsync(postEntityId: Long): List<ImageEntity> {
         return dbQuery { imageRepository.findByPostEntityId(postEntityId) }
+    }
+
+    suspend fun findPreviewsByPostEntityIdAsync(postEntityId: Long): List<String> {
+        return dbQuery { imageRepository.findPreviewThumbUrlsByPostEntityId(postEntityId) }
     }
 
     fun findImageById(id: Long): Optional<ImageEntity> {

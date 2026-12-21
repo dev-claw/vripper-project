@@ -38,6 +38,7 @@ open class FakeEndpointApi : EndpointApi {
     override suspend fun renameToFirst(postIds: List<Long>): Unit = throw NotImplementedError()
     override suspend fun movePost(id: Long, position: MovePosition): Unit = throw NotImplementedError()
     override suspend fun findImages(postId: Long): List<Image> = throw NotImplementedError()
+    override suspend fun findPreviews(postId: Long): List<String> = throw NotImplementedError()
     override fun onUpdateImagesByPost(postId: Long): Flow<Image> = throw NotImplementedError()
     override fun onUpdateImages(): Flow<Image> = throw NotImplementedError()
     override fun downloadImage(imageId: Long): Flow<RemoteImageChunk> = throw NotImplementedError()

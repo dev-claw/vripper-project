@@ -4,7 +4,6 @@ import atlantafx.base.theme.Styles
 import atlantafx.base.theme.Tweaks
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
-import javafx.event.EventHandler
 import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.control.cell.TextFieldTableCell
@@ -26,6 +25,7 @@ import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.utils.Preview
 import me.vripper.gui.utils.displayActionState
+import me.vripper.gui.utils.showPostPreviewOnHover
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import me.vripper.gui.fx.*
@@ -138,27 +138,12 @@ class PostsTableView : View("Posts") {
                     }
                     cellFactory = Callback {
                         val cell = PreviewTableCell<PostModel, ObservableList<String>>()
-                        cell.onMouseExited = EventHandler {
-                            preview.cleanup()
-                        }
-                        cell.onMouseMoved = EventHandler {
-                            preview.previewPopup.apply {
-                                x = it.screenX + 20
-                                y = it.screenY + 10
-                            }
-                        }
-                        cell.onMouseEntered = EventHandler { mouseEvent ->
-                            preview.cleanup()
-                            if (cell.tableRow.item != null && cell.tableRow.item.previewList.isNotEmpty()) {
-                                preview.display(
-                                    cell.tableRow.item.vgThreadId, cell.tableRow.item.previewList.take(4)
-                                )
-                                preview.previewPopup.apply {
-                                    x = mouseEvent.screenX + 20
-                                    y = mouseEvent.screenY + 10
-                                }
-                            }
-                        }
+                        cell.showPostPreviewOnHover(
+                            preview = preview,
+                            scope = coroutineScope,
+                            loadPreviews = postsController::findPreviews,
+                            postProvider = { cell.tableRow?.item },
+                        )
                         cell
                     }
                 }

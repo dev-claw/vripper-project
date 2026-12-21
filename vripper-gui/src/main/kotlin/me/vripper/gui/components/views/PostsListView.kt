@@ -81,7 +81,7 @@ class PostsListView : View("Posts") {
                 postsController.emptyMessage,
             )
             cellFactory = Callback {
-                PostsListCell(coroutineScope, preview) { previewPopupEnabled }.also { cell ->
+                PostsListCell(coroutineScope, preview, { previewPopupEnabled }, postsController::findPreviews).also { cell ->
                     cell.setOnMouseClicked { event ->
                         if (event.clickCount == 2) {
                             cell.item?.let { postsController.openOverview(it) }
@@ -176,6 +176,7 @@ class PostsListView : View("Posts") {
         private val scope: CoroutineScope,
         private val preview: Preview,
         private val isPreviewPopupEnabled: () -> Boolean,
+        private val loadPreviews: suspend (Long) -> List<String>,
     ) : ListCell<PostModel>() {
 
         private val thumbnail = ImageView().apply {
@@ -300,6 +301,7 @@ class PostsListView : View("Posts") {
 
         private var boundItem: PostModel? = null
         private var thumbnailJob: Job? = null
+        private var previewsJob: Job? = null
 
         private val statusListener = InvalidationListener {
             boundItem?.let(::updateStatus)
@@ -321,7 +323,20 @@ class PostsListView : View("Posts") {
             row.maxWidthProperty().bind(row.prefWidthProperty())
             Tooltip.install(row, titleTooltip)
             Tooltip.install(pathLabel, pathTooltip)
-            thumbnailBox.showPostPreviewOnHover(preview, isPreviewPopupEnabled) { boundItem }
+            thumbnailBox.showPostPreviewOnHover(
+                preview = preview,
+                scope = scope,
+                enabledProvider = isPreviewPopupEnabled,
+                loadPreviews = loadPreviews,
+                postProvider = { boundItem },
+                onPreviewsLoaded = { id, urls ->
+                    val current = boundItem
+                    if (current?.id == id) {
+                        current.previewList.setAll(urls)
+                        urls.firstOrNull { it.isNotBlank() }?.let { loadThumbnailImage(current, it) }
+                    }
+                },
+            )
             selectedProperty().addListener { _, _, _ -> applyRowStyle() }
             row.setOnMouseEntered { if (!isSelected) row.style = HOVER_ROW_STYLE }
             row.setOnMouseExited { applyRowStyle() }
@@ -425,6 +440,8 @@ class PostsListView : View("Posts") {
         private fun unbind() {
             thumbnailJob?.cancel()
             thumbnailJob = null
+            previewsJob?.cancel()
+            previewsJob = null
             preview.cleanup()
             boundItem?.statusProperty?.removeListener(statusListener)
             boundItem?.actionStateProperty?.removeListener(actionStateListener)
@@ -475,8 +492,26 @@ class PostsListView : View("Posts") {
             boundItem = null
         }
 
-        private fun loadThumbnail(item: PostModel) {
-            val url = item.previewList.firstOrNull { it.isNotBlank() } ?: return
+        private fun loadThumbnail(item: PostModel, url: String? = item.previewList.firstOrNull { it.isNotBlank() }) {
+            if (url != null) {
+                loadThumbnailImage(item, url)
+                return
+            }
+            previewsJob?.cancel()
+            previewsJob = scope.launch {
+                val previews = loadPreviews(item.id).filter { it.isNotBlank() }.take(4)
+                if (previews.isEmpty()) return@launch
+                runLater {
+                    if (boundItem === item) {
+                        item.previewList.setAll(previews)
+                        loadThumbnailImage(item, previews.first())
+                    }
+                }
+            }
+        }
+
+        private fun loadThumbnailImage(item: PostModel, url: String) {
+            thumbnailJob?.cancel()
             thumbnailJob = scope.launch {
                 val bytes = try {
                     ImageCacheManager.load(item.id, url)

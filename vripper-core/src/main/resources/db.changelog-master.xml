@@ -396,4 +396,9 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="vripper" id="0020">
+        <sql>
+            CREATE INDEX IF NOT EXISTS IMAGE_POST_ID_REF_IDX ON IMAGE(POST_ID_REF);
+        </sql>
+    </changeSet>
 </databaseChangeLog>

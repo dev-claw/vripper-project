@@ -172,7 +172,6 @@ export class ApplicationEndpointService {
     return {
       ...existing,
       ...updated,
-      previews: existing.previews,
       resolvedNames: existing.resolvedNames,
       customFields: existing.customFields,
       actionState: existing.actionState,
@@ -199,6 +198,12 @@ export class ApplicationEndpointService {
 
   imageUrl(postId: number, imageId: number): string {
     return this.baseUrl + `/api/posts/${postId}/images/${imageId}`;
+  }
+
+  postPreviews$(postId: number): Observable<string[]> {
+    return this.httpClient.get<string[]>(
+      this.baseUrl + `/api/post/${postId}/previews`
+    );
   }
 
   postImages$(postId: number): Observable<Image[]> {

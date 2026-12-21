@@ -44,7 +44,9 @@ import {
   RenameDialogResult,
 } from '../rename-dialog/rename-dialog.component';
 import { HoverPreviewService } from '../hover-preview/hover-preview.service';
+import { PostCoverComponent } from '../post-cover/post-cover.component';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
+import { PostPreviewService } from '../services/post-preview.service';
 import {
   actionStateLabel,
   isActionStateVisible,
@@ -92,6 +94,7 @@ type PostQuickFilter =
     MatInputModule,
     MatButtonToggleModule,
     MatTooltipModule,
+    PostCoverComponent,
   ],
   templateUrl: './download-table.component.html',
   styleUrls: ['./download-table.component.scss'],
@@ -104,7 +107,9 @@ export class DownloadTableComponent {
   private readonly overlay = inject(Overlay);
   private readonly dialog = inject(MatDialog);
   private readonly hoverPreview = inject(HoverPreviewService);
+  private readonly postPreviewService = inject(PostPreviewService);
   private readonly breakpointObserver = inject(BreakpointObserver);
+  private previewRequest = 0;
 
   selectedPostsChange = output<Post[]>();
   selectedPostChange = output<Post | null>();
@@ -254,14 +259,35 @@ export class DownloadTableComponent {
   }
 
   showPreviews(post: Post, event: MouseEvent) {
-    this.hoverPreview.show(
-      event.currentTarget as HTMLElement,
-      (post.previews ?? []).slice(0, 4).map((url) => ({ url }))
-    );
+    const anchor = event.currentTarget as HTMLElement;
+    const token = ++this.previewRequest;
+    this.postPreviewService
+      .previews(post.id)
+      .pipe(take(1))
+      .subscribe({
+        next: (urls) => {
+          if (token !== this.previewRequest) {
+            return;
+          }
+          this.showPreviewItems(anchor, urls);
+        },
+        error: () => {},
+      });
   }
 
   hidePreviews() {
+    this.previewRequest++;
     this.hoverPreview.hide();
+  }
+
+  private showPreviewItems(anchor: HTMLElement, previews: string[]) {
+    this.hoverPreview.show(
+      anchor,
+      previews
+        .filter((url) => url.trim().length > 0)
+        .slice(0, 4)
+        .map((url) => ({ url }))
+    );
   }
 
   toggleRow(post: Post) {

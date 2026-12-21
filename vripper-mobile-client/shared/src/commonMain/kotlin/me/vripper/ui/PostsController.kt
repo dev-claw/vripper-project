@@ -41,6 +41,8 @@ class PostsController(
     var query by mutableStateOf("")
         private set
 
+    private val previewsCache = mutableMapOf<Long, List<String>>()
+
     init {
         scope.launch {
             load(initial = true)
@@ -83,6 +85,20 @@ class PostsController(
         val input = links.trim()
         if (input.isEmpty()) return
         action("Unable to scan links") { api.scanLinks(input) }
+    }
+
+    suspend fun findPreviews(postId: Long): List<String> {
+        previewsCache[postId]?.takeIf { it.isNotEmpty() }?.let { return it }
+        return try {
+            api.findPreviews(postId).also { previews ->
+                if (previews.isNotEmpty()) {
+                    previewsCache[postId] = previews
+                }
+            }
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            emptyList()
+        }
     }
 
     fun clearCompleted() = action("Unable to clear finished posts") {
@@ -150,7 +166,6 @@ class PostsController(
                 val existing = current[index]
                 val merged = if (mergeExisting) {
                     post.copy(
-                        previews = existing.previews,
                         resolvedNames = existing.resolvedNames,
                     )
                 } else {

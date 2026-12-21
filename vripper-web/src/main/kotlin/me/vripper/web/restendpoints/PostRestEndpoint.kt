@@ -139,6 +139,12 @@ class PostRestEndpoint : KoinComponent {
         return runBlocking { appEndpointService.findPostAction(postId) }
     }
 
+    @GetMapping("/post/{postId}/previews")
+    @ResponseStatus(value = HttpStatus.OK)
+    fun findPreviews(@PathVariable("postId") postId: Long): List<String> {
+        return runBlocking { appEndpointService.findPreviewsByPostEntityId(postId) }
+    }
+
     @GetMapping("/post/actions")
     @ResponseStatus(value = HttpStatus.OK)
     fun findAllActions(): List<PostActionEntity> {

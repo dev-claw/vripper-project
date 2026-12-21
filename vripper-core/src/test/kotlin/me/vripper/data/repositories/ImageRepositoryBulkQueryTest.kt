@@ -16,16 +16,21 @@ class ImageRepositoryBulkQueryTest {
         Database.connect("jdbc:sqlite::memory:", "org.sqlite.JDBC")
     }
 
-    private fun insertImage(postEntityId: Long, status: Status) {
+    private fun insertImage(
+        postEntityId: Long,
+        status: Status,
+        index: Int = 0,
+        thumbUrl: String = "https://example.com/$postEntityId-thumb.jpg",
+    ) {
         ImageTable.insert {
             it[downloaded] = 0
             it[host] = 1
-            it[index] = 0
+            it[ImageTable.index] = index
             it[ImageTable.status] = status.name
             it[filename] = ""
             it[size] = 0
             it[url] = "https://example.com/$postEntityId.jpg"
-            it[thumbUrl] = "https://example.com/$postEntityId-thumb.jpg"
+            it[ImageTable.thumbUrl] = thumbUrl
             it[postIdRef] = postEntityId
         }
     }
@@ -45,6 +50,38 @@ class ImageRepositoryBulkQueryTest {
 
             assertEquals(setOf(10L, 20L), images.map { it.postEntityId }.toSet())
             assertEquals(2, images.size)
+        }
+    }
+
+    @Test
+    fun `preview query returns up to four non-blank thumbnails in insertion order`() {
+        connect()
+        transaction {
+            SchemaUtils.create(ImageTable)
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 0, thumbUrl = "https://example.com/1.jpg")
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 1, thumbUrl = "")
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 2, thumbUrl = "https://example.com/2.jpg")
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 3, thumbUrl = "https://example.com/3.jpg")
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 4, thumbUrl = "https://example.com/4.jpg")
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 5, thumbUrl = "https://example.com/5.jpg")
+            insertImage(postEntityId = 20, status = Status.PENDING, index = 0, thumbUrl = "https://example.com/other.jpg")
+
+            val repository = ImageRepositoryImpl()
+
+            assertEquals(
+                listOf(
+                    "https://example.com/1.jpg",
+                    "https://example.com/2.jpg",
+                    "https://example.com/3.jpg",
+                    "https://example.com/4.jpg",
+                ),
+                repository.findPreviewThumbUrlsByPostEntityId(10),
+            )
+            assertEquals(
+                listOf("https://example.com/other.jpg"),
+                repository.findPreviewThumbUrlsByPostEntityId(20),
+            )
+            assertEquals(emptyList<String>(), repository.findPreviewThumbUrlsByPostEntityId(30))
         }
     }
 

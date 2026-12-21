@@ -71,13 +71,7 @@
           (mouseenter)="showPreviews(element, $event)"
           (mouseleave)="hidePreviews()"
           mat-cell>
-          @if (element.previews?.length) {
-            <img
-              [src]="element.previews[0]"
-              [alt]="element.postTitle"
-              loading="lazy"
-              style="width: 48px; height: 48px; object-fit: cover" />
-          }
+          <app-post-cover [postId]="element.id"></app-post-cover>
         </td>
       </ng-container>
     }
@@ -192,11 +186,7 @@
           class="post-list-thumb"
           (mouseenter)="showPreviews(post, $event)"
           (mouseleave)="hidePreviews()">
-          @if (post.previews?.length) {
-            <img [src]="post.previews[0]" [alt]="post.postTitle" loading="lazy" />
-          } @else {
-            <mat-icon>image</mat-icon>
-          }
+          <app-post-cover [postId]="post.id"></app-post-cover>
         </div>
         <div class="post-list-body">
           <div class="post-list-title" [title]="post.postTitle">
@@ -249,11 +239,7 @@
           class="post-tile-thumb"
           (mouseenter)="showPreviews(post, $event)"
           (mouseleave)="hidePreviews()">
-          @if (post.previews?.length) {
-            <img [src]="post.previews[0]" [alt]="post.postTitle" loading="lazy" />
-          } @else {
-            <mat-icon>image</mat-icon>
-          }
+          <app-post-cover [postId]="post.id"></app-post-cover>
         </div>
         <div class="post-tile-title" [title]="post.postTitle">
           {{ post.postTitle }}

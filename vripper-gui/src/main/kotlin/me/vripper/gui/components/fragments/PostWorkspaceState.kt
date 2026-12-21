@@ -104,7 +104,7 @@ class PostWorkspaceState(
                     if (model == null) {
                         // The initial fetch has not landed yet: remember the
                         // latest snapshot and apply it once the full model
-                        // (including previews/metadata) is available.
+                        // (including metadata) is available.
                         pendingPostUpdate = post
                         return@runLater
                     }

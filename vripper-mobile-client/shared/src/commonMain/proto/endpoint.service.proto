@@ -25,6 +25,9 @@ message PostIdList {
 message Id {
   int64 id = 1;
 }
+message Previews {
+  repeated string previews = 1;
+}
 message DownloadSpeed {
   int64 speed = 1;
 }
@@ -164,6 +167,7 @@ service EndpointService {
   rpc stopAll (IdList) returns (EmptyResponse) {}
   rpc findPost (Id) returns (Post) {}
   rpc findImagesByPostId (Id) returns (Images) {}
+  rpc findPreviewsByPostId (Id) returns (Previews) {}
   rpc onUpdateImagesByPostId (Id) returns (stream Image) {}
   rpc onUpdateImages (EmptyRequest) returns (stream Image) {}
   rpc onDownloadSpeed (EmptyRequest) returns (stream DownloadSpeed) {}

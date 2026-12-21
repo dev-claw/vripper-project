@@ -34,7 +34,6 @@ data class Post(
     val addedOn: String,
     val folderName: String,
     val downloadDirectory: String,
-    val previews: List<String>,
     val author: String,
     val resolvedNames: List<String>,
 ) {
@@ -226,7 +225,6 @@ fun ProtoPost.toDomain(): Post = Post(
     addedOn = addedOn,
     folderName = folderName,
     downloadDirectory = downloadDirectory,
-    previews = previews,
     author = author,
     resolvedNames = resolvedNames,
 )

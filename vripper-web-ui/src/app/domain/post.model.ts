@@ -31,7 +31,6 @@ export interface Post {
   done: number;
   size: number;
   downloaded: number;
-  previews: string[];
   resolvedNames: string[];
   customFields: CustomField[];
   actionState: ActionState;

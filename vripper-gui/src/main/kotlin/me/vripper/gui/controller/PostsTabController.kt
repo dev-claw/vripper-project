@@ -233,6 +233,8 @@ class PostsTabController : Controller() {
         openViewer(post, 0, startInOverview = true)
     }
 
+    suspend fun findPreviews(postEntityId: Long): List<String> = postController.findPreviews(postEntityId)
+
     /**
      * Opens the viewer on the image matching the preview currently shown in the
      * grid tile. Falls back to the preview position when the thumbnail URL is

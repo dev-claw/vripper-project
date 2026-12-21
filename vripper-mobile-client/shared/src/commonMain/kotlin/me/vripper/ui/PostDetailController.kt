@@ -131,7 +131,6 @@ class PostDetailController(
                     val existing = _post.value
                     _post.value = if (existing != null && existing.id == post.id) {
                         post.copy(
-                            previews = existing.previews,
                             resolvedNames = existing.resolvedNames,
                         )
                     } else {

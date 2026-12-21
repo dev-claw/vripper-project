@@ -67,7 +67,7 @@ class PostsGridView : View("Posts") {
             selectedCellStyle = TILE_SELECTED_STYLE
             selectionMode = SelectionMode.MULTIPLE
             cellFactory = {
-                PostTile(coroutineScope, preview) { previewPopupEnabled }.also { tile ->
+                PostTile(coroutineScope, preview, { previewPopupEnabled }, postsController::findPreviews).also { tile ->
                     tiles.add(tile)
                     tile.setPreviewSize(previewWidth, previewHeight)
                 }
@@ -185,6 +185,7 @@ class PostsGridView : View("Posts") {
         private val scope: CoroutineScope,
         private val preview: Preview,
         private val isPreviewPopupEnabled: () -> Boolean,
+        private val loadPreviews: suspend (Long) -> List<String>,
     ) : VBox(4.0) {
 
         private val imageView = ImageView().apply {
@@ -242,6 +243,7 @@ class PostsGridView : View("Posts") {
 
         private var post: PostModel? = null
         private var previewJob: Job? = null
+        private var previewsJob: Job? = null
         private val progressListener = InvalidationListener {
             post?.let { progressBar.animateProgress(it.progress) }
         }
@@ -254,7 +256,20 @@ class PostsGridView : View("Posts") {
             HBox.setHgrow(detailsLabel, Priority.ALWAYS)
             children.addAll(previewBox, titleLabel, detailsRow, progressBar)
             Tooltip.install(this, tooltip)
-            previewBox.showPostPreviewOnHover(preview, isPreviewPopupEnabled) { post }
+            previewBox.showPostPreviewOnHover(
+                preview = preview,
+                scope = scope,
+                enabledProvider = isPreviewPopupEnabled,
+                loadPreviews = loadPreviews,
+                postProvider = { post },
+                onPreviewsLoaded = { id, urls ->
+                    val current = post
+                    if (current?.id == id) {
+                        current.previewList.setAll(urls)
+                        urls.firstOrNull { it.isNotBlank() }?.let { loadPreviewImage(current, it) }
+                    }
+                },
+            )
         }
 
         fun setPreviewSize(width: Double, height: Double) {
@@ -337,8 +352,26 @@ class PostsGridView : View("Posts") {
             automationLabel.styleClass.add(styleClass)
         }
 
-        private fun loadPreview(newPost: PostModel) {
-            val url = newPost.previewList.firstOrNull { it.isNotBlank() } ?: return
+        private fun loadPreview(newPost: PostModel, url: String? = newPost.previewList.firstOrNull { it.isNotBlank() }) {
+            if (url != null) {
+                loadPreviewImage(newPost, url)
+                return
+            }
+            previewsJob?.cancel()
+            previewsJob = scope.launch {
+                val previews = loadPreviews(newPost.id).filter { it.isNotBlank() }.take(4)
+                if (previews.isEmpty()) return@launch
+                runLater {
+                    if (post === newPost) {
+                        newPost.previewList.setAll(previews)
+                        loadPreviewImage(newPost, previews.first())
+                    }
+                }
+            }
+        }
+
+        private fun loadPreviewImage(newPost: PostModel, url: String) {
+            previewJob?.cancel()
             previewJob = scope.launch {
                 val bytes = try {
                     ImageCacheManager.load(newPost.id, url)
@@ -364,6 +397,8 @@ class PostsGridView : View("Posts") {
         private fun unbind() {
             previewJob?.cancel()
             previewJob = null
+            previewsJob?.cancel()
+            previewsJob = null
             preview.cleanup()
             titleLabel.textProperty().unbind()
             detailsLabel.textProperty().unbind()

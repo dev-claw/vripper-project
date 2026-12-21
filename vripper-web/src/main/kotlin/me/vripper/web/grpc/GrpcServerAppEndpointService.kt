@@ -76,6 +76,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     override suspend fun findImagesByPostId(request: EndpointServiceOuterClass.Id): Images =
         Images.newBuilder().addAllImages(appEndpointService.findImagesByPostEntityId(request.id).map(::mapper)).build()
 
+    override suspend fun findPreviewsByPostId(request: EndpointServiceOuterClass.Id): EndpointServiceOuterClass.Previews =
+        EndpointServiceOuterClass.Previews.newBuilder()
+            .addAllPreviews(appEndpointService.findPreviewsByPostEntityId(request.id))
+            .build()
+
 
     override fun onUpdateImages(request: EndpointServiceOuterClass.EmptyRequest): Flow<Image> =
         appEndpointService.onUpdateImages().map(::mapper)
@@ -545,7 +550,6 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             done = post.done
             size = post.size
             downloaded = post.downloaded
-            addAllPreviews(post.previews)
             addAllResolvedNames(post.resolvedNames)
             addAllCustomFields(post.customFields.map {
                 MetadataOuterClass.CustomField.newBuilder().setName(it.name).setValue(it.value).build()

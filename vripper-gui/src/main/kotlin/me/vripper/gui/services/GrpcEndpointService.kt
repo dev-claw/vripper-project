@@ -166,6 +166,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             Id.newBuilder().setId(postEntityId).build()
         ).imagesList.map(::mapper)
 
+    override suspend fun findPreviewsByPostEntityId(postEntityId: Long): List<String> =
+        stub.findPreviewsByPostId(
+            Id.newBuilder().setId(postEntityId).build()
+        ).previewsList
+
 
     override fun onUpdateImagesByPostEntityId(postEntityId: Long): Flow<Image> =
         stub.onUpdateImagesByPostId(Id.newBuilder().setId(postEntityId).build()).map(::mapper)
@@ -565,7 +570,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             done = postEntity.done,
             size = postEntity.size,
             downloaded = postEntity.downloaded,
-            previews = postEntity.previewsList.toList(),
             resolvedNames = postEntity.resolvedNamesList.toList(),
             customFields = postEntity.customFieldsList.map { CustomField(it.name, it.value) },
             actionState = if (postEntity.actionState.isBlank()) ActionState.NONE else ActionState.valueOf(postEntity.actionState),

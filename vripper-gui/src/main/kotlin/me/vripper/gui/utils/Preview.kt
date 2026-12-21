@@ -113,14 +113,66 @@ fun Node.showPreviewOnHover(
 }
 
 /**
- * Convenience overload for post tiles and rows.
+ * Lazy hover preview for post tiles and rows. Previews are loaded only when the
+ * pointer enters the preview area.
  */
 fun Node.showPostPreviewOnHover(
     preview: Preview,
+    scope: CoroutineScope,
     enabledProvider: () -> Boolean = { true },
+    loadPreviews: suspend (Long) -> List<String>,
     postProvider: () -> PostModel?,
+    onPreviewsLoaded: (Long, List<String>) -> Unit = { _, _ -> },
 ) {
-    showPreviewOnHover(preview, enabledProvider) {
-        postProvider()?.let { post -> post.id to post.previewList }
+    var previewJob: Job? = null
+    var requestToken = 0L
+    fun cancelPreview() {
+        requestToken++
+        previewJob?.cancel()
+        previewJob = null
+    }
+
+    setOnMouseEntered { event ->
+        if (!enabledProvider()) return@setOnMouseEntered
+        val post = postProvider() ?: return@setOnMouseEntered
+        cancelPreview()
+        preview.cleanup()
+        val token = requestToken
+        val screenX = event.screenX
+        val screenY = event.screenY
+        val cached = post.previewList.filter { it.isNotBlank() }.take(4)
+        if (cached.isNotEmpty()) {
+            preview.previewPopup.apply {
+                x = screenX + 20
+                y = screenY + 10
+            }
+            preview.display(post.id, cached)
+            return@setOnMouseEntered
+        }
+        previewJob = scope.launch {
+            val previews = loadPreviews(post.id).filter { it.isNotBlank() }.take(4)
+            if (previews.isEmpty()) return@launch
+            runLater {
+                if (token == requestToken) {
+                    onPreviewsLoaded(post.id, previews)
+                    preview.previewPopup.apply {
+                        x = screenX + 20
+                        y = screenY + 10
+                    }
+                    preview.display(post.id, previews)
+                }
+            }
+        }
+    }
+    setOnMouseMoved { event ->
+        if (!enabledProvider()) return@setOnMouseMoved
+        preview.previewPopup.apply {
+            x = event.screenX + 20
+            y = event.screenY + 10
+        }
+    }
+    setOnMouseExited {
+        cancelPreview()
+        preview.cleanup()
     }
 }
