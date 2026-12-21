@@ -1,8 +1,11 @@
 package me.vripper.services
 
 import kotlinx.coroutines.*
+import me.vripper.exception.RateLimitedException
 import me.vripper.services.download.DownloadService
 import me.vripper.utilities.ApplicationProperties
+import me.vripper.utilities.RateLimitGate
+import me.vripper.utilities.RateLimitPolicy
 import org.apache.hc.client5.http.config.ConnectionConfig
 import org.apache.hc.client5.http.config.RequestConfig
 import org.apache.hc.client5.http.cookie.BasicCookieStore
@@ -13,12 +16,16 @@ import org.apache.hc.client5.http.impl.classic.HttpClients
 import org.apache.hc.client5.http.impl.io.BasicHttpClientConnectionManager
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
 import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.protocol.HttpClientContext
+import org.apache.hc.core5.http.ClassicHttpRequest
+import org.apache.hc.core5.http.ClassicHttpResponse
 import org.apache.hc.core5.http.io.SocketConfig
 import org.apache.hc.core5.pool.PoolConcurrencyPolicy
 import org.apache.hc.core5.pool.PoolReusePolicy
 import org.apache.hc.core5.util.TimeValue
 import org.apache.hc.core5.util.Timeout
 import java.net.InetSocketAddress
+import java.time.Duration
 
 internal class HTTPService {
     companion object {
@@ -37,7 +44,35 @@ internal class HTTPService {
     private var rc: RequestConfig = RequestConfig.DEFAULT
     private var cc: ConnectionConfig = ConnectionConfig.DEFAULT
     private var connectionExpiryJob: Job? = null
-    var client: CloseableHttpClient = HttpClients.createDefault()
+    private var client: CloseableHttpClient = HttpClients.custom()
+        .disableAutomaticRetries()
+        .build()
+    private val rateLimitGate = RateLimitGate()
+
+    fun <T> execute(
+        request: ClassicHttpRequest,
+        httpContext: HttpClientContext,
+        beforeSend: () -> Unit = {},
+        handler: (ClassicHttpResponse) -> T,
+    ): T {
+        val remainingMillis = rateLimitGate.remainingMillis(requestHost(request))
+        if (remainingMillis > 0) {
+            throw RateLimitedException(Duration.ofMillis(remainingMillis))
+        }
+        beforeSend()
+        return client.execute(request, httpContext) { response ->
+            if (response.code == 429) {
+                val retryAfter = RateLimitPolicy.parseRetryAfter(response.getFirstHeader("Retry-After")?.value)
+                rateLimitGate.record(rateLimitHost(request, httpContext), retryAfter ?: RateLimitPolicy.BASE_BACKOFF)
+                throw RateLimitedException(retryAfter)
+            }
+            handler(response)
+        }
+    }
+
+    fun closeClient() {
+        client.close()
+    }
 
     fun start() {
         if (coroutineScope.coroutineContext[Job]?.isActive != true) {
@@ -102,4 +137,15 @@ internal class HTTPService {
             .setDefaultCookieStore(cookieStore)
             .build()
     }
+}
+
+private fun requestHost(request: ClassicHttpRequest): String? =
+    runCatching { request.uri?.host }.getOrNull() ?: request.authority?.hostName
+
+internal fun rateLimitHost(request: ClassicHttpRequest, httpContext: HttpClientContext): String? {
+    val redirects = httpContext.redirectLocations
+    if (redirects != null && redirects.size() > 0) {
+        redirects.getAll().lastOrNull()?.host?.let { return it }
+    }
+    return requestHost(request)
 }

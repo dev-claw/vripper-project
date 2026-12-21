@@ -49,8 +49,7 @@ internal class FeedClient(
             cached?.etag?.let { etag -> it.addHeader("If-None-Match", etag) }
         }
         log.info("{}", request)
-        RequestLimit.getPermit(1)
-        httpService.client.execute(request, vgAuthService.createClickContext()) { response ->
+        httpService.execute(request, vgAuthService.createClickContext(), beforeSend = { RequestLimit.getPermit(1) }) { response ->
             val etag = response.getFirstHeader("ETag")?.value
             val userHash = response.getFirstHeader("X-User-Hash")?.value
             val apiVersion = response.getFirstHeader("X-Api-Version")?.value

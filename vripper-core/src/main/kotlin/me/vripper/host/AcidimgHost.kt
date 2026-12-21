@@ -44,7 +44,7 @@ internal class AcidimgHost : Host("acidimg", listOf("acidimg.cc"), 0) {
         }.also { context.requests.add(it) }
         log.info("{}", httpPost)
         val doc = try {
-            httpService.client.execute(
+            httpService.execute(
                 httpPost, context.httpContext
             )
             { response ->

@@ -3,6 +3,7 @@ package me.vripper.tasks
 import me.vripper.entities.PostEntity
 import me.vripper.exception.VripperException
 import me.vripper.services.HTTPService
+import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
@@ -21,6 +22,7 @@ internal class LeaveThanksTask(
 ) : KoinComponent, ITask {
     private val log by LoggerDelegate()
     private val cm: HTTPService by inject()
+    private val retryPolicyService: RetryPolicyService by inject()
     private val settingsService: SettingsService by inject()
     private var status = TaskStatus.WAITING
     private var result = ""
@@ -64,11 +66,14 @@ internal class LeaveThanksTask(
                 )
                 it.setAbsoluteRequestUri(true)
             }
-            RequestLimit.getPermit(1)
             log.info("Posting {}", postThanks)
-            cm.client.execute(postThanks, context) { response ->
-                if (response.code / 100 != 2) {
-                    throw VripperException("Unexpected response code '${response.code}' for $postThanks")
+            retryPolicyService.retry(
+                "Failed to leave thanks for post #${postEntity.vgPostId}: "
+            ) {
+                cm.execute(postThanks, context, beforeSend = { RequestLimit.getPermit(1) }) { response ->
+                    if (response.code / 100 != 2) {
+                        throw VripperException("Unexpected response code '${response.code}' for $postThanks")
+                    }
                 }
             }
             status = TaskStatus.SUCCESS

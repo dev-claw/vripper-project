@@ -6,6 +6,7 @@ import me.vripper.exception.DownloadException
 import me.vripper.exception.VripperException
 import me.vripper.services.DataAccessService
 import me.vripper.services.HTTPService
+import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
 import me.vripper.services.VGAuthService
 import me.vripper.utilities.HtmlUtils
@@ -32,6 +33,7 @@ internal class FetchMetadataTask(
     private val settingsService: SettingsService by inject()
     private val vgAuthService: VGAuthService by inject()
     private val httpService: HTTPService by inject()
+    private val retryPolicyService: RetryPolicyService by inject()
     private val dataAccessService: DataAccessService by inject()
     private var status = TaskStatus.WAITING
     private var result = ""
@@ -70,13 +72,20 @@ internal class FetchMetadataTask(
                 }.build()
             ).also { it.setAbsoluteRequestUri(true) }
 
-            RequestLimit.getPermit(1)
             log.info("{}", httpGet)
-            val response = httpService.client.execute(httpGet, vgAuthService.createVgContext()) {
-                if (it.code / 100 != 2) {
-                    throw DownloadException("Unexpected response code '${it.code}' for $httpGet")
+            val response = retryPolicyService.retry(
+                "Failed to fetch metadata for post #${postEntity.vgPostId}: "
+            ) {
+                httpService.execute(
+                    httpGet,
+                    vgAuthService.createVgContext(),
+                    beforeSend = { RequestLimit.getPermit(1) },
+                ) {
+                    if (it.code / 100 != 2) {
+                        throw DownloadException("Unexpected response code '${it.code}' for $httpGet")
+                    }
+                    EntityUtils.toString(it.entity)
                 }
-                EntityUtils.toString(it.entity)
             }
 
             val document = HtmlUtils.clean(response)

@@ -51,7 +51,7 @@ internal class ImxHost : Host("imx", listOf("imx.to"), 8) {
                 it.entity = UrlEncodedFormEntity(listOf(BasicNameValuePair("imgContinue", value)))
             }.also { context.requests.add(it) }
             log.debug("Requesting {}", httpPost)
-            val stringResponse = httpService.client.execute(
+            val stringResponse = httpService.execute(
                 httpPost, context.httpContext
             ) { response ->
                 if(response.code / 100 != 2) {

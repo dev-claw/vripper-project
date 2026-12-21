@@ -7,6 +7,7 @@ import me.vripper.exception.VripperException
 import me.vripper.model.Settings
 import me.vripper.tasks.LeaveThanksTask
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.RateLimitPolicy
 import me.vripper.utilities.RequestLimit
 import org.apache.hc.client5.http.classic.methods.HttpPost
 import org.apache.hc.client5.http.cookie.BasicCookieStore
@@ -76,8 +77,7 @@ internal class VGAuthService(
                 cookieStore =
                     BasicCookieStore()
             }
-            RequestLimit.getPermit(1)
-            cm.client.execute(postAuth, context) { response ->
+            cm.execute(postAuth, context, beforeSend = { RequestLimit.getPermit(1) }) { response ->
                 if (response.code / 100 != 2) {
                     throw VripperException("Unexpected response code returned ${response.code}")
                 }
@@ -107,6 +107,10 @@ internal class VGAuthService(
                 })
             }
         } catch (e: Exception) {
+            if (RateLimitPolicy.findRateLimit(e) != null) {
+                log.warn("Deferring authentication for {}: {}", settings.viperSettings.host, e.message)
+                return
+            }
             log.error(
                 "Failed to authenticate user with " + settings.viperSettings.host, e
             )

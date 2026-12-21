@@ -152,7 +152,7 @@ internal abstract class Host(
             context.requests.add(it)
         }
         log.info("{}", httpHead)
-        return httpService.client.execute(
+        return httpService.execute(
             httpHead,
             context.httpContext
         ) {
@@ -175,7 +175,7 @@ internal abstract class Host(
                 it.setAbsoluteRequestUri(true)
             }.also { context.requests.add(it) }
         log.info("{}", httpGet)
-        return httpService.client.execute(httpGet, context.httpContext) {
+        return httpService.execute(httpGet, context.httpContext) {
             if (it.code / 100 != 2) {
                 throw DownloadException("Server returned code ${it.code}")
             }

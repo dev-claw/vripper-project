@@ -36,7 +36,7 @@ object AppManager : KoinComponent {
         job?.cancel()
         job = coroutineScope.launch {
             eventBus.events.filterIsInstance(SettingsUpdateEvent::class).collect {
-                httpService.client.close()
+                httpService.closeClient()
                 httpService.buildRequestConfig(it.settings.connectionSettings.timeout.toLong())
                 httpService.buildConnectionConfig(it.settings.connectionSettings.timeout.toLong())
                 httpService.buildConnectionPool(
