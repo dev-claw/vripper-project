@@ -12,11 +12,11 @@ import me.vripper.entities.TaskEntity
 import me.vripper.event.*
 import me.vripper.tasks.ITask
 import me.vripper.tasks.TaskStatus
+import me.vripper.utilities.BenchmarkMetrics
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
 import org.jetbrains.exposed.sql.Transaction
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
-import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 
 internal class TaskService(
@@ -108,7 +108,7 @@ internal class TaskService(
     }
 
     private fun update(taskId: Long, status: TaskStatus, result: String) {
-        val current = transaction { taskRepository.findById(taskId) } ?: return
+        val current = DatabaseManager.readTransaction { taskRepository.findById(taskId) } ?: return
         val updated = current.copy(
             status = status,
             result = result,
@@ -120,7 +120,7 @@ internal class TaskService(
     }
 
     fun findAll(): List<TaskEntity> {
-        return transaction { taskRepository.findAll() }
+        return DatabaseManager.readTransaction { taskRepository.findAll() }
     }
 
     suspend fun findAllAsync(): List<TaskEntity> {
@@ -149,6 +149,15 @@ internal class TaskService(
         eventBus.publishEvent(TaskDismissEvent(taskId))
     }
 
-    private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T =
-        newSuspendedTransaction(Dispatchers.IO) { block() }
+    private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return newSuspendedTransaction(Dispatchers.IO) { block() }
+        }
+        val startedAt = System.nanoTime()
+        try {
+            return newSuspendedTransaction(Dispatchers.IO) { block() }
+        } finally {
+            BenchmarkMetrics.recordDb("read-async", System.nanoTime() - startedAt)
+        }
+    }
 }

@@ -16,6 +16,7 @@ import me.vripper.data.repositories.ThreadRepository
 import me.vripper.entities.*
 import me.vripper.event.*
 import me.vripper.model.ErrorCount
+import me.vripper.utilities.BenchmarkMetrics
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.PathUtils
@@ -23,7 +24,6 @@ import me.vripper.utilities.PathUtils.sanitize
 import me.vripper.vgapi.PostItem
 import org.jetbrains.exposed.sql.Transaction
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
-import org.jetbrains.exposed.sql.transactions.transaction
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
@@ -78,14 +78,26 @@ internal class DataAccessService(
             .expireAfterAccess(5, TimeUnit.MINUTES)
             .maximumSize(MAX_CACHED_POSTS)
             .build { id ->
-                transaction { postRepository.findById(id) }
+                readTransaction { postRepository.findById(id) }
             }
 
-    private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T =
-        newSuspendedTransaction(Dispatchers.IO) { block() }
+    private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return newSuspendedTransaction(Dispatchers.IO) { block() }
+        }
+        val startedAt = System.nanoTime()
+        try {
+            return newSuspendedTransaction(Dispatchers.IO) { block() }
+        } finally {
+            BenchmarkMetrics.recordDb("read-async", System.nanoTime() - startedAt)
+        }
+    }
 
     private fun <T> writeTransaction(block: Transaction.() -> T): T =
         DatabaseManager.writeTransaction(block)
+
+    private fun <T> readTransaction(block: Transaction.() -> T): T =
+        DatabaseManager.readTransaction(block)
 
     private suspend fun <T> writeTransactionAsync(block: Transaction.() -> T): T =
         DatabaseManager.writeTransactionAsync(block)
@@ -321,7 +333,7 @@ internal class DataAccessService(
             // short-lived query, no global write lock) and skip the write entirely when the
             // scheduler state already matches the database. This keeps the download hot path
             // free of unnecessary write transactions and cache churn.
-            val currentStatuses = transaction { postRepository.findStatusesByIds(statuses.keys.toList()) }
+            val currentStatuses = readTransaction { postRepository.findStatusesByIds(statuses.keys.toList()) }
             val changedStatuses = statuses.filter { (postEntityId, desired) ->
                 val current = currentStatuses[postEntityId] ?: return@filter false
                 current != desired && (current == Status.PENDING || current == Status.DOWNLOADING)
@@ -370,7 +382,7 @@ internal class DataAccessService(
         if (postEntityIdCache.getIfPresent(postEntityId) != null) {
             return true
         }
-        return transaction { postRepository.existByPostEntityId(postEntityId) }
+        return readTransaction { postRepository.existByPostEntityId(postEntityId) }
     }
 
     suspend fun existsAsync(postEntityId: Long): Boolean {
@@ -381,7 +393,7 @@ internal class DataAccessService(
     }
 
     fun existsPostId(postId: Long): Boolean {
-        return transaction { postRepository.existByPostId(postId) }
+        return readTransaction { postRepository.existByPostId(postId) }
     }
 
     suspend fun existsPostIdAsync(postId: Long): Boolean {
@@ -493,7 +505,7 @@ internal class DataAccessService(
     }
 
     fun countErrorsByPostEntityId(postEntityId: Long): Int {
-        return transaction { imageRepository.countByPostEntityIdAndIsError(postEntityId) }
+        return readTransaction { imageRepository.countByPostEntityIdAndIsError(postEntityId) }
     }
 
     private fun remove(postEntityIds: List<Long>, deleteImages: Boolean = false) {
@@ -550,7 +562,7 @@ internal class DataAccessService(
         postEntityIds.forEach { postEntityId ->
             val post = runCatching { findPostByEntityId(postEntityId) }.getOrNull() ?: return@forEach
             val filenames = runCatching {
-                transaction {
+                readTransaction {
                     imageRepository.findByPostEntityId(postEntityId)
                         .map { it.filename }
                         .filter { it.isNotBlank() }
@@ -629,7 +641,7 @@ internal class DataAccessService(
     }
 
     fun clearCompleted(deleteImages: Boolean = false): List<Long> {
-        val completed = transaction {
+        val completed = readTransaction {
             postRepository.findCompleted().filter { isActionTerminal(it) }
         }
         remove(completed, deleteImages)
@@ -737,7 +749,7 @@ internal class DataAccessService(
     }
 
     fun findAllPosts(): List<PostEntity> {
-        return transaction { postRepository.findAll() }
+        return readTransaction { postRepository.findAll() }
     }
 
     suspend fun findAllPostsSnapshotAsync(): PostsSnapshot {
@@ -772,7 +784,7 @@ internal class DataAccessService(
     }
 
     fun findAllPostIds(): List<Long> {
-        return transaction { postRepository.findAllIds() }
+        return readTransaction { postRepository.findAllIds() }
     }
 
     suspend fun findAllPostIdsAsync(): List<Long> {
@@ -780,7 +792,7 @@ internal class DataAccessService(
     }
 
     fun findImagesByPostEntityId(postEntityId: Long): List<ImageEntity> {
-        return transaction { imageRepository.findByPostEntityId(postEntityId) }
+        return readTransaction { imageRepository.findByPostEntityId(postEntityId) }
     }
 
     suspend fun findImagesByPostEntityIdAsync(postEntityId: Long): List<ImageEntity> {
@@ -792,7 +804,7 @@ internal class DataAccessService(
     }
 
     fun findImageById(id: Long): Optional<ImageEntity> {
-        return transaction { imageRepository.findById(id) }
+        return readTransaction { imageRepository.findById(id) }
     }
 
     suspend fun findImageByIdAsync(id: Long): Optional<ImageEntity> {
@@ -800,7 +812,7 @@ internal class DataAccessService(
     }
 
     fun findAllThreads(): List<ThreadEntity> {
-        return transaction { threadRepository.findAll() }
+        return readTransaction { threadRepository.findAll() }
     }
 
     suspend fun findAllThreadsAsync(): List<ThreadEntity> {
@@ -808,21 +820,21 @@ internal class DataAccessService(
     }
 
     fun findThreadById(id: Long): Optional<ThreadEntity> {
-        return transaction {
+        return readTransaction {
             threadRepository.findById(id)
         }
     }
 
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity> {
-        return transaction { imageRepository.findByPostEntityIdAndIsNotCompleted(postEntityId) }
+        return readTransaction { imageRepository.findByPostEntityIdAndIsNotCompleted(postEntityId) }
     }
 
     fun findByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>): List<ImageEntity> {
-        return transaction { imageRepository.findByPostEntityIdsAndIsNotCompleted(postEntityIds) }
+        return readTransaction { imageRepository.findByPostEntityIdsAndIsNotCompleted(postEntityIds) }
     }
 
     fun countImagesInError(): Int {
-        return transaction { imageRepository.countError() }
+        return readTransaction { imageRepository.countError() }
     }
 
     suspend fun countImagesInErrorAsync(): Int {
@@ -830,7 +842,7 @@ internal class DataAccessService(
     }
 
     fun findThreadByThreadId(threadId: Long): Optional<ThreadEntity> {
-        return transaction { threadRepository.findByThreadId(threadId) }
+        return readTransaction { threadRepository.findByThreadId(threadId) }
     }
 
     suspend fun findThreadByThreadIdAsync(threadId: Long): Optional<ThreadEntity> {
@@ -838,11 +850,11 @@ internal class DataAccessService(
     }
 
     fun findAllNonCompletedPostEntityIds(): List<Long> {
-        return transaction { postRepository.findAllNonCompletedPostEntityIds() }
+        return readTransaction { postRepository.findAllNonCompletedPostEntityIds() }
     }
 
     fun findMetadataByPostEntityId(postEntityId: Long): Optional<MetadataEntity> {
-        return transaction { metadataRepository.findByPostEntityId(postEntityId) }
+        return readTransaction { metadataRepository.findByPostEntityId(postEntityId) }
     }
 
     suspend fun findMetadataByPostEntityIdAsync(postEntityId: Long): Optional<MetadataEntity> {
@@ -861,7 +873,7 @@ internal class DataAccessService(
     }
 
     fun findPostAction(postEntityId: Long): PostActionEntity? {
-        return transaction {
+        return readTransaction {
             postActionRepository.findByPostIdAndType(postEntityId, PostActionType.TRIGGER)
         }
     }
@@ -873,17 +885,17 @@ internal class DataAccessService(
     }
 
     fun findPostProcessingAction(postEntityId: Long): PostActionEntity? {
-        return transaction {
+        return readTransaction {
             postActionRepository.findByPostIdAndType(postEntityId, PostActionType.POST_PROCESSING)
         }
     }
 
     fun findAllPostActions(): List<PostActionEntity> {
-        return transaction { postActionRepository.findAll() }
+        return readTransaction { postActionRepository.findAll() }
     }
 
     fun findNonTerminalPostActions(): List<PostActionEntity> {
-        return transaction { postActionRepository.findNonTerminal() }
+        return readTransaction { postActionRepository.findNonTerminal() }
     }
 
     fun savePostAction(postAction: PostActionEntity): PostActionEntity {

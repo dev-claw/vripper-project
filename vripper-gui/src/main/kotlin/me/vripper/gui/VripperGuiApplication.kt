@@ -11,6 +11,7 @@ import me.vripper.gui.components.views.LoadingView
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.utils.AppThemeManager
+import me.vripper.gui.utils.FxThreadMonitor
 import me.vripper.gui.utils.Watcher
 import me.vripper.gui.utils.WidgetSettings
 import me.vripper.utilities.AppLock
@@ -92,6 +93,7 @@ class VripperGuiApplication : Application() {
         }
         stage.scene = Scene(view.root)
         stage.show()
+        FxThreadMonitor.start()
         view.callOnDock()
     }
 

@@ -44,7 +44,7 @@ internal abstract class Host(
         context: Context
     ): Pair<String, String>
 
-    fun downloadInternal(context: Context): DownloadedImage {
+    open fun downloadInternal(context: Context): DownloadedImage {
         if (hostId == 8.toByte()) {
             return downloadByHost(context)
         }
@@ -135,6 +135,39 @@ internal abstract class Host(
                 }
                 Pair(tempImage, mimeType)
             }
+        } catch (e: Exception) {
+            runCatching { Files.deleteIfExists(tempImage) }
+            throw e
+        }
+    }
+
+    protected fun saveEmbeddedPayload(
+        context: Context,
+        payload: ByteArray,
+        mimeType: ImageMimeType,
+    ): DownloadedImage {
+        synchronized(context.imageEntity.postEntityId.toString().intern()) {
+            val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
+            val size = if (context.imageEntity.size < 0) payload.size.toLong() else 0L
+            context.imageEntity.size = payload.size.toLong()
+            post.size += size
+            dataAccessService.updatePostAndImage(post, context.imageEntity)
+        }
+        val configuredTempDirectory = Path.of(context.settings.systemSettings.tempPath)
+        Files.createDirectories(configuredTempDirectory)
+        val tempImage = Files.createTempFile(configuredTempDirectory, "vripper_", ".tmp")
+        return try {
+            Files.newOutputStream(tempImage).use { output ->
+                var offset = 0
+                while (offset < payload.size) {
+                    val length = minOf(READ_BUFFER_SIZE, payload.size - offset)
+                    output.write(payload, offset, length)
+                    context.imageEntity.downloaded += length
+                    downloadSpeedService.reportDownloadedBytes(length.toLong())
+                    offset += length
+                }
+            }
+            DownloadedImage(getDefaultImageName(context.imageEntity.url), tempImage, mimeType)
         } catch (e: Exception) {
             runCatching { Files.deleteIfExists(tempImage) }
             throw e

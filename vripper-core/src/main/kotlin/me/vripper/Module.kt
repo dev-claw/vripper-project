@@ -102,6 +102,9 @@ val coreModule = module {
         DPicMeHost()
     } bind Host::class
     single {
+        FakeHost()
+    } bind Host::class
+    single {
         ImageBamHost()
     } bind Host::class
     single {

@@ -297,6 +297,13 @@ Copy the artifact into any other folder and run:
 
     java -jar vripper-gui-{{version}}-jar-with-dependencies.jar
 
+## Benchmarking
+
+VRipper includes a self-contained synthetic benchmark tool and optional runtime diagnostics
+(`VRIPPER_BENCHMARK=1` or `-Dvripper.benchmark=true`) that log database latency and, in the
+GUI, JavaFX thread responsiveness. See [docs/benchmark.md](docs/benchmark.md) for usage,
+scenarios, and report fields.
+
 ## Donation
 
 To support this project, you can make a donation to its current maintainer:

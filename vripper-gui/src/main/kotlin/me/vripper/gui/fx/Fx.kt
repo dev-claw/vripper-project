@@ -2,6 +2,8 @@ package me.vripper.gui.fx
 
 import javafx.application.Platform
 import javafx.stage.Stage
+import me.vripper.gui.utils.FxThreadMonitor
+import me.vripper.utilities.BenchmarkMetrics
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
@@ -76,7 +78,13 @@ private fun <T : Component> create(type: KClass<T>): T {
 fun runLater(op: () -> Unit) {
     if (Platform.isFxApplicationThread()) {
         op()
-    } else {
+    } else if (!BenchmarkMetrics.enabled) {
         Platform.runLater(op)
+    } else {
+        val submittedAt = System.nanoTime()
+        Platform.runLater {
+            FxThreadMonitor.recordRunLater(System.nanoTime() - submittedAt)
+            op()
+        }
     }
 }

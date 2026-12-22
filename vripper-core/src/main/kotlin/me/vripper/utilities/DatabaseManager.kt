@@ -55,6 +55,7 @@ object DatabaseManager {
         database =
             Database.connect(pool, databaseConfig = config)
                 .also { update(it.connector.invoke().connection as Connection) }
+        BenchmarkMetrics.ensureReporter()
     }
 
     fun close() {
@@ -63,10 +64,35 @@ object DatabaseManager {
         database = null
     }
 
-    fun <T> writeTransaction(statement: Transaction.() -> T): T =
-        writeLock.withLock {
-            transaction(requireDatabase()) { statement() }
+    fun <T> writeTransaction(statement: Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return writeLock.withLock {
+                transaction(requireDatabase()) { statement() }
+            }
         }
+        val requestedAt = System.nanoTime()
+        return writeLock.withLock {
+            val startedAt = System.nanoTime()
+            val lockWaitNanos = startedAt - requestedAt
+            try {
+                transaction(requireDatabase()) { statement() }
+            } finally {
+                BenchmarkMetrics.recordDb("write", System.nanoTime() - startedAt, lockWaitNanos)
+            }
+        }
+    }
+
+    fun <T> readTransaction(statement: Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return transaction(requireDatabase()) { statement() }
+        }
+        val startedAt = System.nanoTime()
+        try {
+            return transaction(requireDatabase()) { statement() }
+        } finally {
+            BenchmarkMetrics.recordDb("read", System.nanoTime() - startedAt)
+        }
+    }
 
     suspend fun <T> writeTransactionAsync(statement: Transaction.() -> T): T =
         withContext(Dispatchers.IO) {
