@@ -174,6 +174,7 @@ data class DownloadSettings(
     val threadSubLocation: Boolean = false,
     val clearCompleted: Boolean = false,
     val appendPostId: Boolean = false,
+    val lowercaseExtensions: Boolean = false,
 )
 
 data class ConnectionSettings(
@@ -347,6 +348,7 @@ fun ProtoDownloadSettings.toDomain(): DownloadSettings = DownloadSettings(
     threadSubLocation = threadSubLocation,
     clearCompleted = clearCompleted,
     appendPostId = appendPostId,
+    lowercaseExtensions = lowercaseExtensions,
 )
 
 fun ProtoConnectionSettings.toDomain(): ConnectionSettings = ConnectionSettings(
@@ -398,6 +400,7 @@ fun DownloadSettings.toProto(): ProtoDownloadSettings = ProtoDownloadSettings(
     threadSubLocation = threadSubLocation,
     clearCompleted = clearCompleted,
     appendPostId = appendPostId,
+    lowercaseExtensions = lowercaseExtensions,
 )
 
 fun ConnectionSettings.toProto(): ProtoConnectionSettings = ProtoConnectionSettings(

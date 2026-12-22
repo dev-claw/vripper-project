@@ -301,6 +301,13 @@ private fun DownloadSection(
                 update { it.copy(download = it.download.copy(appendPostId = value)) }
             },
         )
+        SettingsSwitch(
+            label = "Lowercase file extensions",
+            checked = settings.download.lowercaseExtensions,
+            onCheckedChange = { value ->
+                update { it.copy(download = it.download.copy(lowercaseExtensions = value)) }
+            },
+        )
     }
 }
 

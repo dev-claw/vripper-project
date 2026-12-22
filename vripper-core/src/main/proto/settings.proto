@@ -24,6 +24,7 @@ message DownloadSettings {
   bool clearCompleted = 7;
   bool appendPostId = 8;
   bool siteSubDirectory = 9;
+  bool lowercaseExtensions = 10;
 }
 
 message ConnectionSettings {

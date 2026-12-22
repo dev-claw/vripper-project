@@ -31,6 +31,7 @@ export interface DownloadSettings {
   threadSubLocation: boolean;
   clearCompleted: boolean;
   appendPostId: boolean;
+  lowercaseExtensions: boolean;
 }
 
 export interface ViperSettings {

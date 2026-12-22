@@ -237,11 +237,14 @@ internal abstract class Host(
 
 data class DownloadedImage(val name: String, val path: Path, val type: ImageMimeType)
 
-enum class ImageMimeType(val strValue: String) {
-    IMAGE_BMP("image/bmp"),
-    IMAGE_GIF("image/gif"),
-    IMAGE_JPEG("image/jpeg"),
-    IMAGE_PNG("image/png"),
-    IMAGE_WEBP("image/webp"),
-    IMAGE_SVG("image/svg+xml"),
+enum class ImageMimeType(val strValue: String, val defaultExtension: String) {
+    IMAGE_BMP("image/bmp", "BMP"),
+    IMAGE_GIF("image/gif", "GIF"),
+    IMAGE_JPEG("image/jpeg", "JPG"),
+    IMAGE_PNG("image/png", "PNG"),
+    IMAGE_WEBP("image/webp", "WEBP"),
+    IMAGE_SVG("image/svg+xml", "SVG");
+
+    fun extension(lowercase: Boolean): String =
+        if (lowercase) defaultExtension.lowercase() else defaultExtension
 }

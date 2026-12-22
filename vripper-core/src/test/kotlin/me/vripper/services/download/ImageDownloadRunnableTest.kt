@@ -4,6 +4,7 @@ import me.vripper.entities.ImageEntity
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
 import me.vripper.host.ImageMimeType
+import me.vripper.model.DownloadSettings
 import me.vripper.model.Settings
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -65,7 +66,18 @@ class ImageDownloadRunnableTest {
         assertFalse(Files.exists(stagingPath))
     }
 
-    private fun runnable() = ImageDownloadRunnable(
+    @Test
+    fun `uses lowercase extension when configured`() {
+        val downloadDirectory = Files.createDirectory(tempDir.resolve("download"))
+        val stagingPath = Files.write(tempDir.resolve("staging"), "payload".toByteArray())
+        val runnable = runnable(Settings(downloadSettings = DownloadSettings(lowercaseExtensions = true)))
+
+        val filename = rename(runnable, downloadDirectory, stagingPath)
+
+        assertEquals("image.jpg", filename)
+    }
+
+    private fun runnable(settings: Settings = Settings()) = ImageDownloadRunnable(
         ImageEntity(
             url = "https://example.com/image.jpg",
             thumbUrl = "https://example.com/image-thumb.jpg",
@@ -73,7 +85,7 @@ class ImageDownloadRunnableTest {
             index = 0,
             postEntityId = 1,
         ),
-        Settings(),
+        settings,
     )
 
     private fun rename(runnable: ImageDownloadRunnable, downloadDirectory: Path, stagingPath: Path): String {

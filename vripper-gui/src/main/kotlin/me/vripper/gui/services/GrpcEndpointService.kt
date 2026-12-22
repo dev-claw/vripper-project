@@ -423,6 +423,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             threadSubLocation = settings.downloadSettings.threadSubLocation,
             clearCompleted = settings.downloadSettings.clearCompleted,
             appendPostId = settings.downloadSettings.appendPostId,
+            lowercaseExtensions = settings.downloadSettings.lowercaseExtensions,
         ),
         connectionSettings = ConnectionSettings(
             maxConcurrentPerHost = settings.connectionSettings.maxConcurrentPerHost,
@@ -493,6 +494,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             threadSubLocation = this@toProto.downloadSettings.threadSubLocation
             clearCompleted = this@toProto.downloadSettings.clearCompleted
             appendPostId = this@toProto.downloadSettings.appendPostId
+            lowercaseExtensions = this@toProto.downloadSettings.lowercaseExtensions
             build()
         }
 

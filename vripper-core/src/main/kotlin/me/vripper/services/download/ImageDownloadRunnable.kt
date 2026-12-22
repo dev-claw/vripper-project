@@ -8,7 +8,6 @@ import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
 import me.vripper.host.Host
-import me.vripper.host.ImageMimeType
 import me.vripper.model.Settings
 import me.vripper.services.DataAccessService
 import me.vripper.services.HTTPService
@@ -159,14 +158,7 @@ internal class ImageDownloadRunnable(
     ): String {
         val existingExtension = getExtension(downloadedImage.name).lowercase()
         val fileNameWithoutExtension = getFileNameWithoutExtension(downloadedImage.name)
-        val extension = when (downloadedImage.type) {
-            ImageMimeType.IMAGE_BMP -> "BMP"
-            ImageMimeType.IMAGE_GIF -> "GIF"
-            ImageMimeType.IMAGE_JPEG -> "JPG"
-            ImageMimeType.IMAGE_PNG -> "PNG"
-            ImageMimeType.IMAGE_WEBP -> "WEBP"
-            ImageMimeType.IMAGE_SVG -> "SVG"
-        }
+        val extension = downloadedImage.type.extension(context.settings.downloadSettings.lowercaseExtensions)
         val filename = if (existingExtension.isBlank()) "${sanitize(downloadedImage.name)}.$extension" else "${
             sanitize(
                 fileNameWithoutExtension

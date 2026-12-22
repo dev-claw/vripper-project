@@ -83,6 +83,7 @@ export class SettingsComponent {
     threadSubLocation: new FormControl(false),
     clearCompleted: new FormControl(false),
     appendPostId: new FormControl(false),
+    lowercaseExtensions: new FormControl(false),
   });
 
   readonly connectionSettingsForm = new FormGroup({
