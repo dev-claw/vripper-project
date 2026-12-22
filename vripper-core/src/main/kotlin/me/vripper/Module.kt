@@ -7,6 +7,7 @@ import me.vripper.host.*
 import me.vripper.services.*
 import me.vripper.services.download.DownloadService
 import me.vripper.services.download.QueueManager
+import me.vripper.tasks.SharedSecurityToken
 import me.vripper.vgapi.FeedClient
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
@@ -60,6 +61,9 @@ val coreModule = module {
     }
     single<VGAuthService> {
         VGAuthService(get(), get(), get(), get())
+    }
+    single<SharedSecurityToken> {
+        SharedSecurityToken()
     }
     single<FeedClient> {
         FeedClient(get(), get())
