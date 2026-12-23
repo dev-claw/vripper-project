@@ -177,13 +177,18 @@ data class DownloadSettings(
     val lowercaseExtensions: Boolean = false,
 )
 
+enum class ProxyType {
+    NONE, SOCKS5, HTTP, HTTPS
+}
+
 data class ConnectionSettings(
     val maxConcurrentPerHost: Int = 0,
     val maxGlobalConcurrent: Int = 0,
     val timeout: Int = 0,
     val maxAttempts: Int = 0,
-    val socks5ProxyHost: String = "",
-    val socks5ProxyPort: Int = 1080,
+    val proxyType: ProxyType = ProxyType.NONE,
+    val proxyHost: String = "",
+    val proxyPort: Int = 1080,
 )
 
 data class SystemSettings(
@@ -356,8 +361,9 @@ fun ProtoConnectionSettings.toDomain(): ConnectionSettings = ConnectionSettings(
     maxGlobalConcurrent = maxGlobalConcurrent,
     timeout = timeout,
     maxAttempts = maxAttempts,
-    socks5ProxyHost = socks5ProxyHost,
-    socks5ProxyPort = socks5ProxyPort.takeIf { it > 0 } ?: 1080,
+    proxyType = ProxyType.entries.firstOrNull { it.name == proxyType } ?: ProxyType.NONE,
+    proxyHost = proxyHost,
+    proxyPort = proxyPort.takeIf { it > 0 } ?: 1080,
 )
 
 fun ProtoSystemSettings.toDomain(): SystemSettings = SystemSettings(
@@ -408,8 +414,9 @@ fun ConnectionSettings.toProto(): ProtoConnectionSettings = ProtoConnectionSetti
     maxGlobalConcurrent = maxGlobalConcurrent,
     timeout = timeout,
     maxAttempts = maxAttempts,
-    socks5ProxyHost = socks5ProxyHost,
-    socks5ProxyPort = socks5ProxyPort,
+    proxyType = proxyType.name,
+    proxyHost = proxyHost,
+    proxyPort = proxyPort,
 )
 
 fun SystemSettings.toProto(): ProtoSystemSettings = ProtoSystemSettings(

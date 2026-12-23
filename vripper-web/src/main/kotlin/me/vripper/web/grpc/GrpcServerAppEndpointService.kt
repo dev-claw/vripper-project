@@ -320,8 +320,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     maxGlobalConcurrent = request.connectionSettings.maxGlobalConcurrent,
                     timeout = request.connectionSettings.timeout,
                     maxAttempts = request.connectionSettings.maxAttempts,
-                    socks5ProxyHost = request.connectionSettings.socks5ProxyHost,
-                    socks5ProxyPort = request.connectionSettings.socks5ProxyPort,
+                    proxyType = runCatching {
+                        ProxyType.valueOf(request.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
+                    }.getOrDefault(ProxyType.NONE),
+                    proxyHost = request.connectionSettings.proxyHost,
+                    proxyPort = request.connectionSettings.proxyPort,
                 ), downloadSettings = DownloadSettings(
                     downloadPath = request.downloadSettings.downloadPath,
                     autoStart = request.downloadSettings.autoStart,
@@ -481,8 +484,9 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             maxGlobalConcurrent = settings.connectionSettings.maxGlobalConcurrent
             timeout = settings.connectionSettings.timeout
             maxAttempts = settings.connectionSettings.maxAttempts
-            socks5ProxyHost = settings.connectionSettings.socks5ProxyHost
-            socks5ProxyPort = settings.connectionSettings.socks5ProxyPort
+            proxyType = settings.connectionSettings.proxyType.name
+            proxyHost = settings.connectionSettings.proxyHost
+            proxyPort = settings.connectionSettings.proxyPort
             build()
         }
 

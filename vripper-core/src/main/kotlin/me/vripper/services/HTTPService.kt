@@ -2,6 +2,7 @@ package me.vripper.services
 
 import kotlinx.coroutines.*
 import me.vripper.exception.RateLimitedException
+import me.vripper.model.ProxyType
 import me.vripper.services.download.DownloadService
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.RateLimitGate
@@ -19,6 +20,7 @@ import org.apache.hc.client5.http.io.HttpClientConnectionManager
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.apache.hc.core5.http.ClassicHttpRequest
 import org.apache.hc.core5.http.ClassicHttpResponse
+import org.apache.hc.core5.http.HttpHost
 import org.apache.hc.core5.http.io.SocketConfig
 import org.apache.hc.core5.pool.PoolConcurrencyPolicy
 import org.apache.hc.core5.pool.PoolReusePolicy
@@ -43,6 +45,7 @@ internal class HTTPService {
     private var pcm: HttpClientConnectionManager = BasicHttpClientConnectionManager()
     private var rc: RequestConfig = RequestConfig.DEFAULT
     private var cc: ConnectionConfig = ConnectionConfig.DEFAULT
+    private var httpProxy: HttpHost? = null
     private var connectionExpiryJob: Job? = null
     private var client: CloseableHttpClient = HttpClients.custom()
         .disableAutomaticRetries()
@@ -85,12 +88,24 @@ internal class HTTPService {
         coroutineScope.cancel()
     }
 
-    fun buildConnectionPool(socks5ProxyHost: String = "", socks5ProxyPort: Int = 1080) {
+    fun buildConnectionPool(
+        proxyType: ProxyType = ProxyType.NONE,
+        proxyHost: String = "",
+        proxyPort: Int = 1080,
+    ) {
         pcm.close()
         connectionExpiryJob?.cancel()
-        val socketConfig = if (socks5ProxyHost.isNotBlank()) {
+        val trimmedProxyHost = proxyHost.trim()
+        httpProxy = if ((proxyType == ProxyType.HTTP || proxyType == ProxyType.HTTPS) &&
+            trimmedProxyHost.isNotBlank()
+        ) {
+            HttpHost(proxyType.name.lowercase(), trimmedProxyHost, proxyPort)
+        } else {
+            null
+        }
+        val socketConfig = if (proxyType == ProxyType.SOCKS5 && trimmedProxyHost.isNotBlank()) {
             SocketConfig.custom()
-                .setSocksProxyAddress(InetSocketAddress(socks5ProxyHost.trim(), socks5ProxyPort))
+                .setSocksProxyAddress(InetSocketAddress(trimmedProxyHost, proxyPort))
                 .build()
         } else {
             SocketConfig.DEFAULT
@@ -128,14 +143,15 @@ internal class HTTPService {
     }
 
     fun buildClientBuilder() {
-        client = HttpClients.custom()
+        val builder = HttpClients.custom()
             .setConnectionManager(pcm)
             .setRedirectStrategy(DefaultRedirectStrategy.INSTANCE)
             .setUserAgent(ApplicationProperties.USER_AGENT)
             .disableAutomaticRetries()
             .setDefaultRequestConfig(rc)
             .setDefaultCookieStore(cookieStore)
-            .build()
+        httpProxy?.let { builder.setProxy(it) }
+        client = builder.build()
     }
 }
 

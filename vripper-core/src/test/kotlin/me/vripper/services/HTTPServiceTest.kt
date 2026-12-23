@@ -2,6 +2,7 @@ package me.vripper.services
 
 import com.sun.net.httpserver.HttpServer
 import me.vripper.exception.RateLimitedException
+import me.vripper.model.ProxyType
 import org.apache.hc.client5.http.classic.methods.HttpGet
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.apache.hc.client5.http.protocol.RedirectLocations
@@ -90,6 +91,38 @@ class HTTPServiceTest {
             service.execute(HttpGet(url), HttpClientContext.create(), beforeSend = { beforeSendCalls++ }) { it.code }
         }
         assertEquals(1, beforeSendCalls)
+    }
+
+    @Test
+    fun `http proxy routes requests through the configured proxy`() {
+        var requestedUri: String? = null
+        val proxy = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        proxy.createContext("/") { exchange ->
+            requestedUri = exchange.requestURI.toString()
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        proxy.start()
+        val proxied = HTTPService()
+        try {
+            proxied.buildRequestConfig(10)
+            proxied.buildConnectionConfig(10)
+            proxied.buildConnectionPool(
+                proxyType = ProxyType.HTTP,
+                proxyHost = "127.0.0.1",
+                proxyPort = proxy.address.port,
+            )
+            proxied.buildClientBuilder()
+
+            val code = proxied.execute(HttpGet("http://target.invalid/ok"), HttpClientContext.create()) { it.code }
+
+            assertEquals(200, code)
+            assertEquals("http://target.invalid/ok", requestedUri)
+        } finally {
+            proxied.closeClient()
+            proxied.stop()
+            proxy.stop(0)
+        }
     }
 
     @Test

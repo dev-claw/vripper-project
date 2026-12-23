@@ -431,8 +431,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             maxGlobalConcurrent = settings.connectionSettings.maxGlobalConcurrent,
             timeout = settings.connectionSettings.timeout,
             maxAttempts = settings.connectionSettings.maxAttempts,
-            socks5ProxyHost = settings.connectionSettings.socks5ProxyHost,
-            socks5ProxyPort = settings.connectionSettings.socks5ProxyPort,
+            proxyType = runCatching {
+                ProxyType.valueOf(settings.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
+            }.getOrDefault(ProxyType.NONE),
+            proxyHost = settings.connectionSettings.proxyHost,
+            proxyPort = settings.connectionSettings.proxyPort,
         ),
         systemSettings = SystemSettings(
             tempPath = settings.systemSettings.tempPath,
@@ -504,8 +507,9 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             maxGlobalConcurrent = this@toProto.connectionSettings.maxGlobalConcurrent
             timeout = this@toProto.connectionSettings.timeout
             maxAttempts = this@toProto.connectionSettings.maxAttempts
-            socks5ProxyHost = this@toProto.connectionSettings.socks5ProxyHost
-            socks5ProxyPort = this@toProto.connectionSettings.socks5ProxyPort
+            proxyType = this@toProto.connectionSettings.proxyType.name
+            proxyHost = this@toProto.connectionSettings.proxyHost
+            proxyPort = this@toProto.connectionSettings.proxyPort
             build()
         }
 

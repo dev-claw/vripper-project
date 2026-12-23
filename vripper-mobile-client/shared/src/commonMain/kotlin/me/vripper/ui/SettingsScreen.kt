@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import me.vripper.data.ProxyType
 import me.vripper.data.Settings
 import me.vripper.preferences.AppPreferences
 import me.vripper.preferences.ThemeMode
@@ -345,20 +346,48 @@ private fun ConnectionSection(
                 update { it.copy(connection = it.connection.copy(maxAttempts = value)) }
             },
         )
-        SettingsTextField(
-            label = "SOCKS5 proxy host",
-            value = settings.connection.socks5ProxyHost,
-            onValueChange = { value ->
-                update { it.copy(connection = it.connection.copy(socks5ProxyHost = value)) }
-            },
+        Text(
+            text = "Proxy type",
+            style = MaterialTheme.typography.bodyMedium,
         )
-        IntField(
-            label = "SOCKS5 proxy port",
-            value = settings.connection.socks5ProxyPort,
-            onValueChange = { value ->
-                update { it.copy(connection = it.connection.copy(socks5ProxyPort = value)) }
-            },
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProxyType.entries.forEach { type ->
+                FilterChip(
+                    selected = settings.connection.proxyType == type,
+                    onClick = {
+                        update { current ->
+                            val connection = current.connection
+                            val port = when {
+                                type == ProxyType.HTTP && connection.proxyPort in listOf(1080, 443) -> 8080
+                                type == ProxyType.SOCKS5 && connection.proxyPort in listOf(8080, 443) -> 1080
+                                type == ProxyType.HTTPS && connection.proxyPort in listOf(1080, 8080) -> 443
+                                else -> connection.proxyPort
+                            }
+                            current.copy(
+                                connection = connection.copy(proxyType = type, proxyPort = port)
+                            )
+                        }
+                    },
+                    label = { Text(type.name) },
+                )
+            }
+        }
+        if (settings.connection.proxyType != ProxyType.NONE) {
+            SettingsTextField(
+                label = "Proxy host",
+                value = settings.connection.proxyHost,
+                onValueChange = { value ->
+                    update { it.copy(connection = it.connection.copy(proxyHost = value)) }
+                },
+            )
+            IntField(
+                label = "Proxy port",
+                value = settings.connection.proxyPort,
+                onValueChange = { value ->
+                    update { it.copy(connection = it.connection.copy(proxyPort = value)) }
+                },
+            )
+        }
     }
 }
 

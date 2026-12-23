@@ -32,8 +32,9 @@ message ConnectionSettings {
   int32 maxGlobalConcurrent = 2;
   int32 timeout = 3;
   int32 maxAttempts = 4;
-  string socks5ProxyHost = 5;
-  int32 socks5ProxyPort = 6;
+  string proxyHost = 5;
+  int32 proxyPort = 6;
+  string proxyType = 7;
 }
 
 message SystemSettings {

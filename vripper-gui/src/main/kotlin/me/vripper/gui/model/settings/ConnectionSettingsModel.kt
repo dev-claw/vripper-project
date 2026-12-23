@@ -1,9 +1,11 @@
 package me.vripper.gui.model.settings
 
 import javafx.beans.property.SimpleIntegerProperty
+import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
 import me.vripper.gui.fx.getValue
 import me.vripper.gui.fx.setValue
+import me.vripper.model.ProxyType
 
 class ConnectionSettingsModel {
     val maxThreadsProperty = SimpleIntegerProperty()
@@ -18,9 +20,12 @@ class ConnectionSettingsModel {
     val maxAttemptsProperty = SimpleIntegerProperty()
     var maxAttempts: Int by maxAttemptsProperty
 
-    val socks5ProxyHostProperty = SimpleStringProperty()
-    var socks5ProxyHost: String by socks5ProxyHostProperty
+    val proxyTypeProperty = SimpleObjectProperty(ProxyType.NONE)
+    var proxyType: ProxyType by proxyTypeProperty
 
-    val socks5ProxyPortProperty = SimpleIntegerProperty()
-    var socks5ProxyPort: Int by socks5ProxyPortProperty
+    val proxyHostProperty = SimpleStringProperty()
+    var proxyHost: String by proxyHostProperty
+
+    val proxyPortProperty = SimpleIntegerProperty()
+    var proxyPort: Int by proxyPortProperty
 }

@@ -2,6 +2,7 @@ export type LogLevel = 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'OFF';
 export type AutomationMode = 'AUTO' | 'REVIEW';
 export type TriggerAction = 'NONE' | 'MOVE' | 'WEBHOOK' | 'SCRIPT';
 export type WebhookMethod = 'GET' | 'POST';
+export type ProxyType = 'NONE' | 'SOCKS5' | 'HTTP' | 'HTTPS';
 
 export interface Settings {
   connectionSettings: ConnectionSettings;
@@ -17,8 +18,9 @@ export interface ConnectionSettings {
   maxGlobalConcurrent: number;
   timeout: number;
   maxAttempts: number;
-  socks5ProxyHost: string;
-  socks5ProxyPort: number;
+  proxyType: ProxyType;
+  proxyHost: string;
+  proxyPort: number;
 }
 
 export interface DownloadSettings {
