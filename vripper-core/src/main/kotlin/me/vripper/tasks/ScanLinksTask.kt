@@ -19,18 +19,22 @@ internal class ScanLinksTask(
     private val log by LoggerDelegate()
     private val settingsService: SettingsService by inject()
     private val taskService: TaskService by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Scanning links"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.SCAN
+    override val title = "Scanning links"
 
-    override fun getDescription() = "${origin.str} links"
+    override val category = TaskCategory.SCAN
 
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = when (origin) {
+        IPostCommandEndpoint.ScanOrigin.GENERIC -> "Scanning links"
+        IPostCommandEndpoint.ScanOrigin.PASTED -> "Scanning pasted links"
+        IPostCommandEndpoint.ScanOrigin.CLIPBOARD -> "Scanning clipboard links"
+        IPostCommandEndpoint.ScanOrigin.DROPPED -> "Scanning dropped links"
+    }
 
     override suspend fun run() {
         status = TaskStatus.RUNNING

@@ -401,4 +401,11 @@
             CREATE INDEX IF NOT EXISTS IMAGE_POST_ID_REF_IDX ON IMAGE(POST_ID_REF);
         </sql>
     </changeSet>
+    <changeSet author="vripper" id="0021">
+        <addColumn tableName="TASK">
+            <column name="RELATED_POSTS" type="TEXT" defaultValue="[]">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

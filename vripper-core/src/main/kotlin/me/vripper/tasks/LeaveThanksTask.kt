@@ -30,20 +30,21 @@ internal class LeaveThanksTask(
     private val retryPolicyService: RetryPolicyService by inject()
     private val settingsService: SettingsService by inject()
     private val sharedToken: SharedSecurityToken by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Leaving thanks"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.THANKS
+    override val title = "Thanking post"
 
-    override fun getPostEntityId() = postEntity.id
+    override val category = TaskCategory.THANKS
 
-    override fun getDescription() = "Leaving thanks for post #${postEntity.vgPostId}"
+    override val postEntityId = postEntity.id
 
-    override fun getResult() = result
+    override val relatedPosts = listOf(postEntity.toTaskPostRef())
 
-    override fun getStatus() = status
+    override val description = "Thanking post #${postEntity.vgPostId}"
 
     override suspend fun run() = LogContext.with(
         threadId = postEntity.vgThreadId,
@@ -88,7 +89,7 @@ internal class LeaveThanksTask(
                     )
             }
             status = TaskStatus.SUCCESS
-            result = "Left thanks for post #${postEntity.vgPostId}"
+            result = "Thanked post #${postEntity.vgPostId}"
         } catch (e: Exception) {
             if (e is CancellationException) {
                 currentCoroutineContext().ensureActive()

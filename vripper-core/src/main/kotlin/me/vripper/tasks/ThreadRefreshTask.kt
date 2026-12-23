@@ -14,18 +14,17 @@ internal class ThreadRefreshTask : KoinComponent, ITask {
     private val log by LoggerDelegate()
     private val dataAccessService: DataAccessService by inject()
     private val threadCacheService: ThreadCacheService by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Refreshing thread library"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.THREAD
+    override val title = "Refreshing thread library"
 
-    override fun getDescription() = "Refreshing thread metadata without queueing posts"
+    override val category = TaskCategory.THREAD
 
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Refreshing thread metadata without queueing posts"
 
     override suspend fun run() {
         status = TaskStatus.RUNNING

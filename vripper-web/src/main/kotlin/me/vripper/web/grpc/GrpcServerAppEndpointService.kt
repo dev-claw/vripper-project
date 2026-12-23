@@ -648,6 +648,17 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             result = task.result
             createdAt = task.createdAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             updatedAt = task.updatedAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            task.relatedPosts.forEach { ref ->
+                addRelatedPosts(
+                    EndpointServiceOuterClass.TaskPost.newBuilder().apply {
+                        ref.postEntityId?.let { postEntityId = it }
+                        ref.postId?.let { postId = it }
+                        ref.threadId?.let { threadId = it }
+                        url = ref.url
+                        title = ref.title
+                    }
+                )
+            }
             build()
         }
     }

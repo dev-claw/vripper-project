@@ -10,25 +10,22 @@ import kotlin.io.path.Path
 import kotlin.io.path.exists
 
 internal class RenameTask(
-    private val postEntityId: Long,
+    override val postEntityId: Long,
     private val newName: String,
 ) : KoinComponent, ITask {
     private val log by LoggerDelegate()
     private val dataAccessService by inject<DataAccessService>()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Renaming post"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.RENAME
+    override val title = "Renaming post"
 
-    override fun getPostEntityId() = postEntityId
+    override val category = TaskCategory.RENAME
 
-    override fun getDescription() = "Renaming post #$postEntityId to \"$newName\""
-
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Renaming post #$postEntityId to \"$newName\""
 
     override suspend fun run() {
         status = TaskStatus.RUNNING

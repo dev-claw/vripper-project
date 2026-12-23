@@ -9,25 +9,22 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 internal class PostActionTask(
-    private val postEntityId: Long,
+    override val postEntityId: Long,
 ) : KoinComponent, ITask {
     private val log by LoggerDelegate()
     private val dataAccessService by inject<DataAccessService>()
     private val postActionService by inject<PostActionService>()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Running post automation"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.AUTOMATION
+    override val title = "Applying post actions"
 
-    override fun getPostEntityId() = postEntityId
+    override val category = TaskCategory.AUTOMATION
 
-    override fun getDescription() = "Running automation for post #$postEntityId"
-
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Applying post actions to post #$postEntityId"
 
     override suspend fun run() {
         status = TaskStatus.RUNNING

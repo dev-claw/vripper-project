@@ -35,20 +35,21 @@ internal class FetchMetadataTask(
     private val httpService: HTTPService by inject()
     private val retryPolicyService: RetryPolicyService by inject()
     private val dataAccessService: DataAccessService by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Fetching metadata"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.METADATA
+    override val title = "Fetching metadata"
 
-    override fun getPostEntityId() = postEntity.id
+    override val category = TaskCategory.METADATA
 
-    override fun getDescription() = "Fetching metadata for post #${postEntity.vgPostId}"
+    override val postEntityId = postEntity.id
 
-    override fun getResult() = result
+    override val relatedPosts = listOf(postEntity.toTaskPostRef())
 
-    override fun getStatus() = status
+    override val description = "Fetching metadata for post #${postEntity.vgPostId}"
 
     override suspend fun run() = LogContext.with(
         threadId = postEntity.vgThreadId,

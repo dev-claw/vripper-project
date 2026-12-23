@@ -45,7 +45,7 @@ val coreModule = module {
         TaskRepositoryImpl()
     }
     single<TaskService> {
-        TaskService(get(), get())
+        TaskService(get(), get(), get())
     }
     single<PostActionService> {
         PostActionService(get(), get(), get(), get())

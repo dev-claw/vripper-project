@@ -53,6 +53,13 @@ message ErrorCount {
 message TasksRunning {
   bool running = 1;
 }
+message TaskPost {
+  int64 postEntityId = 1;
+  int64 postId = 2;
+  int64 threadId = 3;
+  string url = 4;
+  string title = 5;
+}
 message Task {
   int64 id = 1;
   string name = 2;
@@ -63,6 +70,7 @@ message Task {
   string createdAt = 7;
   string updatedAt = 8;
   int64 postEntityId = 9;
+  repeated TaskPost relatedPosts = 10;
 }
 message Tasks {
   repeated Task tasks = 1;

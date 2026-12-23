@@ -120,6 +120,7 @@ class TaskController : Controller() {
         return TaskModel(
             id = task.id,
             postEntityId = task.postEntityId,
+            relatedPosts = task.relatedPosts,
             name = task.name,
             taskCategory = task.taskCategory,
             description = task.description,

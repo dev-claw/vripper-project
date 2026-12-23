@@ -24,22 +24,29 @@ internal class QueueItemsTask(private val items: List<PostIdentifier>) : KoinCom
     private val downloadService: DownloadService by inject()
     private val threadCacheService: ThreadCacheService by inject()
     private val metadataService: MetadataService by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
+
+    override var result = ""
+        private set
 
     companion object {
         val lock = Mutex()
     }
 
-    override fun getName() = "Queuing galleries"
+    override val title = "Queuing posts"
 
-    override fun getCategory() = TaskCategory.QUEUE
+    override val category = TaskCategory.QUEUE
 
-    override fun getDescription() = "Adding galleries to the download queue"
+    override val relatedPosts = items.map {
+        TaskPostRef(
+            postId = it.postId,
+            threadId = it.threadId,
+            url = ViperLinks.postUrl(it.siteProxy, it.threadId, it.postId),
+        )
+    }
 
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Adding galleries to the download queue"
 
     override suspend fun run() {
         lock.withLock {

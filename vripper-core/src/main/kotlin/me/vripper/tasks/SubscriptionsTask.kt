@@ -16,18 +16,17 @@ internal class SubscriptionsTask : KoinComponent, ITask {
     private val log by LoggerDelegate()
     private val dataAccessService: DataAccessService by inject()
     private val settingsService: SettingsService by inject()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Refreshing subscriptions"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.THREAD
+    override val title = "Refreshing subscriptions"
 
-    override fun getDescription() = "Refreshing subscribed threads"
+    override val category = TaskCategory.THREAD
 
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Refreshing subscribed threads"
 
     override suspend fun run() {
         status = TaskStatus.RUNNING

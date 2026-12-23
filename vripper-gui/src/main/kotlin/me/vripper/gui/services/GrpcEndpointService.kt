@@ -34,6 +34,7 @@ import me.vripper.proto.LogOuterClass.Log
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
+import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -668,6 +669,15 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         return TaskEntity(
             id = task.id,
             postEntityId = task.postEntityId.takeIf { it > 0 },
+            relatedPosts = task.relatedPostsList.map { ref ->
+                TaskPostRef(
+                    postEntityId = ref.postEntityId.takeIf { it > 0 },
+                    postId = ref.postId.takeIf { it > 0 },
+                    threadId = ref.threadId.takeIf { it > 0 },
+                    url = ref.url,
+                    title = ref.title,
+                )
+            },
             name = task.name,
             taskCategory = TaskCategory.valueOf(task.category),
             description = task.description,

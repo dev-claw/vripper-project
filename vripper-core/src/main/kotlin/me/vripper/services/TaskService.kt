@@ -11,6 +11,7 @@ import me.vripper.data.repositories.TaskRepository
 import me.vripper.entities.TaskEntity
 import me.vripper.event.*
 import me.vripper.tasks.ITask
+import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
 import me.vripper.utilities.BenchmarkMetrics
 import me.vripper.utilities.DatabaseManager
@@ -22,6 +23,7 @@ import java.time.LocalDateTime
 internal class TaskService(
     private val taskRepository: TaskRepository,
     private val eventBus: EventBus,
+    private val dataAccessService: DataAccessService,
 ) {
     private var taskRunner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val log by LoggerDelegate()
@@ -39,7 +41,7 @@ internal class TaskService(
 
     fun submit(task: ITask): Job {
         val taskEntity = runCatching { register(task) }
-            .onFailure { log.error("Unable to persist task ${task.getName()}", it) }
+            .onFailure { log.error("Unable to persist task ${task.title}", it) }
             .getOrNull()
 
         return taskRunner.launch {
@@ -51,14 +53,14 @@ internal class TaskService(
             try {
                 task.run()
                 if (taskEntity != null) {
-                    runCatching { complete(taskEntity.id, task.getStatus(), task.getResult()) }
+                    runCatching { complete(taskEntity.id, task.status, task.result) }
                         .onFailure { log.error("Unable to complete task ${taskEntity.id}", it) }
                 }
             } catch (e: CancellationException) {
-                log.debug("Task {} cancelled", task.getName())
+                log.debug("Task {} cancelled", task.title)
                 throw e
             } catch (e: Exception) {
-                log.error("Task ${task.getName()} failed", e)
+                log.error("Task ${task.title} failed", e)
                 if (taskEntity != null) {
                     runCatching {
                         complete(taskEntity.id, TaskStatus.FAILURE, e.message ?: e.toString())
@@ -87,16 +89,42 @@ internal class TaskService(
     }
 
     fun register(task: ITask): TaskEntity {
+        val relatedPosts = resolveRelatedPosts(task)
         val taskEntity = TaskEntity(
-            postEntityId = task.getPostEntityId(),
-            name = task.getName(),
-            taskCategory = task.getCategory(),
-            description = task.getDescription(),
+            postEntityId = task.postEntityId ?: relatedPosts.firstNotNullOfOrNull { it.postEntityId },
+            relatedPosts = relatedPosts,
+            name = task.title,
+            taskCategory = task.category,
+            description = task.description,
         )
         val saved = DatabaseManager.writeTransaction { taskRepository.save(taskEntity) }
         log.debug("[{}] Publishing event: TaskCreateEvent for task {}", System.currentTimeMillis(), saved.id)
         eventBus.publishEvent(TaskCreateEvent(saved))
         return saved
+    }
+
+    private fun resolveRelatedPosts(task: ITask): List<TaskPostRef> {
+        return task.relatedPosts
+            .map { ref ->
+                if (ref.url.isBlank() && ref.postEntityId != null) {
+                    val post = runCatching { dataAccessService.findPostByEntityId(ref.postEntityId) }.getOrNull()
+                    if (post == null) {
+                        ref
+                    } else {
+                        ref.copy(
+                            postId = ref.postId ?: post.vgPostId,
+                            threadId = ref.threadId ?: post.vgThreadId,
+                            url = post.url,
+                            title = ref.title.ifBlank { post.postTitle },
+                        )
+                    }
+                } else {
+                    ref
+                }
+            }
+            .distinctBy {
+                it.postEntityId ?: (it.threadId to it.postId) ?: it.url
+            }
     }
 
     fun markRunning(taskId: Long) {

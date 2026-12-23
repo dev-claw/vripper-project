@@ -2,6 +2,7 @@ package me.vripper.gui.components
 
 import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
+import me.vripper.tasks.TaskCategory
 
 object Shared {
     val postsSearchInput = SimpleStringProperty("")
@@ -12,6 +13,6 @@ object Shared {
     val logsThreadIdInput = SimpleStringProperty("")
     val logsPostIdInput = SimpleStringProperty("")
     val taskQuickFilter = SimpleObjectProperty(TaskQuickFilter.ALL)
-    val taskGroupMode = SimpleObjectProperty(TaskGroupMode.NONE)
+    val taskCategoryFilter = SimpleObjectProperty<TaskCategory?>(null)
     val logQuickFilter = SimpleObjectProperty(LogQuickFilter.ALL)
 }

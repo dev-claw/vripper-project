@@ -1,6 +1,6 @@
 package me.vripper.tasks
 
-enum class TaskCategory(private val str: String) {
+enum class TaskCategory(val displayName: String) {
     METADATA("Metadata"),
     THANKS("Thanks"),
     QUEUE("Queue"),
@@ -8,5 +8,7 @@ enum class TaskCategory(private val str: String) {
     SCAN("Scan"),
     THREAD("Thread"),
     AUTOMATION("Automation"),
-    PROCESSING("Processing"),
+    PROCESSING("Processing");
+
+    override fun toString(): String = displayName
 }

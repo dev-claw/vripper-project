@@ -101,7 +101,7 @@ internal class WatcherService(
                 val job = taskService.submit(task)
                 taskJobs.add(job)
                 job.join()
-                task to task.getStatus()
+                task to task.status
             }
             val status = when {
                 results.any { it.second == TaskStatus.FAILURE } -> TaskStatus.FAILURE
@@ -110,7 +110,7 @@ internal class WatcherService(
             }
             val error = results
                 .filter { it.second == TaskStatus.FAILURE || it.second == TaskStatus.WARNING }
-                .joinToString("; ") { it.first.getResult() }
+                .joinToString("; ") { it.first.result }
                 .take(MAX_ERROR_LENGTH)
             currentState = currentState.copy(
                 lastCheckedEpochMs = System.currentTimeMillis(),

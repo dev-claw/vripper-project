@@ -25,18 +25,17 @@ internal class ThreadLookupTask(
     private val dataAccessService by inject<DataAccessService>()
     private val taskService by inject<TaskService>()
     private val threadCacheService by inject<ThreadCacheService>()
-    private var status = TaskStatus.WAITING
-    private var result = ""
+    override var status = TaskStatus.WAITING
+        private set
 
-    override fun getName() = "Looking up threads"
+    override var result = ""
+        private set
 
-    override fun getCategory() = TaskCategory.THREAD
+    override val title = "Loading threads"
 
-    override fun getDescription() = "Looking up ${uniqueThreadIdentifiers.size} thread(s)"
+    override val category = TaskCategory.THREAD
 
-    override fun getResult() = result
-
-    override fun getStatus() = status
+    override val description = "Loading ${uniqueThreadIdentifiers.size} thread(s)"
 
     override suspend fun run() {
         status = TaskStatus.RUNNING
