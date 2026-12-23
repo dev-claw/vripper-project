@@ -83,9 +83,30 @@ class VirtualGridView(private val countProvider: () -> Int) : Region() {
         scrollPane.widthProperty().addListener { _, _, _ -> requestLayout() }
     }
 
-    /** Re-invokes the binder for every visible cell (e.g. after a thumb loads). */
+    /**
+     * Re-invokes the binder for every visible cell (e.g. after a sort or when
+     * an item property changes) without discarding cell nodes.
+     */
     fun refreshVisible() {
-        active.forEach { (index, cell) -> cellBinder?.invoke(cell, index) }
+        active.forEach { (index, cell) ->
+            cell.properties["vgIndex"] = index
+            cellBinder?.invoke(cell, index)
+            val targetStyle = if (index in selected) selectedCellStyle else cellStyle
+            if (cell.style != targetStyle) {
+                cell.style = targetStyle
+            }
+        }
+    }
+
+    /**
+     * Refreshes visible cells in place and updates the scrollable height. Use
+     * this for list changes or cell size changes instead of [refreshAll] so
+     * cells are not removed from the scene graph and recreated.
+     */
+    fun refreshKeepingCells() {
+        updateContentHeight()
+        refreshVisible()
+        requestLayout()
     }
 
     fun refreshAll() {
@@ -256,12 +277,18 @@ class VirtualGridView(private val countProvider: () -> Int) : Region() {
     private fun bindCell(cell: Region, index: Int) {
         cell.properties["vgIndex"] = index
         cellBinder?.invoke(cell, index)
-        cell.style = if (index in selected) selectedCellStyle else cellStyle
+        val targetStyle = if (index in selected) selectedCellStyle else cellStyle
+        if (cell.style != targetStyle) {
+            cell.style = targetStyle
+        }
     }
 
     private fun applySelection() {
         active.forEach { (index, cell) ->
-            cell.style = if (index in selected) selectedCellStyle else cellStyle
+            val targetStyle = if (index in selected) selectedCellStyle else cellStyle
+            if (cell.style != targetStyle) {
+                cell.style = targetStyle
+            }
         }
     }
 

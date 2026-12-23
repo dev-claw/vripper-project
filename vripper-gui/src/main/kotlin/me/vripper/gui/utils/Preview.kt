@@ -11,6 +11,7 @@ import kotlinx.coroutines.*
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.fx.runLater
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicLong
 
 class Preview(val owner: Stage) {
 
@@ -20,35 +21,51 @@ class Preview(val owner: Stage) {
         content.add(hBox)
     }
 
-    val jobs = mutableListOf<Job>()
+    private val jobs = mutableListOf<Job>()
+
+    /**
+     * Incremented on every display/cleanup. Async image loads capture the
+     * generation of the request they belong to and discard their UI update if
+     * a newer request or a cleanup has happened in the meantime.
+     */
+    private val generation = AtomicLong(0)
 
 
     fun display(postEntityId: Long, images: List<String>) {
         cleanup()
+        val requestGeneration = generation.get()
+        val previews = images.filter { it.isNotBlank() }.distinct().take(MAX_PREVIEWS)
+        if (previews.isEmpty()) return
         previewPopup.show(owner)
         val indexedResults = mutableMapOf<ImageView, Int>()
-        images.forEachIndexed { index, url ->
-            coroutineScope.launch {
-                val imageView = previewLoading(postEntityId, url)
-                if (imageView != null) {
-                    if (isActive) {
-                        runLater {
-                            indexedResults[imageView] = index
-                            hBox.children.add(imageView)
-                            hBox.children.sortWith { o1, o2 ->
-                                val index1 = indexedResults[o1] ?: 0
-                                val index2 = indexedResults[o2] ?: 0
-                                index1.compareTo(index2)
-                            }
-                        }
+        previews.forEachIndexed { index, url ->
+            val job = coroutineScope.launch(start = CoroutineStart.LAZY) {
+                val imageView = previewLoading(postEntityId, url) ?: return@launch
+                runLater {
+                    if (generation.get() != requestGeneration) return@runLater
+                    indexedResults[imageView] = index
+                    hBox.children.add(imageView)
+                    hBox.children.sortWith { o1, o2 ->
+                        val index1 = indexedResults[o1] ?: 0
+                        val index2 = indexedResults[o2] ?: 0
+                        index1.compareTo(index2)
                     }
                 }
-            }.also { synchronized(this) { jobs.add(it) } }
+            }
+            synchronized(this) {
+                if (generation.get() != requestGeneration) {
+                    job.cancel()
+                } else {
+                    jobs.add(job)
+                    job.start()
+                }
+            }
         }
     }
 
     fun cleanup() {
         synchronized(this) {
+            generation.incrementAndGet()
             jobs.forEach { it.cancel() }
             jobs.clear()
         }
@@ -74,10 +91,16 @@ class Preview(val owner: Stage) {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    private companion object {
+        const val MAX_PREVIEWS = 4
     }
 }
 
@@ -94,7 +117,7 @@ fun Node.showPreviewOnHover(
         preview.cleanup()
         if (!enabledProvider()) return@setOnMouseEntered
         val (postEntityId, images) = sourceProvider() ?: return@setOnMouseEntered
-        val previews = images.filter { it.isNotBlank() }.take(4)
+        val previews = images.filter { it.isNotBlank() }.distinct().take(4)
         if (previews.isEmpty()) return@setOnMouseEntered
         preview.previewPopup.apply {
             x = event.screenX + 20
@@ -140,7 +163,7 @@ fun Node.showPostPreviewOnHover(
         val token = requestToken
         val screenX = event.screenX
         val screenY = event.screenY
-        val cached = post.previewList.filter { it.isNotBlank() }.take(4)
+        val cached = post.previewList.filter { it.isNotBlank() }.distinct().take(4)
         if (cached.isNotEmpty()) {
             preview.previewPopup.apply {
                 x = screenX + 20
@@ -150,7 +173,7 @@ fun Node.showPostPreviewOnHover(
             return@setOnMouseEntered
         }
         previewJob = scope.launch {
-            val previews = loadPreviews(post.id).filter { it.isNotBlank() }.take(4)
+            val previews = loadPreviews(post.id).filter { it.isNotBlank() }.distinct().take(4)
             if (previews.isEmpty()) return@launch
             runLater {
                 if (token == requestToken) {

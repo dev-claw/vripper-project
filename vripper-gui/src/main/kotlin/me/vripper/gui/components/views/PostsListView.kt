@@ -302,6 +302,7 @@ class PostsListView : View("Posts") {
         private var boundItem: PostModel? = null
         private var thumbnailJob: Job? = null
         private var previewsJob: Job? = null
+        private var thumbnailUrl: String? = null
 
         private val statusListener = InvalidationListener {
             boundItem?.let(::updateStatus)
@@ -442,6 +443,7 @@ class PostsListView : View("Posts") {
             thumbnailJob = null
             previewsJob?.cancel()
             previewsJob = null
+            thumbnailUrl = null
             preview.cleanup()
             boundItem?.statusProperty?.removeListener(statusListener)
             boundItem?.actionStateProperty?.removeListener(actionStateListener)
@@ -499,7 +501,7 @@ class PostsListView : View("Posts") {
             }
             previewsJob?.cancel()
             previewsJob = scope.launch {
-                val previews = loadPreviews(item.id).filter { it.isNotBlank() }.take(4)
+                val previews = loadPreviews(item.id).filter { it.isNotBlank() }.distinct().take(4)
                 if (previews.isEmpty()) return@launch
                 runLater {
                     if (boundItem === item) {
@@ -511,7 +513,13 @@ class PostsListView : View("Posts") {
         }
 
         private fun loadThumbnailImage(item: PostModel, url: String) {
+            if (boundItem === item && thumbnailUrl == url &&
+                (thumbnail.image != null || thumbnailJob?.isActive == true)
+            ) {
+                return
+            }
             thumbnailJob?.cancel()
+            thumbnailUrl = url
             thumbnailJob = scope.launch {
                 val bytes = try {
                     ImageCacheManager.load(item.id, url)
@@ -526,7 +534,7 @@ class PostsListView : View("Posts") {
                     Image(ByteArrayInputStream(bytes))
                 }
                 runLater {
-                    if (boundItem === item) {
+                    if (boundItem === item && thumbnailUrl == url) {
                         thumbnail.image = image
                         thumbnailPlaceholder.isVisible = image == null
                     }

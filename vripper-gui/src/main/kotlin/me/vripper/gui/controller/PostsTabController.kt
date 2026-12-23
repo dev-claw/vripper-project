@@ -8,8 +8,10 @@ import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
 import javafx.scene.control.SeparatorMenuItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import me.vripper.gui.components.PostsPlaceholderState
 import me.vripper.gui.components.Shared
@@ -28,6 +30,7 @@ import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import me.vripper.gui.fx.*
 
@@ -67,6 +70,9 @@ class PostsTabController : Controller() {
     private val postsById = HashMap<Long, PostModel>()
     private val pendingPostUpdates = ConcurrentHashMap<Long, Post>()
     private val postUpdateScheduled = AtomicBoolean()
+    private val previewCache = ConcurrentHashMap<Long, List<String>>()
+    private val previewRequests = ConcurrentHashMap<Long, Deferred<List<String>>>()
+    private val previewGeneration = AtomicLong()
 
     init {
         Shared.postsSearchInput.addListener { _, _, _ -> applyFilters() }
@@ -165,7 +171,11 @@ class PostsTabController : Controller() {
     fun removePostsByIds(postIds: Collection<Long>) {
         val deletedIds = postIds.toSet()
         items.items.removeIf { it.id in deletedIds }
-        deletedIds.forEach { postsById.remove(it) }
+        deletedIds.forEach {
+            postsById.remove(it)
+            previewCache.remove(it)
+            previewRequests.remove(it)
+        }
         requestSort()
         pruneSelection()
     }
@@ -233,7 +243,34 @@ class PostsTabController : Controller() {
         openViewer(post, 0, startInOverview = true)
     }
 
-    suspend fun findPreviews(postEntityId: Long): List<String> = postController.findPreviews(postEntityId)
+    suspend fun findPreviews(postEntityId: Long): List<String> {
+        previewCache[postEntityId]?.let { return it }
+        previewRequests[postEntityId]?.takeIf { it.isActive }?.let { return it.await() }
+        val generation = previewGeneration.get()
+        val deferred = coroutineScope.async {
+            val previews = postController.findPreviews(postEntityId)
+            if (previews.isNotEmpty() && previewGeneration.get() == generation) {
+                previewCache[postEntityId] = previews
+            }
+            previews
+        }
+        val request = previewRequests.compute(postEntityId) { _, existing ->
+            if (existing != null && existing.isActive) existing else deferred
+        } ?: deferred
+        if (request !== deferred) {
+            deferred.cancel()
+        }
+        deferred.invokeOnCompletion {
+            previewRequests.remove(postEntityId, deferred)
+        }
+        return request.await()
+    }
+
+    private fun clearPreviewCache() {
+        previewGeneration.incrementAndGet()
+        previewCache.clear()
+        previewRequests.clear()
+    }
 
     /**
      * Opens the viewer on the image matching the preview currently shown in the
@@ -441,6 +478,7 @@ class PostsTabController : Controller() {
                         items.items.clear()
                         postsById.clear()
                         pendingPostUpdates.clear()
+                        clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
                     }
@@ -449,6 +487,7 @@ class PostsTabController : Controller() {
                         items.items.clear()
                         postsById.clear()
                         pendingPostUpdates.clear()
+                        clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
                         placeholderState = PostsPlaceholderState.CONNECTION_FAILURE

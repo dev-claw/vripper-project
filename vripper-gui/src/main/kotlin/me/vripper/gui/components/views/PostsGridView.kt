@@ -113,15 +113,30 @@ class PostsGridView : View("Posts") {
             children.addAll(scroll, placeholder)
         }
 
-        postsController.items.addListener(ListChangeListener {
-            runLater {
-                grid.refreshAll()
-                syncSelectionFromController(requestFocus = false)
+        postsController.items.addListener(ListChangeListener { change ->
+            // SortedList fires a permutation change on every re-sort even when
+            // the order is unchanged (e.g. progress-only post updates). Only
+            // structural changes or real reorders need a grid refresh.
+            var meaningful = false
+            while (change.next()) {
+                if (change.wasAdded() || change.wasRemoved() || change.wasUpdated()) {
+                    meaningful = true
+                } else if (change.wasPermutated()) {
+                    if ((change.from until change.to).any { change.getPermutation(it) != it }) {
+                        meaningful = true
+                    }
+                }
+            }
+            if (meaningful) {
+                runLater {
+                    grid.refreshKeepingCells()
+                    syncSelectionFromController(requestFocus = false)
+                }
             }
         })
         widgetsController.currentSettings.fontSizeProperty.addListener { _, _, _ ->
             grid.cellHeight = previewHeight + captionHeightFor(widgetsController.currentSettings.fontSize)
-            grid.refreshAll()
+            grid.refreshKeepingCells()
         }
     }
 
@@ -139,7 +154,7 @@ class PostsGridView : View("Posts") {
         grid.cellWidth = tileSize
         grid.cellHeight = previewHeight + captionHeightFor(widgetsController.currentSettings.fontSize)
         tiles.forEach { it.setPreviewSize(previewWidth, previewHeight) }
-        grid.refreshAll()
+        grid.refreshKeepingCells()
     }
 
     fun syncSelectionFromController(requestFocus: Boolean = true) {
@@ -244,6 +259,7 @@ class PostsGridView : View("Posts") {
         private var post: PostModel? = null
         private var previewJob: Job? = null
         private var previewsJob: Job? = null
+        private var previewUrl: String? = null
         private val progressListener = InvalidationListener {
             post?.let { progressBar.animateProgress(it.progress) }
         }
@@ -359,7 +375,7 @@ class PostsGridView : View("Posts") {
             }
             previewsJob?.cancel()
             previewsJob = scope.launch {
-                val previews = loadPreviews(newPost.id).filter { it.isNotBlank() }.take(4)
+                val previews = loadPreviews(newPost.id).filter { it.isNotBlank() }.distinct().take(4)
                 if (previews.isEmpty()) return@launch
                 runLater {
                     if (post === newPost) {
@@ -371,7 +387,13 @@ class PostsGridView : View("Posts") {
         }
 
         private fun loadPreviewImage(newPost: PostModel, url: String) {
+            if (post === newPost && previewUrl == url &&
+                (imageView.image != null || previewJob?.isActive == true)
+            ) {
+                return
+            }
             previewJob?.cancel()
+            previewUrl = url
             previewJob = scope.launch {
                 val bytes = try {
                     ImageCacheManager.load(newPost.id, url)
@@ -386,7 +408,7 @@ class PostsGridView : View("Posts") {
                     Image(ByteArrayInputStream(bytes))
                 }
                 runLater {
-                    if (post === newPost) {
+                    if (post === newPost && previewUrl == url) {
                         imageView.image = image
                         imagePlaceholder.isVisible = image == null
                     }
@@ -399,6 +421,7 @@ class PostsGridView : View("Posts") {
             previewJob = null
             previewsJob?.cancel()
             previewsJob = null
+            previewUrl = null
             preview.cleanup()
             titleLabel.textProperty().unbind()
             detailsLabel.textProperty().unbind()

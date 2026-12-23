@@ -143,6 +143,12 @@ class PostsTableView : View("Posts") {
                             scope = coroutineScope,
                             loadPreviews = postsController::findPreviews,
                             postProvider = { cell.tableRow?.item },
+                            onPreviewsLoaded = { id, urls ->
+                                val item = cell.tableRow?.item
+                                if (item?.id == id) {
+                                    item.previewList.setAll(urls)
+                                }
+                            },
                         )
                         cell
                     }
