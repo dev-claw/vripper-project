@@ -31,6 +31,7 @@ object AppManager : KoinComponent {
     private var postActionJob: Job? = null
 
     fun start() {
+        dataAccessService.start()
         taskService.start()
         httpService.start()
         job?.cancel()
@@ -71,6 +72,8 @@ object AppManager : KoinComponent {
         postActionJob?.cancel()
         downloadService.halt()
         downloadService.stopAll()
+        downloadService.shutdown()
+        dataAccessService.shutdown()
         downloadSpeedService.halt()
         watcherService.stop()
         taskService.stop()

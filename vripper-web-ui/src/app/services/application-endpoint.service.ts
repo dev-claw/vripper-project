@@ -83,7 +83,20 @@ export class ApplicationEndpointService {
       .subscribe((e) => this.errorCount.set(JSON.parse(e.body)));
     this.rxStomp
       .watch('/topic/queue-state')
-      .subscribe((e) => this.queueState.set(JSON.parse(e.body)));
+      .subscribe((e) => {
+        const state = JSON.parse(e.body) as QueueState;
+        // Progress-only updates omit the rank list; only structural changes (start,
+        // stop, move, clear) carry it. While work is still remaining, keep the last
+        // known ranks so queue positions do not disappear during downloads. When the
+        // queue is drained (remaining === 0) the empty rank list is accepted so stale
+        // positions are cleared.
+        this.queueState.update((current) =>
+          (!state.rank || state.rank.length === 0) &&
+          state.remaining > 0
+            ? new QueueState(state.running, state.remaining, current.rank)
+            : state
+        );
+      });
     this.rxStomp
       .watch('/topic/loading')
       .subscribe((e) => this.tasksRunning.set(e.body === 'true'));

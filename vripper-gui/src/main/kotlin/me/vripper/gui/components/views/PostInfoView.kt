@@ -202,6 +202,7 @@ class PostInfoView : View() {
 
         queueUpdatesJob = coroutineScope.launch {
             postController.queueStateUpdate.collect { state ->
+                if (state.rank.isEmpty()) return@collect
                 val rank = state.rank.find { it.postEntityId == id }?.rank ?: -1L
                 runLater {
                     if (token != selectionToken) return@runLater

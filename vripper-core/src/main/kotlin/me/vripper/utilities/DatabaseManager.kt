@@ -32,6 +32,11 @@ object DatabaseManager {
     fun connect() {
         val sqliteConfig = SQLiteConfig().apply {
             setJournalMode(SQLiteConfig.JournalMode.WAL)
+            // WAL + NORMAL avoids an fsync on every commit while still being durable
+            // against application crashes (only a power loss can lose the last few
+            // transactions). Combined with the write-behind batcher this removes the
+            // per-image commit cost that dominated multi-million-image runs.
+            setSynchronous(SQLiteConfig.SynchronousMode.NORMAL)
             setBusyTimeout(BUSY_TIMEOUT_MS)
         }
         val sqliteDataSource = SQLiteDataSource(sqliteConfig).apply {

@@ -29,6 +29,7 @@ import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -64,22 +65,84 @@ internal class DataAccessService(
     private val pendingImageUpdates = ConcurrentHashMap<Long, ImageEntity>()
     private val eventFlushScheduled = AtomicBoolean()
 
+    /**
+     * Write-behind buffers for the download hot path.
+     *
+     * Every completed image used to commit its own SQLite transaction (image row + post
+     * counters), which dominates the runtime of a multi-million-image run. Instead, the
+     * latest snapshot of each dirty post/image is kept here and written in batches.
+     *
+     * Ordering rule: the map always holds the *latest* snapshot, and synchronous writers
+     * ([updatePost], [updateImage], [updateImages], [updatePosts]) take
+     * [persistenceFlushLock] and remove the entry before writing, so an older batched
+     * snapshot can never overwrite a newer synchronous write.
+     */
+    private val pendingPostPersists = ConcurrentHashMap<Long, PostEntity>()
+    private val pendingImagePersists = ConcurrentHashMap<Long, ImageEntity>()
+    private val persistenceFlushScheduled = AtomicBoolean()
+    private val persistenceFlushLock = ReentrantLock(true)
+
     private companion object {
         private const val MAX_CACHED_POSTS = 10_000L
         private const val EVENT_FLUSH_INTERVAL_MS = 100L
-        private val eventFlushExecutor: ScheduledExecutorService =
-            Executors.newSingleThreadScheduledExecutor { runnable ->
-                Thread.ofVirtual().name("event-flush").unstarted(runnable)
-            }
+
+        /** How often batched download progress is written to SQLite. */
+        private const val PERSISTENCE_FLUSH_INTERVAL_MS = 200L
     }
+
+    /**
+     * Per-instance background flushers.
+     *
+     * Keeping them out of the companion prevents a stale instance's scheduled flush from
+     * writing into a database that a newer instance has since opened (which happens in
+     * tests and during a controlled restart).
+     */
+    @Volatile
+    private var eventFlushExecutor: ScheduledExecutorService? = createEventFlushExecutor()
+
+    @Volatile
+    private var persistenceExecutor: ScheduledExecutorService? = createPersistenceExecutor()
+
+    private fun createEventFlushExecutor(): ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread.ofVirtual().name("event-flush").unstarted(runnable)
+        }
+
+    private fun createPersistenceExecutor(): ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread.ofVirtual().name("persistence-flush").unstarted(runnable)
+        }
 
     private val postEntityIdCache: LoadingCache<Long, PostEntity> =
         Caffeine.newBuilder()
             .expireAfterAccess(5, TimeUnit.MINUTES)
             .maximumSize(MAX_CACHED_POSTS)
-            .build { id ->
-                readTransaction { postRepository.findById(id) }
-            }
+            .build { id -> loadPost(id) }
+
+    /**
+     * Loads a post row for [postEntityIdCache].
+     *
+     * The download hot path mutates the counters (`done`, `downloaded`) of the cached
+     * instance in memory and persists them through the write-behind buffer, so SQLite can
+     * be one flush interval behind. Reading the row directly on a cache miss therefore
+     * returns stale counters, and the next `done++` would be based on that stale value.
+     * With more posts than [MAX_CACHED_POSTS] this happens constantly: `restartAll()`
+     * caches 20,000 posts, half of them are evicted immediately, and posts whose images
+     * download concurrently used to end up STOPPED with `done < total` even though every
+     * image was FINISHED (a permanently stuck queue).
+     *
+     * The dirty-snapshot map always holds the newest state of a post with unflushed
+     * progress, and [persistenceFlushLock] makes an in-flight batch visible, so together
+     * they are authoritative. The lock order matches every other writer
+     * ([persistenceFlushLock] before [postUpdateLock]); the cache loader is never invoked
+     * while holding [postUpdateLock].
+     */
+    private fun loadPost(postEntityId: Long): PostEntity? {
+        persistenceFlushLock.withLock {
+            pendingPostPersists[postEntityId]?.let { return it.copy() }
+            return readTransaction { postRepository.findById(postEntityId) }
+        }
+    }
 
     private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T {
         if (!BenchmarkMetrics.enabled) {
@@ -147,7 +210,16 @@ internal class DataAccessService(
         if (!eventFlushScheduled.compareAndSet(false, true)) {
             return
         }
-        eventFlushExecutor.schedule(::flushPendingEvents, EVENT_FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        val executor = eventFlushExecutor
+        if (executor == null) {
+            eventFlushScheduled.set(false)
+            return
+        }
+        try {
+            executor.schedule(::flushPendingEvents, EVENT_FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            eventFlushScheduled.set(false)
+        }
     }
 
     @Synchronized
@@ -179,38 +251,164 @@ internal class DataAccessService(
         return drained
     }
 
-    internal fun flushEventsNow() {
-        flushPendingEvents()
-    }
+    // ---------------------------------------------------------------------------------
+    // Write-behind persistence
+    // ---------------------------------------------------------------------------------
 
-    fun updatePosts(postEntities: List<PostEntity>) {
-        withPostUpdateLock {
-            writeTransaction { persistPosts(postEntities) }
-            notifyPostsUpdated(postEntities)
+    private fun schedulePersistenceFlush() {
+        if (!persistenceFlushScheduled.compareAndSet(false, true)) {
+            return
+        }
+        val executor = persistenceExecutor
+        if (executor == null) {
+            persistenceFlushScheduled.set(false)
+            return
+        }
+        try {
+            executor.schedule(::flushPersistence, PERSISTENCE_FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            persistenceFlushScheduled.set(false)
         }
     }
 
-    suspend fun updatePostsAsync(postEntities: List<PostEntity>) {
-        withContext(Dispatchers.IO) {
+    /**
+     * Writes every dirty post/image snapshot in a single transaction (per chunk, see
+     * [persistPosts]/[persistImages]). Draining happens under [postUpdateLock] so a
+     * concurrent [updatePostAndImage] cannot be split between the drain and the write.
+     */
+    private fun flushPersistence() {
+        persistenceFlushScheduled.set(false)
+        persistenceFlushLock.withLock {
             withPostUpdateLock {
+                val posts = drain(pendingPostPersists)
+                val images = drain(pendingImagePersists)
+                if (posts.isEmpty() && images.isEmpty()) {
+                    return@withPostUpdateLock
+                }
+                try {
+                    writeTransaction {
+                        if (posts.isNotEmpty()) {
+                            persistPosts(posts)
+                        }
+                        if (images.isNotEmpty()) {
+                            persistImages(images)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Keep the snapshots so the next flush retries instead of losing
+                    // completed-download progress.
+                    posts.forEach { pendingPostPersists.putIfAbsent(it.id, it) }
+                    images.forEach { pendingImagePersists.putIfAbsent(it.id, it) }
+                    log.error(
+                        "Unable to persist {} post(s) / {} image(s); retrying on the next flush",
+                        posts.size,
+                        images.size,
+                        e
+                    )
+                }
+            }
+        }
+        if (pendingPostPersists.isNotEmpty() || pendingImagePersists.isNotEmpty()) {
+            schedulePersistenceFlush()
+        }
+    }
+
+    /**
+     * Flushes batched download progress synchronously. Call this before reading post or
+     * image rows that may have pending in-memory updates (terminal states, restarts,
+     * shutdown, tests).
+     */
+    internal fun flushPersistenceNow() {
+        flushPersistence()
+    }
+
+    internal fun flushEventsNow() {
+        // Tests and shutdown paths expect "flush" to make all in-memory state observable,
+        // including the write-behind buffers.
+        flushPersistence()
+        flushPendingEvents()
+    }
+
+    /**
+     * (Re)creates the background flushers if [shutdown] stopped them. Idempotent; called
+     * from `AppManager.start()` because a session switch stops and restarts in the same
+     * process.
+     */
+    internal fun start() {
+        synchronized(this) {
+            if (eventFlushExecutor == null) {
+                eventFlushExecutor = createEventFlushExecutor()
+            }
+            if (persistenceExecutor == null) {
+                persistenceExecutor = createPersistenceExecutor()
+            }
+        }
+    }
+
+    /**
+     * Flushes pending persistence/events and stops the background flushers. Call this
+     * before closing the database (or ending a session) so no delayed flush can write
+     * into a database that has already been replaced or closed. [start] re-creates the
+     * executors for an in-process restart.
+     */
+    internal fun shutdown() {
+        synchronized(this) {
+            runCatching { flushPersistence() }
+            runCatching { flushPendingEvents() }
+            eventFlushScheduled.set(false)
+            persistenceFlushScheduled.set(false)
+            eventFlushExecutor?.shutdownNow()
+            eventFlushExecutor = null
+            persistenceExecutor?.shutdownNow()
+            persistenceExecutor = null
+        }
+    }
+
+    private fun clearPendingPersistence(postEntityIds: Set<Long>) {
+        postEntityIds.forEach { pendingPostPersists.remove(it) }
+        pendingImagePersists.entries.removeIf { it.value.postEntityId in postEntityIds }
+    }
+
+    fun updatePosts(postEntities: List<PostEntity>) {
+        persistenceFlushLock.withLock {
+            withPostUpdateLock {
+                postEntities.forEach { pendingPostPersists.remove(it.id) }
                 writeTransaction { persistPosts(postEntities) }
                 notifyPostsUpdated(postEntities)
             }
         }
     }
 
+    suspend fun updatePostsAsync(postEntities: List<PostEntity>) {
+        withContext(Dispatchers.IO) {
+            persistenceFlushLock.withLock {
+                withPostUpdateLock {
+                    postEntities.forEach { pendingPostPersists.remove(it.id) }
+                    writeTransaction { persistPosts(postEntities) }
+                    notifyPostsUpdated(postEntities)
+                }
+            }
+        }
+    }
+
     fun updatePost(postEntity: PostEntity) {
-        withPostUpdateLock {
-            writeTransaction { postRepository.update(postEntity) }
-            notifyPostsUpdated(listOf(postEntity))
+        persistenceFlushLock.withLock {
+            withPostUpdateLock {
+                pendingPostPersists.remove(postEntity.id)
+                writeTransaction { postRepository.update(postEntity) }
+                notifyPostsUpdated(listOf(postEntity))
+            }
         }
     }
 
     suspend fun updatePostAsync(postEntity: PostEntity) {
         withContext(Dispatchers.IO) {
-            withPostUpdateLock {
-                writeTransaction { postRepository.update(postEntity) }
-                notifyPostsUpdated(listOf(postEntity))
+            persistenceFlushLock.withLock {
+                withPostUpdateLock {
+                    pendingPostPersists.remove(postEntity.id)
+                    writeTransaction { postRepository.update(postEntity) }
+                    notifyPostsUpdated(listOf(postEntity))
+                }
             }
         }
     }
@@ -282,12 +480,20 @@ internal class DataAccessService(
     }
 
     fun updateImages(imageEntities: List<ImageEntity>) {
-        writeTransaction { persistImages(imageEntities) }
+        persistenceFlushLock.withLock {
+            imageEntities.forEach { pendingImagePersists.remove(it.id) }
+            writeTransaction { persistImages(imageEntities) }
+        }
         notifyImagesUpdated(imageEntities)
     }
 
     suspend fun updateImagesAsync(imageEntities: List<ImageEntity>) {
-        writeTransactionAsync { persistImages(imageEntities) }
+        withContext(Dispatchers.IO) {
+            persistenceFlushLock.withLock {
+                imageEntities.forEach { pendingImagePersists.remove(it.id) }
+                writeTransaction { persistImages(imageEntities) }
+            }
+        }
         notifyImagesUpdated(imageEntities)
     }
 
@@ -295,17 +501,21 @@ internal class DataAccessService(
         if (postEntities.isEmpty() && imageEntities.isEmpty()) {
             return
         }
-        withPostUpdateLock {
-            writeTransaction {
+        persistenceFlushLock.withLock {
+            withPostUpdateLock {
+                postEntities.forEach { pendingPostPersists.remove(it.id) }
+                imageEntities.forEach { pendingImagePersists.remove(it.id) }
+                writeTransaction {
+                    if (postEntities.isNotEmpty()) {
+                        persistPosts(postEntities)
+                    }
+                    if (imageEntities.isNotEmpty()) {
+                        persistImages(imageEntities)
+                    }
+                }
                 if (postEntities.isNotEmpty()) {
-                    persistPosts(postEntities)
+                    notifyPostsUpdated(postEntities)
                 }
-                if (imageEntities.isNotEmpty()) {
-                    persistImages(imageEntities)
-                }
-            }
-            if (postEntities.isNotEmpty()) {
-                notifyPostsUpdated(postEntities)
             }
         }
         if (imageEntities.isNotEmpty()) {
@@ -313,15 +523,22 @@ internal class DataAccessService(
         }
     }
 
+    /**
+     * Batched post+image update used by the download hot path.
+     *
+     * The snapshots are written by the write-behind flusher (every
+     * [PERSISTENCE_FLUSH_INTERVAL_MS]) instead of committing one SQLite transaction per
+     * downloaded image. Callers that need the row on disk immediately must use
+     * [flushPersistenceNow].
+     */
     fun updatePostAndImage(postEntity: PostEntity, imageEntity: ImageEntity) {
         withPostUpdateLock {
-            writeTransaction {
-                postRepository.update(postEntity)
-                imageRepository.update(imageEntity)
-            }
-            notifyPostsUpdated(listOf(postEntity))
+            pendingPostPersists[postEntity.id] = postEntity.copy()
+            pendingImagePersists[imageEntity.id] = imageEntity.copy()
         }
+        notifyPostsUpdated(listOf(postEntity))
         notifyImagesUpdated(listOf(imageEntity))
+        schedulePersistenceFlush()
     }
 
     fun updatePostQueueStatuses(statuses: Map<Long, Status>) {
@@ -341,31 +558,43 @@ internal class DataAccessService(
             if (changedStatuses.isEmpty()) {
                 return@withPostUpdateLock
             }
-            val (updatedPosts, cacheEntries) = writeTransaction {
-                val posts = postRepository.findByIds(changedStatuses.keys.toList())
-                val changedById = posts
-                    .filter { post -> post.status == Status.PENDING || post.status == Status.DOWNLOADING }
-                    .filter { post -> changedStatuses[post.id] != post.status }
-                    .associate { post -> post.id to post.copy(status = changedStatuses.getValue(post.id)) }
+            writeTransaction {
                 changedStatuses.entries.groupBy { it.value }.forEach { (status, entries) ->
                     postRepository.updateQueueStatusesIfActive(entries.map { it.key }, status)
                 }
-                changedById.values.toList() to posts.map { post -> changedById[post.id] ?: post }
             }
-            // Refresh the cache from the rows read in the transaction instead of
-            // evicting every active post (which forced a database round-trip per read).
-            cacheEntries.forEach { postEntityIdCache.put(it.id, it) }
-            if (updatedPosts.isNotEmpty()) {
-                updatedPosts.forEach { pendingPostUpdates[it.id] = it.copy() }
-                scheduleEventFlush()
+            // Never reload these rows into the cache here. A post may have batched progress
+            // (done/downloaded counters) that is not on disk yet, and replacing the cached
+            // instance would silently drop those counters. Active posts are already cached,
+            // so update their status in place and keep the write-behind snapshot aligned.
+            changedStatuses.forEach { (postEntityId, status) ->
+                // The dirty snapshot must be aligned even when the post is not cached
+                // (large libraries evict entries): otherwise the next flush would write the
+                // old status back over the row we just updated.
+                pendingPostPersists.computeIfPresent(postEntityId) { _, snapshot ->
+                    if (snapshot.status == Status.PENDING || snapshot.status == Status.DOWNLOADING) {
+                        snapshot.copy(status = status)
+                    } else {
+                        snapshot
+                    }
+                }
+                val cached = postEntityIdCache.getIfPresent(postEntityId) ?: return@forEach
+                if (cached.status == Status.PENDING || cached.status == Status.DOWNLOADING) {
+                    cached.status = status
+                    pendingPostUpdates[postEntityId] = cached.copy()
+                }
             }
+            scheduleEventFlush()
         }
     }
 
     fun updateImage(imageEntity: ImageEntity, persist: Boolean = true) {
         if (persist) {
-            writeTransaction {
-                imageRepository.update(imageEntity)
+            persistenceFlushLock.withLock {
+                pendingImagePersists.remove(imageEntity.id)
+                writeTransaction {
+                    imageRepository.update(imageEntity)
+                }
             }
         }
         notifyImagesUpdated(listOf(imageEntity))
@@ -373,7 +602,12 @@ internal class DataAccessService(
 
     suspend fun updateImageAsync(imageEntity: ImageEntity, persist: Boolean = true) {
         if (persist) {
-            writeTransactionAsync { imageRepository.update(imageEntity) }
+            withContext(Dispatchers.IO) {
+                persistenceFlushLock.withLock {
+                    pendingImagePersists.remove(imageEntity.id)
+                    writeTransaction { imageRepository.update(imageEntity) }
+                }
+            }
         }
         notifyImagesUpdated(listOf(imageEntity))
     }
@@ -480,21 +714,25 @@ internal class DataAccessService(
     }
 
     fun finishPost(id: Long, automatic: Boolean = false) {
+        // The cached instance is authoritative: the download hot path mutates its counters
+        // in memory and the write-behind buffer lags behind (see loadPost()). Reading the
+        // row here would classify a fully downloaded post from stale counters.
         val post = findPostByEntityId(id)
+        val errorCount = countErrorsByPostEntityId(id)
         when {
-            countErrorsByPostEntityId(id) > 0 -> {
+            errorCount > 0 -> {
                 post.status = Status.ERROR
-                updatePost(post)
+                persistPostWithPendingImages(post)
             }
 
             post.done < post.total -> {
                 post.status = Status.STOPPED
-                updatePost(post)
+                persistPostWithPendingImages(post)
             }
 
             else -> {
                 post.status = Status.FINISHED
-                updatePost(post)
+                persistPostWithPendingImages(post)
                 val automation = settingsService.settings.automationSettings
                 when {
                     automation.isActive() || automation.hasPostProcessing() -> eventBus.publishEvent(PostCompletedEvent(post.id))
@@ -504,11 +742,91 @@ internal class DataAccessService(
         }
     }
 
+    /**
+     * Writes a post row together with the not-yet-flushed snapshots of its images in one
+     * transaction.
+     *
+     * When a post reaches a terminal state we must persist its final image rows as well,
+     * otherwise a crash could leave a FINISHED post with PENDING image rows. Flushing the
+     * whole buffer here would instead commit one transaction per post (and race with other
+     * posts' progress), so only this post's snapshots are drained.
+     */
+    private fun persistPostWithPendingImages(postEntity: PostEntity) {
+        persistenceFlushLock.withLock {
+            withPostUpdateLock {
+                pendingPostPersists.remove(postEntity.id)
+                val images = pendingImagePersists.values.filter { it.postEntityId == postEntity.id }
+                images.forEach { pendingImagePersists.remove(it.id) }
+                writeTransaction {
+                    postRepository.update(postEntity)
+                    if (images.isNotEmpty()) {
+                        imageRepository.update(images)
+                    }
+                }
+                notifyPostsUpdated(listOf(postEntity))
+                if (images.isNotEmpty()) {
+                    notifyImagesUpdated(images)
+                }
+            }
+        }
+    }
+
+    /**
+     * Batched equivalent of [finishPost] for operations that affect many posts at once
+     * (Stop All, multi-select stop). It performs a constant number of queries instead of
+     * one read + one write transaction per post, which is what made stopping 20,000 posts
+     * take several seconds.
+     */
+    fun finishPosts(postEntityIds: List<Long>, automatic: Boolean = false) {
+        if (postEntityIds.isEmpty()) {
+            return
+        }
+        flushPersistenceNow()
+        val posts = readTransaction { postRepository.findByIds(postEntityIds.distinct()) }
+            .filter { it.status != Status.FINISHED }
+        if (posts.isEmpty()) {
+            return
+        }
+        val errorCounts = readTransaction { imageRepository.countErrorsByPostEntityIds(posts.map { it.id }) }
+        val finished = ArrayList<PostEntity>()
+        posts.forEach { post ->
+            when {
+                (errorCounts[post.id] ?: 0) > 0 -> post.status = Status.ERROR
+                post.done < post.total -> post.status = Status.STOPPED
+                else -> {
+                    post.status = Status.FINISHED
+                    finished.add(post)
+                }
+            }
+        }
+        persistenceFlushLock.withLock {
+            withPostUpdateLock {
+                posts.forEach { pendingPostPersists.remove(it.id) }
+                writeTransaction { persistPosts(posts) }
+                posts.forEach { postEntityIdCache.put(it.id, it) }
+                posts.forEach { pendingPostUpdates[it.id] = it.copy() }
+                scheduleEventFlush()
+            }
+        }
+        val automation = settingsService.settings.automationSettings
+        finished.forEach { post ->
+            when {
+                automation.isActive() || automation.hasPostProcessing() ->
+                    eventBus.publishEvent(PostCompletedEvent(post.id))
+
+                settingsService.settings.downloadSettings.clearCompleted && automatic ->
+                    remove(listOf(post.id))
+            }
+        }
+    }
+
     fun countErrorsByPostEntityId(postEntityId: Long): Int {
         return readTransaction { imageRepository.countByPostEntityIdAndIsError(postEntityId) }
     }
 
     private fun remove(postEntityIds: List<Long>, deleteImages: Boolean = false) {
+        // Make sure no batched snapshot can resurrect rows after they are deleted.
+        flushPersistenceNow()
         if (deleteImages) {
             deletePostImages(postEntityIds)
         }
@@ -521,6 +839,7 @@ internal class DataAccessService(
         postEntityIdCache.invalidateAll(postEntityIds)
         synchronized(this) {
             val deletedIds = postEntityIds.toSet()
+            clearPendingPersistence(deletedIds)
             deletedIds.forEach { pendingPostUpdates.remove(it) }
             pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIds }
             log.debug("[{}] Publishing event: PostDeleteEvent for {} posts", System.currentTimeMillis(), postEntityIds.size)
@@ -531,6 +850,7 @@ internal class DataAccessService(
     }
 
     private suspend fun removeAsync(postEntityIds: List<Long>, deleteImages: Boolean = false) {
+        flushPersistenceNow()
         if (deleteImages) {
             deletePostImages(postEntityIds)
         }
@@ -543,6 +863,7 @@ internal class DataAccessService(
         postEntityIdCache.invalidateAll(postEntityIds)
         synchronized(this) {
             val deletedIds = postEntityIds.toSet()
+            clearPendingPersistence(deletedIds)
             deletedIds.forEach { pendingPostUpdates.remove(it) }
             pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIds }
             log.debug("[{}] Publishing event: PostDeleteEvent for {} posts", System.currentTimeMillis(), postEntityIds.size)
@@ -696,6 +1017,17 @@ internal class DataAccessService(
         writeTransaction { imageRepository.stopByPostEntityIdAndIsNotCompleted(postEntityId) }
     }
 
+    /**
+     * Stops every unfinished image belonging to the given posts in one (chunked) update.
+     * Used by multi-post stop so the operation does not issue one transaction per post.
+     */
+    fun stopImagesByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>) {
+        if (postEntityIds.isEmpty()) {
+            return
+        }
+        writeTransaction { imageRepository.stopByPostEntityIdsAndIsNotCompleted(postEntityIds) }
+    }
+
     suspend fun stopImagesByPostEntityIdAndIsNotCompletedAsync(postEntityId: Long) {
         writeTransactionAsync { imageRepository.stopByPostEntityIdAndIsNotCompleted(postEntityId) }
     }
@@ -777,7 +1109,10 @@ internal class DataAccessService(
 
     suspend fun findPostByEntityIdAsync(id: Long): PostEntity {
         postEntityIdCache.getIfPresent(id)?.let { return it }
-        val post = dbQuery { postRepository.findById(id) }
+        // Same loader as the cache: consult the write-behind buffer before SQLite so a
+        // cache miss here cannot put a row with lagging counters into the cache and
+        // overwrite the authoritative in-memory progress (see loadPost).
+        val post = withContext(Dispatchers.IO) { loadPost(id) }
             ?: throw NoSuchElementException("Post with id = $id does not exist")
         postEntityIdCache.put(id, post)
         return post

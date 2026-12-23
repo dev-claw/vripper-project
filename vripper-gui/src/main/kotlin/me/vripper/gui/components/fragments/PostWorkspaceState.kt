@@ -129,6 +129,7 @@ class PostWorkspaceState(
 
         jobs += scope.launch {
             postController.queueStateUpdate.collect { state ->
+                if (state.rank.isEmpty()) return@collect
                 val rank = state.rank.find { it.postEntityId == postEntityId }?.rank ?: -1L
                 runLater { postModel.get()?.order = rank }
             }

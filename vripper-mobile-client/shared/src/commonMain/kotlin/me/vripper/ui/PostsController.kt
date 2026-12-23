@@ -148,7 +148,19 @@ class PostsController(
         scope.observeStream(api::onUpdateMetadata, ::applyMetadata, ::streamError)
         scope.observeStream(
             api::onQueueStateUpdate,
-            onValue = { state -> _queueState.value = state },
+            onValue = { state ->
+                // Progress-only updates omit the rank list; only structural changes carry
+                // it. Keep the last known ranks while work remains so list ordering and
+                // rank badges stay stable during downloads; accept the empty list once the
+                // queue is drained so stale ranks are cleared.
+                _queueState.update { current ->
+                    if (state.ranks.isEmpty() && state.remaining > 0) {
+                        current.copy(running = state.running, remaining = state.remaining)
+                    } else {
+                        state
+                    }
+                }
+            },
         )
     }
 

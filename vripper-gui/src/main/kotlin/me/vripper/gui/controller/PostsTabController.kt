@@ -502,6 +502,9 @@ class PostsTabController : Controller() {
                 postModel.progress = postController.progress(post.total, post.done)
                 postModel.path = post.getDownloadFolder()
                 postModel.folderName = post.folderName
+                if (post.status != Status.PENDING && post.status != Status.DOWNLOADING) {
+                    postModel.order = -1
+                }
             }
             // SortedList only re-sorts on structural changes or an explicit
             // sort request. The properties above (progress, status, total...)
@@ -516,6 +519,11 @@ class PostsTabController : Controller() {
     }
 
     private fun updateQueueState(queueState: QueueState) {
+        // Progress-only queue events omit the rank list. Queue rank changes only
+        // arrive on explicit queue operations (start/stop/move) and session load.
+        if (queueState.rank.isEmpty()) {
+            return
+        }
         val ranksByPostId = queueState.rank.associate { it.postEntityId to it.rank }
         var orderChanged = false
         items.items.forEach { post ->

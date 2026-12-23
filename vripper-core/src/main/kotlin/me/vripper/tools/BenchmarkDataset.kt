@@ -50,6 +50,7 @@ private const val DEFAULT_LIVE_ADD_AFTER_SECONDS = 2
 private const val DEFAULT_SEED_BATCH_SIZE = 1_000
 private const val POLL_INTERVAL_MS = 250L
 private const val PROGRESS_INTERVAL_NANOS = 5_000_000_000L
+private const val SEED_CHUNK_SIZE = 250
 
 private val log = LoggerFactory.getLogger("BenchmarkDataset")
 
@@ -169,10 +170,13 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
             (existingPosts.maxOfOrNull { it.vgPostId } ?: 0L) + 1
         )
         val seedStartedAt = System.nanoTime()
-        val savedPosts = seedPosts(
-            dataAccessService,
-            buildPostItems(postIdBase, options, fakeHost),
-            options.seedBatchSize,
+        val savedPosts = seedPostsInChunks(
+            dataAccessService = dataAccessService,
+            postIdBase = postIdBase,
+            postStartIndex = 0,
+            postCount = options.posts,
+            options = options,
+            fakeHost = fakeHost,
         )
         val seedDuration = System.nanoTime() - seedStartedAt
         val imageCount = savedPosts.sumOf { it.total }
@@ -247,16 +251,13 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
                     completedAtNanos = System.nanoTime()
                 } else {
                     val addStartedAt = System.nanoTime()
-                    val addedPosts = seedPosts(
-                        dataAccessService,
-                        buildPostItems(
-                            postIdBase = postIdBase + options.posts,
-                            options = options,
-                            fakeHost = fakeHost,
-                            postCount = liveAddCount,
-                            indexOffset = options.posts,
-                        ),
-                        options.seedBatchSize,
+                    val addedPosts = seedPostsInChunks(
+                        dataAccessService = dataAccessService,
+                        postIdBase = postIdBase,
+                        postStartIndex = options.posts,
+                        postCount = liveAddCount,
+                        options = options,
+                        fakeHost = fakeHost,
                     )
                     liveAddSeedDurationNanos = System.nanoTime() - addStartedAt
                     liveAddedPosts = addedPosts.size
@@ -469,6 +470,31 @@ private fun applySettings(settingsService: SettingsService, options: Options, do
     }
 }
 
+private fun seedPostsInChunks(
+    dataAccessService: DataAccessService,
+    postIdBase: Long,
+    postStartIndex: Int,
+    postCount: Int,
+    options: Options,
+    fakeHost: FakeHost,
+): List<PostEntity> {
+    val saved = ArrayList<PostEntity>(postCount)
+    var offset = 0
+    while (offset < postCount) {
+        val chunkCount = minOf(SEED_CHUNK_SIZE, postCount - offset)
+        val postItems = buildPostItems(
+            postIdBase = postIdBase,
+            postStartIndex = postStartIndex + offset,
+            postCount = chunkCount,
+            options = options,
+            fakeHost = fakeHost,
+        )
+        saved += seedPosts(dataAccessService, postItems, options.seedBatchSize)
+        offset += chunkCount
+    }
+    return saved
+}
+
 private fun seedPosts(
     dataAccessService: DataAccessService,
     postItems: List<PostItem>,
@@ -486,14 +512,15 @@ private fun seedPosts(
 
 private fun buildPostItems(
     postIdBase: Long,
+    postStartIndex: Int,
+    postCount: Int,
     options: Options,
     fakeHost: FakeHost,
-    postCount: Int = options.posts,
-    indexOffset: Int = 0,
 ): List<PostItem> {
-    return (0 until postCount).map { postIndex ->
+    return (0 until postCount).map { offset ->
+        val postIndex = postStartIndex + offset
         val postId = postIdBase + postIndex
-        val number = indexOffset + postIndex + 1
+        val number = postIndex + 1
         val title = "Benchmark post $number"
         val images = (0 until options.imagesPerPost).map { imageIndex ->
             val imageName = String.format("%04d.png", imageIndex + 1)

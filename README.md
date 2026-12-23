@@ -24,6 +24,7 @@ A cross-platform gallery ripper for [vipergirls.to](https://vipergirls.to).
   - [Thread Library and Subscriptions](#thread-library-and-subscriptions)
   - [Incremental Refresh](#incremental-refresh)
 - [Build from Source](#build-from-source)
+- [Scaling to large libraries](docs/scalability.md)
 - [Donation](#donation)
 
 ## Supported Image Hosts

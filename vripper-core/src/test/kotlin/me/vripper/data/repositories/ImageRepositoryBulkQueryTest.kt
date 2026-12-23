@@ -110,4 +110,48 @@ class ImageRepositoryBulkQueryTest {
             assertEquals(postIds.toSet(), images.map { it.postEntityId }.toSet())
         }
     }
+
+    @Test
+    fun `bulk error count groups errors by post`() {
+        connect()
+        transaction {
+            SchemaUtils.create(ImageTable)
+            insertImage(postEntityId = 10, status = Status.ERROR, index = 0)
+            insertImage(postEntityId = 10, status = Status.ERROR, index = 1)
+            insertImage(postEntityId = 10, status = Status.FINISHED, index = 2)
+            insertImage(postEntityId = 20, status = Status.FINISHED)
+            insertImage(postEntityId = 30, status = Status.ERROR)
+
+            val repository = ImageRepositoryImpl()
+
+            assertEquals(
+                mapOf(10L to 2, 30L to 1),
+                repository.countErrorsByPostEntityIds(listOf(10, 20, 30)),
+            )
+            assertEquals(emptyMap<Long, Int>(), repository.countErrorsByPostEntityIds(emptyList()))
+        }
+    }
+
+    @Test
+    fun `bulk stop only touches unfinished images of the requested posts`() {
+        connect()
+        transaction {
+            SchemaUtils.create(ImageTable)
+            insertImage(postEntityId = 10, status = Status.PENDING, index = 0)
+            insertImage(postEntityId = 10, status = Status.FINISHED, index = 1)
+            insertImage(postEntityId = 20, status = Status.DOWNLOADING, index = 0)
+            insertImage(postEntityId = 30, status = Status.PENDING, index = 0)
+
+            val repository = ImageRepositoryImpl()
+
+            assertEquals(2, repository.stopByPostEntityIdsAndIsNotCompleted(listOf(10, 20)))
+            assertEquals(
+                setOf(Status.STOPPED, Status.FINISHED),
+                repository.findByPostEntityId(10).map { it.status }.toSet(),
+            )
+            assertEquals(listOf(Status.STOPPED), repository.findByPostEntityId(20).map { it.status })
+            assertEquals(listOf(Status.PENDING), repository.findByPostEntityId(30).map { it.status })
+            assertEquals(0, repository.stopByPostEntityIdsAndIsNotCompleted(emptyList()))
+        }
+    }
 }
