@@ -1,5 +1,24 @@
 # Changelog
 
+## [7.4.0](https://github.com/dev-claw/vripper-project/compare/7.3.1...7.4.0) (2026-12-23)
+
+
+### Features
+
+* **connection:** refactor proxy settings to support multiple proxy types ([7ba289a](https://github.com/dev-claw/vripper-project/commit/7ba289aab88678778e3365b61bf4a6c041afeaea))
+* **core:** implement rate limiting logic with exception handling ([c259daa](https://github.com/dev-claw/vripper-project/commit/c259daa644909a297238598080634c4d59e8cdbe))
+* **grid:** optimize cell refresh logic and improve preview handling ([c3b4631](https://github.com/dev-claw/vripper-project/commit/c3b4631e25508dc88a9707ea8c3b873d46521974))
+* **settings:** add option to use lowercase file extensions for downloaded images ([dfd1cb0](https://github.com/dev-claw/vripper-project/commit/dfd1cb0da860ad8170148cd66fa11107022dcf8a))
+* **task:** add related posts support in task entity and repository ([b985dfa](https://github.com/dev-claw/vripper-project/commit/b985dfa0434051e8298465038f828c2237368f52))
+* **tasks:** add SharedSecurityToken for managing security tokens in thanks requests ([5892925](https://github.com/dev-claw/vripper-project/commit/5892925f9b76876528c162b1e5eb4717147b5c91))
+
+
+### Bug Fixes
+
+* **core:** enhance performance ([e82c9f0](https://github.com/dev-claw/vripper-project/commit/e82c9f0dd743f07fb3e74e003ef5574c4298c994))
+* **core:** performance issue ([85411a0](https://github.com/dev-claw/vripper-project/commit/85411a0e8455047ea52a9fa9778fe00f6c14f93f))
+* **security:** set default admin credentials for Web UI login ([d95b37d](https://github.com/dev-claw/vripper-project/commit/d95b37da4c735b82f7fbb0f4dbfdbe3d0feccfab))
+
 ## [7.3.1](https://github.com/dev-claw/vripper-project/compare/7.3.0...7.3.1) (2026-12-19)
 
 
