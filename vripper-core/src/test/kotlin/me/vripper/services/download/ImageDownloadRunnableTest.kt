@@ -1,7 +1,6 @@
 package me.vripper.services.download
 
 import me.vripper.entities.ImageEntity
-import me.vripper.entities.PostEntity
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
 import me.vripper.host.ImageMimeType
@@ -79,35 +78,14 @@ class ImageDownloadRunnableTest {
     }
 
     private fun runnable(settings: Settings = Settings()) = ImageDownloadRunnable(
-        DownloadTask(
-            image = ImageEntity(
-                url = "https://example.com/image.jpg",
-                thumbUrl = "https://example.com/image-thumb.jpg",
-                host = 1,
-                index = 0,
-                postEntityId = 1,
-            ),
-            post = PostEntity(
-                postTitle = "post",
-                threadTitle = "thread",
-                forum = "forum",
-                url = "https://example.com/thread/1",
-                token = "token",
-                vgPostId = 1,
-                vgThreadId = 1,
-                total = 1,
-                hosts = setOf("1"),
-                downloadDirectory = tempDir.toString(),
-                folderName = "folder",
-            ),
-            settings = settings,
-            generation = 1L,
+        ImageEntity(
+            url = "https://example.com/image.jpg",
+            thumbUrl = "https://example.com/image-thumb.jpg",
+            host = 1,
+            index = 0,
+            postEntityId = 1,
         ),
-        object : ImageDownloadReporter {
-            override fun onSize(image: ImageEntity) = Unit
-            override fun onProgress(image: ImageEntity) = Unit
-            override fun onFinished(image: ImageEntity) = Unit
-        },
+        settings,
     )
 
     private fun rename(runnable: ImageDownloadRunnable, downloadDirectory: Path, stagingPath: Path): String {

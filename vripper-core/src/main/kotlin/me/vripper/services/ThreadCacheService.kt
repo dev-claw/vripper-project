@@ -4,17 +4,10 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.LoadingCache
 import me.vripper.entities.ThreadEntity
 import me.vripper.vgapi.ThreadItem
-import me.vripper.vgapi.VgApiParserFactory
-import org.koin.core.context.GlobalContext
+import me.vripper.vgapi.ThreadLookupAPIParser
 import java.util.concurrent.TimeUnit
 
-internal class ThreadCacheService(
-    val dataAccessService: DataAccessService,
-    private val parserFactory: VgApiParserFactory? = null,
-) {
-    private fun parsers(): VgApiParserFactory =
-        parserFactory ?: runCatching { GlobalContext.get().get<VgApiParserFactory>() }.getOrNull()
-            ?: error("VgApiParserFactory is not configured")
+internal class ThreadCacheService(val dataAccessService: DataAccessService) {
 
     private val cache: LoadingCache<ThreadCacheKey, ThreadItem> =
         Caffeine.newBuilder()
@@ -36,7 +29,7 @@ internal class ThreadCacheService(
     }
 
     fun loadSince(threadId: Long, siteProxy: String, since: Long): ThreadItem {
-        val result = parsers().threadLookup(siteProxy, threadId, since).parse()
+        val result = ThreadLookupAPIParser(siteProxy, threadId, since).parse()
         if (result.error.isBlank()) {
             dataAccessService.findThreadByThreadId(result.threadId).ifPresent {
                 dataAccessService.update(applyMetadata(it, result))
@@ -47,7 +40,7 @@ internal class ThreadCacheService(
     }
 
     fun loadMetadata(threadId: Long, siteProxy: String, since: Long): ThreadItem {
-        val result = parsers().threadLookup(siteProxy, threadId, since).parseMetadata()
+        val result = ThreadLookupAPIParser(siteProxy, threadId, since).parseMetadata()
         if (result.error.isBlank()) {
             dataAccessService.findThreadByThreadId(result.threadId).ifPresent {
                 dataAccessService.update(applyMetadata(it, result))
@@ -58,7 +51,7 @@ internal class ThreadCacheService(
     }
 
     private fun cacheLoader(key: ThreadCacheKey): ThreadItem {
-        val result = parsers().threadLookup(key.siteProxy, key.threadId).parse()
+        val result = ThreadLookupAPIParser(key.siteProxy, key.threadId).parse()
 
         dataAccessService.findThreadByThreadId(result.threadId).ifPresent {
             if (result.postItemList.isNotEmpty()) {

@@ -72,13 +72,6 @@ internal class ImageRepositoryImpl : ImageRepository {
             .count().toInt()
     }
 
-    override fun findErrorIds(): List<Long> {
-        return ImageTable
-            .select(ImageTable.id)
-            .where { ImageTable.status eq Status.ERROR.name }
-            .map { it[ImageTable.id].value }
-    }
-
     override fun countByPostEntityIdAndIsError(postEntityId: Long): Int {
         return ImageTable
             .select(ImageTable.id)

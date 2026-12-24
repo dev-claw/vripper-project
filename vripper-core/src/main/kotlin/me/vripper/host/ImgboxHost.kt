@@ -1,7 +1,5 @@
 package me.vripper.host
 
-import me.vripper.services.HTTPService
-import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
@@ -9,10 +7,7 @@ import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.XpathUtils
 import org.w3c.dom.Node
 
-internal class ImgboxHost(
-    httpServiceDependency: HTTPService? = null,
-    downloadSpeedServiceDependency: DownloadSpeedService? = null,
-) : Host("imgbox", listOf("imgbox.com"), 6, httpServiceDependency, downloadSpeedServiceDependency) {
+internal class ImgboxHost : Host("imgbox", listOf("imgbox.com"), 6) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

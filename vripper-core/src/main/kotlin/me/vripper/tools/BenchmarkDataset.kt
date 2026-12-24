@@ -18,6 +18,7 @@ import me.vripper.services.DataAccessService
 import me.vripper.services.DownloadSpeedService
 import me.vripper.services.SettingsService
 import me.vripper.services.download.DownloadService
+import me.vripper.services.download.QueueManager
 import me.vripper.utilities.BenchmarkMetrics
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggingConfig
@@ -142,7 +143,6 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
     startKoin { modules(coreModule) }
 
     var downloadService: DownloadService? = null
-    var dataAccessServiceRef: DataAccessService? = null
     var downloadSpeedService: DownloadSpeedService? = null
     var eventCounter: EventCounter? = null
     try {
@@ -153,7 +153,6 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
         applySettings(settingsService, options, downloadDir)
 
         val dataAccessService = koin.get<DataAccessService>()
-        dataAccessServiceRef = dataAccessService
         val fakeHost = koin.get<FakeHost>()
 
         if (options.clear) {
@@ -195,6 +194,7 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
 
         // Separate the download-phase numbers from dataset creation.
         BenchmarkMetrics.reset()
+        val queueManager = koin.get<QueueManager>()
         val eventBus = koin.get<EventBus>()
         downloadService = koin.get<DownloadService>()
         downloadSpeedService = koin.get<DownloadSpeedService>()
@@ -314,7 +314,7 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
                         dataAccessService,
                         savedPostIds.toSet(),
                         stoppedSnapshot,
-                        downloadService!!,
+                        queueManager,
                     )
                     if (options.scenario == Scenario.RESTART) {
                         val restartStartedAt = System.nanoTime()
@@ -352,7 +352,7 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
                     dataAccessService,
                     savedPostIds.toSet(),
                     finalSnapshot,
-                    downloadService!!,
+                    queueManager,
                 )
 
                 else -> verifyFull(dataAccessService, savedPostIds.toSet(), finalSnapshot)
@@ -439,8 +439,6 @@ private fun runBenchmark(options: Options, downloadDir: Path): Int {
         runCatching { eventCounter?.stop() }
         runCatching { downloadService?.halt() }
         runCatching { downloadService?.stopAll() }
-        runCatching { downloadService?.shutdown() }
-        runCatching { dataAccessServiceRef?.shutdown() }
         runCatching { downloadSpeedService?.halt() }
         runCatching { DatabaseManager.close() }
         runCatching { stopKoin() }
@@ -657,7 +655,7 @@ private fun verifyStopState(
     dataAccessService: DataAccessService,
     savedPostIds: Set<Long>,
     snapshot: ProgressSnapshot,
-    downloadService: DownloadService,
+    queueManager: QueueManager,
 ): List<String> {
     val failures = mutableListOf<String>()
     val activePosts = snapshot.posts.filter { it.status == Status.PENDING || it.status == Status.DOWNLOADING }
@@ -671,7 +669,7 @@ private fun verifyStopState(
         failures += "${activeImages.size} image(s) remain PENDING/DOWNLOADING after stop " +
             "(statuses=${activeImages.groupingBy { it.status }.eachCount()})"
     }
-    val queueState = downloadService.getQueueState()
+    val queueState = queueManager.getQueueState()
     if (queueState.running != 0 || queueState.remaining != 0) {
         failures += "queue not empty after stop: running=${queueState.running}, remaining=${queueState.remaining}"
     }

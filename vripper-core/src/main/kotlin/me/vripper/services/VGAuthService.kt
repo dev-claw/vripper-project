@@ -6,7 +6,6 @@ import me.vripper.event.VGUserLoginEvent
 import me.vripper.exception.VripperException
 import me.vripper.model.Settings
 import me.vripper.tasks.LeaveThanksTask
-import me.vripper.tasks.SharedSecurityToken
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.RateLimitPolicy
 import me.vripper.utilities.RequestLimit
@@ -25,8 +24,6 @@ internal class VGAuthService(
     private val eventBus: EventBus,
     private val taskService: TaskService,
     private val settingsService: SettingsService,
-    private val retryPolicyService: RetryPolicyService = RetryPolicyService(),
-    private val sharedSecurityToken: SharedSecurityToken = SharedSecurityToken(),
 ) {
     private val log by LoggerDelegate()
     private val vgCookies: MutableList<Cookie> = mutableListOf()
@@ -143,15 +140,7 @@ internal class VGAuthService(
         }
         val context = createVgContext()
         taskService.submit(
-            LeaveThanksTask(
-                postEntity,
-                authenticated,
-                context,
-                cm,
-                retryPolicyService,
-                settingsService,
-                sharedSecurityToken,
-            )
+            LeaveThanksTask(postEntity, authenticated, context)
         )
     }
 

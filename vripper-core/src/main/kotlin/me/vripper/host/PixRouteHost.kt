@@ -1,7 +1,5 @@
 package me.vripper.host
 
-import me.vripper.services.HTTPService
-import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
@@ -9,10 +7,7 @@ import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.XpathUtils
 import org.w3c.dom.Node
 
-internal class PixRouteHost(
-    httpServiceDependency: HTTPService? = null,
-    downloadSpeedServiceDependency: DownloadSpeedService? = null,
-) : Host("pixroute", listOf("pixroute.com"), 11, httpServiceDependency, downloadSpeedServiceDependency) {
+internal class PixRouteHost : Host("pixroute", listOf("pixroute.com"), 11) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

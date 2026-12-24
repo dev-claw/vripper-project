@@ -105,15 +105,15 @@ same fields for automated regression comparisons.
 A short `--posts 50 --images 3 --image-kb 1` run on a fresh data directory:
 
 ```text
-Seeded 50 posts / 150 images into .../vripper.db in 0.05s
-Seed database metrics: read: calls=2, avg=13.10ms, p50=0.51ms, ... | write: calls=1, ...
-Download result: 50 finished, 0 error, 0 incomplete in 0.28s
-Images: 150/150 finished (540.4 images/s)
-Downloaded 150.00 KiB (540.40 KiB/s)
-Memory: used=20.77 MiB, peak_used=45.43 MiB, max=256.00 MiB, rss_peak=247.91 MiB
-GC: 2 collections, 10 ms
-Events: DownloadSpeedEvent=1, ImageEvent=2, PostUpdateEvent=2, QueueStateEvent=4, StoppedAllEvent=1
-Database metrics: read: calls=154, avg=0.43ms, p50=0.29ms, p95=0.72ms, p99=2.94ms, max=7.97ms | write: calls=53, ...
+Seeded 50 posts / 150 images into .../vripper.db in 0.04s
+Seed database metrics: read: calls=2, avg=12.06ms, p50=0.49ms, p95=0.49ms, p99=0.49ms, max=23.64ms | write: calls=1, ...
+Download result: 50 finished, 0 error, 0 incomplete in 0.54s
+Images: 150/150 finished (279.9 images/s)
+Downloaded 150.00 KiB (279.96 KiB/s)
+Memory: used=34.91 MiB, peak_used=44.41 MiB, max=256.00 MiB, rss_peak=242.20 MiB
+GC: 2 collections, 9 ms
+Events: DownloadSpeedEvent=1, ErrorCountEvent=1, ImageEvent=4, PostUpdateEvent=4, QueueStateEvent=300, StoppedAllEvent=1
+Database metrics: read: calls=405, avg=0.26ms, p50=0.16ms, p95=0.52ms, p99=1.88ms, max=7.35ms | write: calls=538, ...
 Verification: OK
 ```
 

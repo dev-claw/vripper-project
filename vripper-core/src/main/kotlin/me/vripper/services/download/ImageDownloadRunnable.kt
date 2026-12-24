@@ -8,8 +8,8 @@ import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
 import me.vripper.host.Host
-import me.vripper.host.HostRegistry
 import me.vripper.model.Settings
+import me.vripper.services.DataAccessService
 import me.vripper.services.HTTPService
 import me.vripper.services.VGAuthService
 import me.vripper.utilities.ApplicationProperties
@@ -22,59 +22,36 @@ import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase
 import org.apache.hc.client5.http.cookie.Cookie
 import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
 import org.apache.hc.client5.http.protocol.HttpClientContext
-import org.koin.core.context.GlobalContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Instant
+import java.util.*
 import kotlin.io.path.Path
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.pathString
 import kotlin.io.path.readLines
 
-/**
- * Worker-side callback used by [ImageDownloadRunnable.Context] to publish facts to the
- * coordinator. Both host implementations (via [Context.updateSize]/[Context.reportProgress])
- * and the runnable itself (via [Context.reportFinished]) report through this single
- * interface. Implementations must be non-blocking and must not mutate shared state: the
- * coordinator applies the snapshot to the authoritative post/image state.
- */
-internal interface ImageDownloadReporter {
-    fun onSize(image: ImageEntity)
-    fun onProgress(image: ImageEntity)
-    fun onFinished(image: ImageEntity)
-}
-
-/**
- * One download attempt runner.
- *
- * A worker owns a private [DownloadTask] snapshot and a private [Context]; it never reads
- * or mutates database entities. Size, progress and final result are reported through the
- * [ImageDownloadReporter] / coordinator mailbox instead of writing through
- * `DataAccessService` from the download thread.
- */
 internal class ImageDownloadRunnable(
-    private val task: DownloadTask,
-    reporter: ImageDownloadReporter,
-    private val hostRegistry: HostRegistry? = null,
-    private val vgAuthService: VGAuthService? = null,
-) : CheckedRunnable {
+    imageEntity: ImageEntity, settings: Settings
+) : KoinComponent, CheckedRunnable {
 
-    class Context(
-        val imageEntity: ImageEntity,
-        val settings: Settings,
-        private val reporter: ImageDownloadReporter,
-    ) {
+    class Context(val imageEntity: ImageEntity, val settings: Settings) {
+
         private val log by LoggerDelegate()
-        private var coroutineScope: CoroutineScope? = null
+        private lateinit var coroutineScope: CoroutineScope
         private val jobs = mutableListOf<Job>()
         val httpContext: HttpClientContext = HttpClientContext.create().apply {
             cookieStore = HTTPService.cookieStore
         }
         val requests = mutableListOf<HttpUriRequestBase>()
         val headers = mutableMapOf<String, String>()
+        @Volatile
+        var completed = false
 
         @Volatile
         var stopped = false
@@ -116,68 +93,56 @@ internal class ImageDownloadRunnable(
         fun clear() {
             runBlocking {
                 requests.forEach { it.abort() }
-                requests.clear()
-                coroutineScope?.cancel()
+                coroutineScope.cancel()
                 jobs.forEach { job -> job.cancelAndJoin() }
                 jobs.clear()
-                coroutineScope = null
             }
         }
 
         fun launchCoroutine(block: suspend CoroutineScope.() -> Unit): Job {
-            val scope = coroutineScope
-                ?: throw IllegalStateException("Download context has not been initialized")
-            return scope.launch(block = block).also { job -> jobs.add(job) }
-        }
-
-        /** Report the detected image size (header or embedded payload). */
-        fun updateSize(size: Long) {
-            imageEntity.size = size
-            reporter.onSize(imageEntity.copy())
-        }
-
-        /** Report a periodic progress snapshot without persisting it. */
-        fun reportProgress() {
-            reporter.onProgress(imageEntity.copy())
-        }
-
-        /** Report the final snapshot (finished, failed or stopped) to the coordinator. */
-        fun reportFinished() {
-            reporter.onFinished(imageEntity.copy())
+            return coroutineScope.launch(block = block).also { job -> jobs.add(job) }
         }
     }
 
     private val log by LoggerDelegate()
-    val context = Context(task.image.copy(), task.settings, reporter)
+    private val dataAccessService: DataAccessService by inject()
+    private val vgAuthService: VGAuthService by inject()
+    private val hosts: List<Host> = getKoin().getAll()
+    val context = Context(imageEntity, settings)
 
     fun download() {
         if (context.stopped) return
         try {
             context.imageEntity.status = Status.DOWNLOADING
             context.imageEntity.downloaded = 0
-            if (context.stopped) return
-            val post = task.post
-            LogContext.set(threadId = post.vgThreadId, postId = post.vgPostId)
-            val auth = vgAuthService ?: runCatching { GlobalContext.get().get<VGAuthService>() }.getOrNull()
-            auth?.leaveThanks(post)
+            synchronized(context.imageEntity.postEntityId.toString().intern()) {
+                if (context.stopped) return
+                val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
+                post.status = Status.DOWNLOADING
+                dataAccessService.updatePostAndImage(post, context.imageEntity)
+                LogContext.set(threadId = post.vgThreadId, postId = post.vgPostId)
+                vgAuthService.leaveThanks(post)
+            }
             log.debug("Getting image url and name from ${context.imageEntity.url} using ${context.imageEntity.host}")
-            val hosts = hostRegistry
-                ?: runCatching { GlobalContext.get().get<HostRegistry>() }.getOrNull()
-                ?: runCatching { HostRegistry(GlobalContext.get().getAll()) }.getOrNull()
-                ?: throw DownloadException("No host registry configured")
-            val host = hosts.requireSupported(context.imageEntity.url)
+            val host = hosts.first { it.isSupported(context.imageEntity.url) }
             val downloadedImage = host.downloadInternal(context)
             log.debug("Resolved name for ${context.imageEntity.url}: ${downloadedImage.name}")
             log.debug("Downloaded image {} to {}", context.imageEntity.url, downloadedImage.path)
-            val downloadDirectory = Path(post.downloadDirectory, post.folderName).pathString
-            if (context.imageEntity.downloaded == context.imageEntity.size && context.imageEntity.size > 0) {
-                context.imageEntity.filename = checkImageTypeAndRename(
-                    downloadDirectory, downloadedImage, context.imageEntity.index
-                )
-                context.imageEntity.status = Status.FINISHED
-            } else {
-                context.imageEntity.status = Status.ERROR
-                Files.deleteIfExists(downloadedImage.path)
+            synchronized(context.imageEntity.postEntityId.toString().intern()) {
+                val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
+                val downloadDirectory = Path(post.downloadDirectory, post.folderName).pathString
+                if (context.imageEntity.downloaded == context.imageEntity.size && context.imageEntity.size > 0) {
+                    context.imageEntity.filename = checkImageTypeAndRename(
+                        downloadDirectory, downloadedImage, context.imageEntity.index
+                    )
+                    context.imageEntity.status = Status.FINISHED
+                    post.done += 1
+                    post.downloaded += context.imageEntity.size
+                    dataAccessService.updatePostAndImage(post, context.imageEntity)
+                } else {
+                    context.imageEntity.status = Status.ERROR
+                    Files.deleteIfExists(downloadedImage.path)
+                }
             }
         } catch (e: Exception) {
             if (context.stopped) {
@@ -228,17 +193,24 @@ internal class ImageDownloadRunnable(
     }
 
     override fun run() {
+        context.completed = false
+        var imagePersistedAsFinished = false
         try {
             context.init()
             if (context.stopped) {
                 return
             }
             download()
+            imagePersistedAsFinished = context.imageEntity.status == Status.FINISHED
         } finally {
             LogContext.clear()
+            context.completed = true
             context.clear()
             if (context.stopped && context.imageEntity.status != Status.FINISHED) {
                 context.imageEntity.status = Status.STOPPED
+            }
+            if (!imagePersistedAsFinished || context.imageEntity.status != Status.FINISHED) {
+                dataAccessService.updateImage(context.imageEntity)
             }
         }
     }
@@ -252,13 +224,14 @@ internal class ImageDownloadRunnable(
         context.clear()
     }
 
-    fun markFailed() {
-        if (context.imageEntity.status != Status.FINISHED) {
-            context.imageEntity.status = Status.ERROR
-        }
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || javaClass != other.javaClass) return false
+        val that = other as ImageDownloadRunnable
+        return context.imageEntity.id == that.context.imageEntity.id
     }
 
-    fun reportFinished() {
-        context.reportFinished()
+    override fun hashCode(): Int {
+        return Objects.hash(context.imageEntity.id)
     }
 }

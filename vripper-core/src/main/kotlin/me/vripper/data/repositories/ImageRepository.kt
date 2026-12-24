@@ -10,7 +10,6 @@ internal interface ImageRepository {
     fun findByPostEntityId(postEntityId: Long): List<ImageEntity>
     fun findPreviewThumbUrlsByPostEntityId(postEntityId: Long): List<String>
     fun countError(): Int
-    fun findErrorIds(): List<Long>
     fun countByPostEntityIdAndIsError(postEntityId: Long): Int
     fun countErrorsByPostEntityIds(postEntityIds: List<Long>): Map<Long, Int>
     fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity>

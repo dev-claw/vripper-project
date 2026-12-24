@@ -8,15 +8,19 @@ import me.vripper.services.SettingsService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.ViperLinks
-import me.vripper.vgapi.VgApiParserFactory
+import me.vripper.vgapi.SubscriptionsAPIParser
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
-internal class SubscriptionsTask(
-    private val dataAccessService: DataAccessService,
-    private val settingsService: SettingsService,
-    private val parserFactory: VgApiParserFactory,
-    private val eventBus: EventBus,
-) : ITask {
+internal class SubscriptionsTask : KoinComponent, ITask {
     private val log by LoggerDelegate()
+    private val dataAccessService: DataAccessService by inject()
+    private val settingsService: SettingsService by inject()
+    override var status = TaskStatus.WAITING
+        private set
+
+    override var result = ""
+        private set
 
     override val title = "Refreshing subscriptions"
 
@@ -24,16 +28,19 @@ internal class SubscriptionsTask(
 
     override val description = "Refreshing subscribed threads"
 
-    override suspend fun run(): TaskResult {
+    override suspend fun run() {
+        status = TaskStatus.RUNNING
         val imported = mutableListOf<Long>()
         val updated = mutableListOf<Long>()
         val removed = mutableListOf<Long>()
         val failed = mutableListOf<Pair<Long, String>>()
         try {
             val siteProxy = settingsService.settings.viperSettings.host
-            val subscriptions = parserFactory.subscriptions(siteProxy).parse()
+            val subscriptions = SubscriptionsAPIParser(siteProxy).parse()
             if (subscriptions.error.isNotBlank()) {
-                return TaskResult.warning("Unable to load subscriptions: ${subscriptions.error}")
+                status = TaskStatus.WARNING
+                result = "Unable to load subscriptions: ${subscriptions.error}"
+                return
             }
 
             val incoming = subscriptions.threadItemList.distinctBy { it.threadId }
@@ -79,7 +86,7 @@ internal class SubscriptionsTask(
                             existing.newestPostId > 0 &&
                             threadItem.newestPostId > existing.newestPostId
                         ) {
-                            eventBus.publishEvent(
+                            EventBus.publishEvent(
                                 ThreadNewPostsEvent(
                                     threadId = threadItem.threadId,
                                     title = threadItem.title.ifBlank { existing.title },
@@ -109,11 +116,12 @@ internal class SubscriptionsTask(
                 }
             }
 
-            val status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
-            return TaskResult(status, summarize(imported, updated, removed, failed))
+            status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
+            result = summarize(imported, updated, removed, failed)
         } catch (e: Exception) {
+            result = e.message ?: "Error when refreshing subscriptions"
+            status = TaskStatus.FAILURE
             log.error("Error when refreshing subscriptions", e)
-            return TaskResult.failure(e.message ?: "Error when refreshing subscriptions")
         }
     }
 

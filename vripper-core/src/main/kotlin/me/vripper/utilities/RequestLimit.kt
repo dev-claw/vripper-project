@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import me.vripper.event.EventBus
 import me.vripper.event.SettingsUpdateEvent
@@ -26,7 +27,7 @@ internal object RequestLimit : KoinComponent {
 
     init {
         coroutineScope.launch {
-            eventBus.subscribe<SettingsUpdateEvent>().collectLatest { event ->
+            eventBus.events.filterIsInstance(SettingsUpdateEvent::class).collectLatest { event ->
                 replaceRequestLimitConfiguration(bucket, event.settings.viperSettings.requestLimit)
             }
         }

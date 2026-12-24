@@ -1,7 +1,5 @@
 package me.vripper.host
 
-import me.vripper.services.HTTPService
-import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
@@ -12,10 +10,7 @@ import org.w3c.dom.Node
 import java.net.URI
 import java.net.URISyntaxException
 
-internal class PimpandhostHost(
-    httpServiceDependency: HTTPService? = null,
-    downloadSpeedServiceDependency: DownloadSpeedService? = null,
-) : Host("pimpandhost", listOf("pimpandhost.com"), 9, httpServiceDependency, downloadSpeedServiceDependency) {
+internal class PimpandhostHost : Host("pimpandhost", listOf("pimpandhost.com"), 9) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

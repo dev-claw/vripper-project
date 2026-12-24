@@ -1,9 +1,8 @@
 package me.vripper.vgapi
 
 import me.vripper.host.Host
-import me.vripper.host.HostRegistry
 import me.vripper.utilities.ViperLinks
-import org.koin.core.context.GlobalContext
+import org.koin.core.component.KoinComponent
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
 
@@ -11,13 +10,9 @@ internal class ThreadLookupAPIResponseHandler(
     private val siteProxy: String,
     alreadySeenMainLinks: Set<String> = emptySet(),
     private val expectedThreadId: Long? = null,
-    private val hostRegistry: HostRegistry? = null,
-) : DefaultHandler() {
+) : KoinComponent, DefaultHandler() {
     private val seenMainLinks: MutableSet<String> = alreadySeenMainLinks.toMutableSet()
-    private val supportedHosts: List<Host> = hostRegistry?.all()
-        ?: runCatching { GlobalContext.get().get<HostRegistry>() }.getOrNull()?.all()
-        ?: GlobalContext.getOrNull()?.getAll()
-        ?: emptyList()
+    private val supportedHosts: List<Host> = getKoin().getAll()
     private var error: String = ""
     private var errorType: String = ""
     private var forum: String = ""

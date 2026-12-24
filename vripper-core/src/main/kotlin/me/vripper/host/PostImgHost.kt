@@ -1,16 +1,11 @@
 package me.vripper.host
 
-import me.vripper.services.HTTPService
-import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.services.download.ImageDownloadRunnable
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.XpathUtils
 
-internal class PostImgHost(
-    httpServiceDependency: HTTPService? = null,
-    downloadSpeedServiceDependency: DownloadSpeedService? = null,
-) : Host("postimg", listOf("postimg.cc"), 13, httpServiceDependency, downloadSpeedServiceDependency) {
+internal class PostImgHost : Host("postimg", listOf("postimg.cc"), 13) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

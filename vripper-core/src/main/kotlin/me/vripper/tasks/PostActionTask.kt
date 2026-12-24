@@ -1,18 +1,24 @@
 package me.vripper.tasks
 
-import me.vripper.entities.ActionState
 import me.vripper.entities.PostEntity
 import me.vripper.services.DataAccessService
 import me.vripper.services.PostActionService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 internal class PostActionTask(
     override val postEntityId: Long,
-    private val dataAccessService: DataAccessService,
-    private val postActionService: PostActionService,
-) : ITask {
+) : KoinComponent, ITask {
     private val log by LoggerDelegate()
+    private val dataAccessService by inject<DataAccessService>()
+    private val postActionService by inject<PostActionService>()
+    override var status = TaskStatus.WAITING
+        private set
+
+    override var result = ""
+        private set
 
     override val title = "Applying post actions"
 
@@ -20,31 +26,33 @@ internal class PostActionTask(
 
     override val description = "Applying post actions to post #$postEntityId"
 
-    override suspend fun run(): TaskResult {
+    override suspend fun run() {
+        status = TaskStatus.RUNNING
         var post: PostEntity? = null
-        return try {
+        try {
             if (!dataAccessService.exists(postEntityId)) {
-                return TaskResult.warning("Post #$postEntityId no longer exists")
+                status = TaskStatus.WARNING
+                result = "Post #$postEntityId no longer exists"
+                return
             }
             val currentPost = dataAccessService.findPostByEntityId(postEntityId)
             post = currentPost
             LogContext.with(threadId = currentPost.vgThreadId, postId = currentPost.vgPostId) {
                 postActionService.execute(postEntityId)
                 val action = dataAccessService.findPostAction(postEntityId)
-                val result = action?.lastError?.takeIf { it.isNotBlank() }
-                    ?: "Automation completed for post #$postEntityId"
-                val status = when (action?.state) {
-                    ActionState.FAILED -> TaskStatus.FAILURE
-                    ActionState.AWAITING_REVIEW -> TaskStatus.WARNING
+                result = action?.lastError?.takeIf { it.isNotBlank() } ?: "Automation completed for post #$postEntityId"
+                status = when (action?.state) {
+                    me.vripper.entities.ActionState.FAILED -> TaskStatus.FAILURE
+                    me.vripper.entities.ActionState.AWAITING_REVIEW -> TaskStatus.WARNING
                     else -> TaskStatus.SUCCESS
                 }
-                TaskResult(status, result)
             }
         } catch (e: Exception) {
             post?.let { LogContext.set(threadId = it.vgThreadId, postId = it.vgPostId) }
             try {
+                status = TaskStatus.FAILURE
+                result = "Automation failed for post #$postEntityId: ${e.message ?: e.toString()}"
                 log.error("Automation failed for post #$postEntityId", e)
-                TaskResult.failure("Automation failed for post #$postEntityId: ${e.message ?: e.toString()}")
             } finally {
                 LogContext.clear()
             }

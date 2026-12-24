@@ -19,20 +19,27 @@ import me.vripper.utilities.extractBaseUrl
 import org.apache.hc.client5.http.classic.methods.HttpGet
 import org.apache.hc.core5.http.io.entity.EntityUtils
 import org.apache.hc.core5.net.URIBuilder
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.w3c.dom.Node
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.stream.Collectors
 
 internal class FetchMetadataTask(
     private val postEntity: PostEntity,
-    private val settingsService: SettingsService,
-    private val vgAuthService: VGAuthService,
-    private val httpService: HTTPService,
-    private val retryPolicyService: RetryPolicyService,
-    private val dataAccessService: DataAccessService,
-) : ITask {
+) : KoinComponent, ITask {
     private val dictionary: List<String> = mutableListOf("download", "link", "rapidgator", "filefactory", "filefox")
     private val log by LoggerDelegate()
+    private val settingsService: SettingsService by inject()
+    private val vgAuthService: VGAuthService by inject()
+    private val httpService: HTTPService by inject()
+    private val retryPolicyService: RetryPolicyService by inject()
+    private val dataAccessService: DataAccessService by inject()
+    override var status = TaskStatus.WAITING
+        private set
+
+    override var result = ""
+        private set
 
     override val title = "Fetching metadata"
 
@@ -44,13 +51,16 @@ internal class FetchMetadataTask(
 
     override val description = "Fetching metadata for post #${postEntity.vgPostId}"
 
-    override suspend fun run(): TaskResult = LogContext.with(
+    override suspend fun run() = LogContext.with(
         threadId = postEntity.vgThreadId,
         postId = postEntity.vgPostId,
     ) {
+        status = TaskStatus.RUNNING
         if (!settingsService.settings.viperSettings.fetchMetadata) {
             log.debug("Fetching metadata is disabled")
-            return@with TaskResult.warning("Fetching metadata is disabled")
+            status = TaskStatus.WARNING
+            result = "Fetching metadata is disabled"
+            return@with
         }
         try {
             val httpGet = HttpGet(
@@ -86,10 +96,12 @@ internal class FetchMetadataTask(
             val titles = findTitleInContent(node)
             val metadataEntity = MetadataEntity(postEntity.id, MetadataEntity.Data(titles))
             dataAccessService.saveMetadata(metadataEntity)
-            TaskResult.success("Fetched metadata for post #${postEntity.vgPostId}: ${titles.size} title(s)")
+            status = TaskStatus.SUCCESS
+            result = "Fetched metadata for post #${postEntity.vgPostId}: ${titles.size} title(s)"
         } catch (e: Exception) {
+            status = TaskStatus.FAILURE
+            result = "Failed to fetch metadata for post #${postEntity.vgPostId}: ${e.message ?: e.toString()}"
             log.error("Failed to fetch metadata for post #${postEntity.vgPostId}", e)
-            TaskResult.failure("Failed to fetch metadata for post #${postEntity.vgPostId}: ${e.message ?: e.toString()}")
         }
     }
 
