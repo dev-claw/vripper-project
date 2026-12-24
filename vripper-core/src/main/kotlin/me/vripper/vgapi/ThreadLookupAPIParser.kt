@@ -3,12 +3,11 @@ package me.vripper.vgapi
 import dev.failsafe.Failsafe
 import dev.failsafe.function.CheckedSupplier
 import me.vripper.exception.PostParseException
+import me.vripper.host.HostRegistry
 import me.vripper.services.RetryPolicyService
 import me.vripper.services.TaskService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import java.io.ByteArrayInputStream
 import javax.xml.parsers.SAXParserFactory
 
@@ -16,11 +15,12 @@ internal class ThreadLookupAPIParser(
     private val siteProxy: String,
     private val threadId: Long,
     private val since: Long = 0,
-) : KoinComponent {
+    private val retryPolicyService: RetryPolicyService,
+    private val feedClient: FeedClient,
+    private val taskService: TaskService,
+    private val hostRegistry: HostRegistry,
+) {
     private val log by LoggerDelegate()
-    private val retryPolicyService: RetryPolicyService by inject()
-    private val feedClient: FeedClient by inject()
-    private val taskService: TaskService by inject()
 
     @Throws(PostParseException::class)
     fun parse(): ThreadItem = LogContext.withMdc(threadId = threadId) {
@@ -68,7 +68,7 @@ internal class ThreadLookupAPIParser(
         return Failsafe.with(retryPolicyService.buildRetryPolicy<Any>("Failed to parse thread $threadId: ")).onFailure {
             log.error("Failed to process thread {} page since {}", threadId, since, it.exception)
         }.get(CheckedSupplier {
-            val handler = ThreadLookupAPIResponseHandler(siteProxy, seenMainLinks, threadId)
+            val handler = ThreadLookupAPIResponseHandler(siteProxy, seenMainLinks, threadId, hostRegistry)
             val feedResponse = feedClient.get(parameters, threadId = threadId)
             ByteArrayInputStream(feedResponse.body).use {
                 factory.newSAXParser().parse(it, handler)

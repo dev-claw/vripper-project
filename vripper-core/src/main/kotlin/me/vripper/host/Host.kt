@@ -6,7 +6,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
-import me.vripper.services.DataAccessService
 import me.vripper.services.DownloadSpeedService
 import me.vripper.services.HTTPService
 import me.vripper.services.download.ImageDownloadRunnable.Context
@@ -18,7 +17,7 @@ import org.apache.hc.client5.http.classic.methods.HttpHead
 import org.apache.hc.core5.http.ClassicHttpResponse
 import org.apache.hc.core5.http.Header
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.koin.core.component.get
 import org.w3c.dom.Document
 import java.io.BufferedOutputStream
 import java.nio.file.Files
@@ -29,12 +28,19 @@ internal abstract class Host(
     val hostName: String,
     val hostAddresses: List<String>,
     val hostId: Byte,
+    private val httpServiceDependency: HTTPService? = null,
+    private val downloadSpeedServiceDependency: DownloadSpeedService? = null,
 ) : KoinComponent {
     private val log by LoggerDelegate()
 
-    protected val httpService: HTTPService by inject()
-    private val dataAccessService: DataAccessService by inject()
-    private val downloadSpeedService: DownloadSpeedService by inject()
+    private val koinHttpService = lazy { getKoin().get<HTTPService>() }
+    private val koinDownloadSpeedService = lazy { getKoin().get<DownloadSpeedService>() }
+
+    protected val httpService: HTTPService
+        get() = httpServiceDependency ?: koinHttpService.value
+
+    private val downloadSpeedService: DownloadSpeedService
+        get() = downloadSpeedServiceDependency ?: koinDownloadSpeedService.value
 
     companion object {
         private const val READ_BUFFER_SIZE = 8192
@@ -45,9 +51,6 @@ internal abstract class Host(
     ): Pair<String, String>
 
     open fun downloadInternal(context: Context): DownloadedImage {
-        if (hostId == 8.toByte()) {
-            return downloadByHost(context)
-        }
         val headers = head(context)
         // is the body of type image ?
         val imageMimeType = getImageMimeType(headers)
@@ -73,7 +76,7 @@ internal abstract class Host(
         return downloadedImage
     }
 
-    private fun downloadByHost(context: Context): DownloadedImage {
+    protected fun downloadByHost(context: Context): DownloadedImage {
         val resolvedImage = resolve(context)
         val downloadImage: Pair<Path, ImageMimeType> =
             fetch(resolvedImage.second, context) {
@@ -89,56 +92,32 @@ internal abstract class Host(
         val mimeType = getImageMimeType(response.headers)
             ?: throw HostException("Unsupported image type ${response.getFirstHeader("content-type")}")
 
-        synchronized(context.imageEntity.postEntityId.toString().intern()) {
-            val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
-            val size = if (context.imageEntity.size < 0 && response.entity.contentLength > 0) {
-                response.entity.contentLength
-            } else {
-                0
-            }
-            context.imageEntity.size = response.entity.contentLength
-            post.size += size
-            dataAccessService.updatePostAndImage(post, context.imageEntity)
-        }
-        val configuredTempDirectory = Path.of(context.settings.systemSettings.tempPath)
-        Files.createDirectories(configuredTempDirectory)
-        val tempImage = Files.createTempFile(configuredTempDirectory, "vripper_", ".tmp")
-        return try {
-            BufferedOutputStream(Files.newOutputStream(tempImage)).use { bos ->
-                log.debug(
-                    "Length is ${context.imageEntity.size}"
-                )
-                log.debug(
-                    "Starting data transfer"
-                )
-                val buffer = ByteArray(READ_BUFFER_SIZE)
-                val reporterJob = context.launchCoroutine {
-                    while (isActive) {
-                        dataAccessService.updateImage(context.imageEntity, false)
-                        delay(500.milliseconds)
-                    }
+        val tempImage = writeTempImage(context, response.entity.contentLength) { bos ->
+            log.debug("Length is ${context.imageEntity.size}")
+            log.debug("Starting data transfer")
+            val buffer = ByteArray(READ_BUFFER_SIZE)
+            val reporterJob = context.launchCoroutine {
+                while (isActive) {
+                    context.reportProgress()
+                    delay(500.milliseconds)
                 }
-                try {
-                    while (true) {
-                        val read = response.entity.content.read(buffer)
-                        if (read == -1) {
-                            break
-                        }
-                        bos.write(buffer, 0, read)
-                        context.imageEntity.downloaded += read
-                        downloadSpeedService.reportDownloadedBytes(read.toLong())
-                    }
-                } finally {
-                    runBlocking {
-                        reporterJob.cancelAndJoin()
-                    }
-                }
-                Pair(tempImage, mimeType)
             }
-        } catch (e: Exception) {
-            runCatching { Files.deleteIfExists(tempImage) }
-            throw e
+            try {
+                while (true) {
+                    val read = response.entity.content.read(buffer)
+                    if (read == -1) {
+                        break
+                    }
+                    bos.write(buffer, 0, read)
+                    recordDownloaded(context, read)
+                }
+            } finally {
+                runBlocking {
+                    reporterJob.cancelAndJoin()
+                }
+            }
         }
+        return Pair(tempImage, mimeType)
     }
 
     protected fun saveEmbeddedPayload(
@@ -146,32 +125,46 @@ internal abstract class Host(
         payload: ByteArray,
         mimeType: ImageMimeType,
     ): DownloadedImage {
-        synchronized(context.imageEntity.postEntityId.toString().intern()) {
-            val post = dataAccessService.findPostByEntityId(context.imageEntity.postEntityId)
-            val size = if (context.imageEntity.size < 0) payload.size.toLong() else 0L
-            context.imageEntity.size = payload.size.toLong()
-            post.size += size
-            dataAccessService.updatePostAndImage(post, context.imageEntity)
+        val tempImage = writeTempImage(context, payload.size.toLong()) { output ->
+            var offset = 0
+            while (offset < payload.size) {
+                val length = minOf(READ_BUFFER_SIZE, payload.size - offset)
+                output.write(payload, offset, length)
+                recordDownloaded(context, length)
+                offset += length
+            }
         }
+        return DownloadedImage(getDefaultImageName(context.imageEntity.url), tempImage, mimeType)
+    }
+
+    /**
+     * Creates the staging file and reports its expected size, then removes it if writing
+     * fails. Both streaming and embedded-payload hosts share this path so size/progress
+     * accounting stays identical.
+     */
+    private fun writeTempImage(
+        context: Context,
+        contentLength: Long,
+        write: (BufferedOutputStream) -> Unit,
+    ): Path {
+        // Report through the private worker context. The coordinator owns post/image
+        // state and applies the size delta to the authoritative snapshots.
+        context.updateSize(contentLength)
         val configuredTempDirectory = Path.of(context.settings.systemSettings.tempPath)
         Files.createDirectories(configuredTempDirectory)
         val tempImage = Files.createTempFile(configuredTempDirectory, "vripper_", ".tmp")
         return try {
-            Files.newOutputStream(tempImage).use { output ->
-                var offset = 0
-                while (offset < payload.size) {
-                    val length = minOf(READ_BUFFER_SIZE, payload.size - offset)
-                    output.write(payload, offset, length)
-                    context.imageEntity.downloaded += length
-                    downloadSpeedService.reportDownloadedBytes(length.toLong())
-                    offset += length
-                }
-            }
-            DownloadedImage(getDefaultImageName(context.imageEntity.url), tempImage, mimeType)
+            BufferedOutputStream(Files.newOutputStream(tempImage)).use(write)
+            tempImage
         } catch (e: Exception) {
             runCatching { Files.deleteIfExists(tempImage) }
             throw e
         }
+    }
+
+    private fun recordDownloaded(context: Context, length: Int) {
+        context.imageEntity.downloaded += length
+        downloadSpeedService.reportDownloadedBytes(length.toLong())
     }
 
     fun isSupported(url: String): Boolean {

@@ -4,26 +4,18 @@ import me.vripper.model.PostIdentifier
 import me.vripper.model.ThreadIdentifier
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.SettingsService
-import me.vripper.services.TaskService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import java.util.regex.Pattern
 
 internal class ScanLinksTask(
     private val postLinks: String,
     private val origin: IPostCommandEndpoint.ScanOrigin,
-) : KoinComponent, ITask {
+    private val settingsService: SettingsService,
+    private val taskFactory: TaskFactory,
+) : ITask {
 
     private val log by LoggerDelegate()
-    private val settingsService: SettingsService by inject()
-    private val taskService: TaskService by inject()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Scanning links"
 
@@ -36,13 +28,10 @@ internal class ScanLinksTask(
         IPostCommandEndpoint.ScanOrigin.DROPPED -> "Scanning dropped links"
     }
 
-    override suspend fun run() {
-        status = TaskStatus.RUNNING
+    override suspend fun run(): TaskResult {
         try {
             if (postLinks.isBlank()) {
-                status = TaskStatus.WARNING
-                result = "No links to scan"
-                return
+                return TaskResult.warning("No links to scan")
             }
             val postsFound = mutableListOf<PostIdentifier>()
             val threadFound = mutableListOf<ThreadIdentifier>()
@@ -79,25 +68,18 @@ internal class ScanLinksTask(
                 }
             }
             if (threadFound.isNotEmpty()) {
-                taskService.submit(
-                    ThreadLookupTask(
-                        threadFound, settingsService.settings
-                    )
+                taskFactory.submit(
+                    taskFactory.threadLookup(threadFound, settingsService.settings)
                 )
             }
             if (postsFound.isNotEmpty()) {
-                taskService.submit(
-                    QueueItemsTask(
-                        postsFound
-                    )
-                )
+                taskFactory.submit(taskFactory.queueItems(postsFound))
             }
-            status = if (invalid.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
-            result = summarize(threadFound.size, postsFound.size, invalid)
+            val status = if (invalid.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
+            return TaskResult(status, summarize(threadFound.size, postsFound.size, invalid))
         } catch (e: Exception) {
-            status = TaskStatus.FAILURE
-            result = e.message ?: "Error when scanning links"
             log.error("Error when scanning links", e)
+            return TaskResult.failure(e.message ?: "Error when scanning links")
         }
     }
 

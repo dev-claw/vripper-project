@@ -17,24 +17,17 @@ import org.apache.hc.client5.http.entity.UrlEncodedFormEntity
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.apache.hc.core5.http.io.entity.EntityUtils
 import org.apache.hc.core5.http.message.BasicNameValuePair
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 internal class LeaveThanksTask(
     private val postEntity: PostEntity,
     private val authenticated: Boolean,
-    private val context: HttpClientContext
-) : KoinComponent, ITask {
+    private val context: HttpClientContext,
+    private val cm: HTTPService,
+    private val retryPolicyService: RetryPolicyService,
+    private val settingsService: SettingsService,
+    private val sharedToken: SharedSecurityToken,
+) : ITask {
     private val log by LoggerDelegate()
-    private val cm: HTTPService by inject()
-    private val retryPolicyService: RetryPolicyService by inject()
-    private val settingsService: SettingsService by inject()
-    private val sharedToken: SharedSecurityToken by inject()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Thanking post"
 
@@ -46,20 +39,15 @@ internal class LeaveThanksTask(
 
     override val description = "Thanking post #${postEntity.vgPostId}"
 
-    override suspend fun run() = LogContext.with(
+    override suspend fun run(): TaskResult = LogContext.with(
         threadId = postEntity.vgThreadId,
         postId = postEntity.vgPostId,
     ) {
-        status = TaskStatus.RUNNING
         if (!settingsService.settings.viperSettings.login || !authenticated) {
-            status = TaskStatus.WARNING
-            result = "Skipped: not authenticated with ViperGirls"
-            return@with
+            return@with TaskResult.warning("Skipped: not authenticated with ViperGirls")
         }
         if (!settingsService.settings.viperSettings.thanks) {
-            status = TaskStatus.WARNING
-            result = "Skipped: leaving thanks is disabled"
-            return@with
+            return@with TaskResult.warning("Skipped: leaving thanks is disabled")
         }
         try {
             val used = fetchSharedToken { sharedToken.current { fetchToken() } }
@@ -73,11 +61,9 @@ internal class LeaveThanksTask(
             }
             when (outcome.reply) {
                 ThanksReply.CONFIRMED -> Unit
-                ThanksReply.ALREADY_THANKED -> {
-                    status = TaskStatus.SUCCESS
-                    result = "Already thanked post #${postEntity.vgPostId}"
-                    return@with
-                }
+                ThanksReply.ALREADY_THANKED ->
+                    return@with TaskResult.success("Already thanked post #${postEntity.vgPostId}")
+
                 ThanksReply.DEAD_TOKEN ->
                     throw VripperException(
                         "Security token still rejected after refresh for post #${postEntity.vgPostId} (${outcome.detail})"
@@ -88,15 +74,13 @@ internal class LeaveThanksTask(
                         "Forum reply did not confirm the thanks for post #${postEntity.vgPostId} (${outcome.detail})"
                     )
             }
-            status = TaskStatus.SUCCESS
-            result = "Thanked post #${postEntity.vgPostId}"
+            TaskResult.success("Thanked post #${postEntity.vgPostId}")
         } catch (e: Exception) {
             if (e is CancellationException) {
                 currentCoroutineContext().ensureActive()
             }
-            status = TaskStatus.FAILURE
-            result = "Failed to leave thanks for post #${postEntity.vgPostId}: ${e.message ?: e.toString()}"
             log.error("Failed to leave a thanks for $postEntity", e)
+            TaskResult.failure("Failed to leave thanks for post #${postEntity.vgPostId}: ${e.message ?: e.toString()}")
         }
     }
 

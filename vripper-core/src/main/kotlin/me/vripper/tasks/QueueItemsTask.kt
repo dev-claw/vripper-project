@@ -5,7 +5,6 @@ import kotlinx.coroutines.sync.withLock
 import me.vripper.entities.PostEntity
 import me.vripper.model.PostIdentifier
 import me.vripper.services.DataAccessService
-import me.vripper.services.MetadataService
 import me.vripper.services.SettingsService
 import me.vripper.services.ThreadCacheService
 import me.vripper.services.download.DownloadService
@@ -13,22 +12,18 @@ import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.ViperLinks
 import me.vripper.vgapi.PostItem
-import me.vripper.vgapi.PostLookupAPIParser
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import me.vripper.vgapi.VgApiParserFactory
 
-internal class QueueItemsTask(private val items: List<PostIdentifier>) : KoinComponent, ITask {
+internal class QueueItemsTask(
+    private val items: List<PostIdentifier>,
+    private val dataAccessService: DataAccessService,
+    private val settingsService: SettingsService,
+    private val downloadService: DownloadService,
+    private val threadCacheService: ThreadCacheService,
+    private val parserFactory: VgApiParserFactory,
+    private val taskFactory: TaskFactory,
+) : ITask {
     private val log by LoggerDelegate()
-    private val dataAccessService: DataAccessService by inject()
-    private val settingsService: SettingsService by inject()
-    private val downloadService: DownloadService by inject()
-    private val threadCacheService: ThreadCacheService by inject()
-    private val metadataService: MetadataService by inject()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     companion object {
         val lock = Mutex()
@@ -48,9 +43,8 @@ internal class QueueItemsTask(private val items: List<PostIdentifier>) : KoinCom
 
     override val description = "Adding galleries to the download queue"
 
-    override suspend fun run() {
-        lock.withLock {
-            status = TaskStatus.RUNNING
+    override suspend fun run(): TaskResult {
+        return lock.withLock {
             val total = items.size
             val toProcess = mutableListOf<PostItem>()
             val alreadyLoaded = mutableListOf<Long>()
@@ -68,7 +62,7 @@ internal class QueueItemsTask(private val items: List<PostIdentifier>) : KoinCom
 
                         val threadItem = try {
                             threadCacheService.getIfPresent(siteProxy, threadId)
-                                ?: PostLookupAPIParser(siteProxy, threadId, postId).parse()
+                                ?: parserFactory.postLookup(siteProxy, threadId, postId).parse()
                         } catch (e: Exception) {
                             log.error("Failed to load $link", e)
                             failed.add(postId to "Failed to load $link: ${e.message ?: e.toString()}")
@@ -105,38 +99,36 @@ internal class QueueItemsTask(private val items: List<PostIdentifier>) : KoinCom
                 }
 
                 if (toProcess.isEmpty()) {
-                    status = TaskStatus.WARNING
-                    result = summarize(total, emptyList(), alreadyLoaded, failed)
-                    return
+                    return@withLock TaskResult.warning(
+                        summarize(total, emptyList(), alreadyLoaded, failed)
+                    )
                 }
 
                 val posts = try {
                     dataAccessService.newPosts(toProcess.toList())
                 } catch (e: Exception) {
                     log.error("Error when saving galleries", e)
-                    result = buildString {
+                    val result = buildString {
                         append("Failed to save ${toProcess.size} of $total post(s): ")
                         append(e.message ?: e.toString())
                         appendDetails(emptyList(), alreadyLoaded, failed)
                     }
-                    status = TaskStatus.FAILURE
-                    return
+                    return@withLock TaskResult.failure(result)
                 }
 
                 posts.forEach {
-                    metadataService.fetchMetadata(it)
+                    taskFactory.scheduleMetadataFetch(it)
                 }
                 if (settingsService.settings.downloadSettings.autoStart) {
                     downloadService.restartAll(posts)
                 }
 
                 val nonNormal = alreadyLoaded.isNotEmpty() || failed.isNotEmpty() || posts.size != toProcess.size
-                status = if (nonNormal) TaskStatus.WARNING else TaskStatus.SUCCESS
-                result = summarize(total, posts, alreadyLoaded, failed)
+                val status = if (nonNormal) TaskStatus.WARNING else TaskStatus.SUCCESS
+                TaskResult(status, summarize(total, posts, alreadyLoaded, failed))
             } catch (e: Exception) {
-                result = e.message ?: "Error when adding galleries"
-                status = TaskStatus.FAILURE
                 log.error("Error when adding galleries", e)
+                TaskResult.failure(e.message ?: "Error when adding galleries")
             }
         }
     }

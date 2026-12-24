@@ -1,7 +1,6 @@
 package me.vripper.services
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.filterIsInstance
 import me.vripper.event.DownloadSpeedEvent
 import me.vripper.event.EventBus
 import me.vripper.event.QueueStateEvent
@@ -26,7 +25,7 @@ internal class DownloadSpeedService(
     fun init() {
         queueStateUpdateJob?.cancel()
         queueStateUpdateJob = coroutineScope.launch {
-            eventBus.events.filterIsInstance(QueueStateEvent::class).collect {
+            eventBus.subscribe<QueueStateEvent>().collect {
                 if (it.queueState.running + it.queueState.remaining > 0) {
                     if (job == null || job?.isActive == false) {
                         job = coroutineScope.launch {

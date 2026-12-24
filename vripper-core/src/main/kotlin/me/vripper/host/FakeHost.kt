@@ -1,5 +1,7 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.services.download.ImageDownloadRunnable
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -13,7 +15,10 @@ import kotlin.math.sqrt
  * size, and the payload is generated once and served from memory. No network or
  * external process is involved.
  */
-internal class FakeHost : Host("fake", listOf("fake://"), 16) {
+internal class FakeHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("fake", listOf("fake://"), 16, httpServiceDependency, downloadSpeedServiceDependency) {
 
     companion object {
         private const val DEFAULT_IMAGE_KB = 50

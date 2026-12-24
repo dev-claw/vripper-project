@@ -1,0 +1,156 @@
+%% VRipper core architecture (Mermaid)
+%% Preview with an IDE Mermaid plugin, Mermaid Live, or:
+%%   npx @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.svg
+flowchart TB
+    subgraph Entry["Entry points"]
+        GUI["Desktop GUI"]
+        WEB["Web API"]
+    end
+
+    Endpoint["AppEndpointService<br/>application facade<br/>ScopedGate per post / thread<br/>shared keyed · exclusive bulk"]
+    TaskService["TaskService<br/>template-method task runner<br/>register → RUNNING → complete"]
+    TaskFactory["TaskFactory<br/>explicit task construction"]
+    Tasks["ITask implementations<br/>stateless · return immutable TaskResult<br/>scan · rename · metadata · subscriptions"]
+    TaskEvents["Task events<br/>TaskCreate / TaskUpdate / Clear / Dismiss"]
+    PostLock["PostMutationLock<br/>shared keyed reentrant lock<br/>PostActionService + RenameTask"]
+
+    subgraph DownloadPipeline["Download pipeline"]
+        DownloadService["DownloadService<br/>public API adapter"]
+        Coordinator["DownloadCoordinator<br/>single-owner actor + FIFO mailbox<br/>queue phases · generations · timers · task lifecycle"]
+        Materializer["Queued-post materializer<br/>virtual thread inside DownloadCoordinator"]
+        Worker["ImageDownloadRunnable workers<br/>private task snapshot + Context"]
+        Reporter["ImageDownloadReporter<br/>onSize · onProgress · onFinished"]
+        HostRegistry["HostRegistry<br/>single host strategy lookup"]
+        Hosts["Host strategies<br/>resolve / download per site<br/>injected HTTP + speed service"]
+        HTTP["HTTPService<br/>atomic HttpClientBundle swap<br/>RateLimitGate"]
+        HttpFactory["HttpClientFactory<br/>immutable HttpClientConfig<br/>request · connection · pool"]
+        Network[("Image hosts / ViperGirls")]
+    end
+
+    subgraph Persistence["Persistence layer"]
+        DownloadPersistence["DownloadPersistence<br/>narrow pipeline contract"]
+        DataAccessService["DataAccessService<br/>compatibility facade"]
+        Writer["PersistenceWriter<br/>single writer virtual thread<br/>dirty post/image snapshots<br/>200 ms batch · 100 ms event flush<br/>finishPost / finishPosts barrier"]
+        Creation["PostCreationService"]
+        Deletion["PostDeletionService"]
+        Cleaner["PostArtifactCleaner"]
+        Metadata["MetadataStore"]
+        Actions["PostActionStore"]
+        Threads["ThreadStore"]
+        Subs["SubscriptionStore"]
+        DbExec["DatabaseExecutor<br/>transactions · async queries · metrics"]
+        DB[("SQLite")]
+    end
+
+    subgraph Automation["Post automation"]
+        PostActions["PostActionService<br/>facade"]
+        StateMachine["PostActionStateMachine<br/>onPostCompleted · process · prepare<br/>run · retry · skip · recover"]
+        PostProc["PostProcessingPipeline<br/>PENDING → COMPRESSING<br/>→ DONE / FAILED"]
+        Trigger["TriggerPipeline<br/>move · webhook · script<br/>artifact resolution + clearCompleted"]
+        Adapters["PostAction adapter classes<br/>PostActionPlaceholderResolver · PostActionArchiveAdapter<br/>PostActionFileSystemAdapter · PostActionWebhookAdapter<br/>PostActionScriptAdapter"]
+    end
+
+    EventBus["EventBus<br/>MutableSharedFlow drop-oldest<br/>sealed VripperEvent · subscribe&lt;T&gt;()"]
+    Settings["SettingsService"]
+    Retry["RetryPolicyService<br/>AtomicReference&lt;RetryConfig&gt;"]
+    Cache["ThreadCacheService"]
+    ParserFactory["VgApiParserFactory<br/>explicit parser dependencies"]
+
+    subgraph Support["Lifecycle and support"]
+        AppManager["AppManager<br/>static compatibility facade"]
+        Lifecycle["AppLifecycle<br/>ordered Startable / Stoppable"]
+        Collectors["AppEventCollectors<br/>SettingsUpdateEvent · PostCompletedEvent"]
+        Appliers["SettingsApplier steps<br/>HTTP · auth · feed · retry · cache · recover"]
+    end
+
+    %% Entry points to application services
+    GUI --> Endpoint
+    WEB --> Endpoint
+    Endpoint -->|download / stop / restart / move| DownloadService
+    Endpoint -->|post queries and edits| DataAccessService
+    Endpoint --> TaskFactory
+    TaskFactory --> TaskService
+    TaskFactory --> Tasks
+    Endpoint --> PostActions
+    Endpoint --> Cache
+    TaskService -->|template lifecycle| Tasks
+    TaskService --> TaskEvents
+    TaskService --> DbExec
+    Tasks --> PostLock
+
+    %% Download coordinator and worker loop
+    DownloadService --> Coordinator
+    Coordinator -->|QUEUED to LOADING| Materializer
+    Coordinator -->|launch DownloadTask| Worker
+    Coordinator --> HostRegistry
+    HostRegistry --> Hosts
+    Worker -->|resolve and fetch via Host| Hosts
+    Hosts --> HTTP
+    HTTP --> HttpFactory
+    HTTP --> Network
+    Worker -->|size / progress / finished facts| Reporter
+    Reporter -->|mailbox command| Coordinator
+
+    %% Pipeline persistence
+    Coordinator -->|coherent reads + ordered writes| DownloadPersistence
+    Materializer -->|findPostAndImagesNotCompleted| DownloadPersistence
+    DataAccessService -->|implements| DownloadPersistence
+    DataAccessService --> Writer
+    DataAccessService --> Creation
+    DataAccessService --> Deletion
+    DataAccessService --> Metadata
+    DataAccessService --> Actions
+    DataAccessService --> Threads
+    DataAccessService --> Subs
+    Deletion --> Cleaner
+    Cache --> ParserFactory
+
+    %% Automation state machine and adapters
+    PostActions --> StateMachine
+    StateMachine --> PostProc
+    StateMachine --> Trigger
+    StateMachine --> PostLock
+    PostProc --> Adapters
+    Trigger --> Adapters
+    PostProc --> DataAccessService
+    Trigger --> DataAccessService
+    StateMachine --> DataAccessService
+
+    %% Transactions and storage
+    Writer --> DbExec
+    Creation --> DbExec
+    Deletion --> DbExec
+    Cleaner --> DbExec
+    Metadata --> DbExec
+    Actions --> DbExec
+    Threads --> DbExec
+    Subs --> DbExec
+    DbExec --> DB
+
+    %% Events out to clients
+    Writer -->|coalesced post/image updates| EventBus
+    Creation --> EventBus
+    Deletion --> EventBus
+    Metadata --> EventBus
+    Threads --> EventBus
+    Subs --> EventBus
+    PostActions -->|PostActionUpdateEvent| EventBus
+    TaskService -->|task lifecycle events| EventBus
+    EventBus -->|typed subscribe&lt;T&gt; flows| GUI
+    EventBus -->|typed subscribe&lt;T&gt; flows| WEB
+
+    %% Lifecycle and configuration
+    AppManager --> Lifecycle
+    Lifecycle --> Collectors
+    Collectors --> Appliers
+    Lifecycle -->|ordered start / stop| DownloadService
+    Lifecycle -->|ordered start / stop| DataAccessService
+    Lifecycle -->|ordered start / stop| PostActions
+    Lifecycle -->|ordered start / stop| TaskService
+    Lifecycle --> Settings
+    Appliers --> HTTP
+    Appliers --> Retry
+    Appliers --> Cache
+    Appliers --> PostActions
+    Retry --> Coordinator
+    Settings -->|SettingsUpdateEvent| EventBus
