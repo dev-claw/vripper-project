@@ -148,13 +148,13 @@ jobs:
             gui_platform: windows-x86_64
             arch_suffix: ''
             portable_path: VRipper
-          - os: macos-15-intel
+          - os: macos-26-intel
             target: macos-intel
             platform: macos
             gui_platform: macos-x86_64
             arch_suffix: .x86_64
             portable_path: VRipper.app
-          - os: macos-latest
+          - os: macos-26
             target: macos-arm
             platform: macos
             gui_platform: macos-aarch64
