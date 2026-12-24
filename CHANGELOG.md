@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.5.0](https://github.com/dev-claw/vripper-project/compare/7.4.0...7.5.0) (2026-12-24)
+
+
+### Features
+
+* **download:** remove SharedLock and update DownloadService to use coordinator pattern ([945b141](https://github.com/dev-claw/vripper-project/commit/945b141ffef4000edba0060b6557ff8d2d8b80f7))
+
 ## [7.4.0](https://github.com/dev-claw/vripper-project/compare/7.3.1...7.4.0) (2026-12-23)
 
 
