@@ -1,6 +1,7 @@
 package me.vripper.listeners
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -55,13 +56,13 @@ internal class AppEventCollectors(
 
     override fun start() {
         settingsJob?.cancel()
-        settingsJob = coroutineScope.launch {
+        settingsJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
             eventBus.subscribe<SettingsUpdateEvent>().collect { event ->
                 settingsAppliers.forEach { it.apply(event.settings) }
             }
         }
         postCompletedJob?.cancel()
-        postCompletedJob = coroutineScope.launch {
+        postCompletedJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
             eventBus.subscribe<PostCompletedEvent>().collect { event ->
                 postActionService.onPostCompleted(event.postEntityId)
             }

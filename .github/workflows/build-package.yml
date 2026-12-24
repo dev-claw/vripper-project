@@ -34,13 +34,24 @@ on:
         required: false
         type: string
         default: ''
+    outputs:
+      line-coverage:
+        description: Combined JaCoCo line coverage percentage.
+        value: ${{ jobs.build.outputs.line-coverage }}
+      branch-coverage:
+        description: Combined JaCoCo branch coverage percentage.
+        value: ${{ jobs.build.outputs.branch-coverage }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      line-coverage: ${{ steps.coverage.outputs.line-coverage }}
+      branch-coverage: ${{ steps.coverage.outputs.branch-coverage }}
     permissions:
       contents: read
       packages: write
+      checks: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,6 +97,33 @@ jobs:
           done
 
           mv "vripper-web/target/vripper-web-${REVISION}.jar" "vripper-web/target/vripper-noarch-web${JAR_SUFFIX}.jar"
+
+      - name: Publish test report
+        if: always() && hashFiles('vripper-core/target/surefire-reports/TEST-*.xml') != ''
+        uses: mikepenz/action-junit-report@v6.7.1
+        with:
+          report_paths: 'vripper-core/target/surefire-reports/TEST-*.xml'
+          check_name: 'Core Tests'
+          detailed_summary: true
+          group_suite: true
+          annotate_only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
+      - name: Generate coverage summary
+        id: coverage
+        if: always()
+        run: python3 .github/scripts/coverage-summary.py '*/target/site/jacoco/jacoco.xml'
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ inputs.artifact_prefix }}
+          path: |
+            vripper-core/target/site/jacoco/
+            vripper-gui/target/site/jacoco/
+            vripper-web/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Upload GUI jars
         uses: actions/upload-artifact@v7

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'zulu'
+          cache: maven
+
+      - name: Install parent POM
+        run: mvn -N -q install --file pom.xml
+
+      - name: Run core tests with coverage
+        run: mvn -B verify --file vripper-core/pom.xml
+
+      - name: Publish test report
+        if: always() && hashFiles('vripper-core/target/surefire-reports/TEST-*.xml') != ''
+        uses: mikepenz/action-junit-report@v6.7.1
+        with:
+          report_paths: 'vripper-core/target/surefire-reports/TEST-*.xml'
+          check_name: 'Core Tests'
+          detailed_summary: true
+          group_suite: true
+          annotate_only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
+      - name: Generate coverage summary
+        id: coverage
+        if: always()
+        run: python3 .github/scripts/coverage-summary.py '*/target/site/jacoco/jacoco.xml'
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-ci
+          path: |
+            vripper-core/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: warn

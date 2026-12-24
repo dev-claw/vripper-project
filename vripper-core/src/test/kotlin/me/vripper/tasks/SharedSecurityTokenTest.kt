@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class SharedSecurityTokenTest {
@@ -42,16 +43,32 @@ class SharedSecurityTokenTest {
         val n = 8
         val pool = Executors.newFixedThreadPool(n)
         val start = CountDownLatch(1)
+        val aboutToRefresh = CountDownLatch(n)
+        val fetchStarted = CountDownLatch(1)
+        val releaseFetch = CountDownLatch(1)
         val futures = (1..n).map {
             pool.submit<String> {
                 start.await()
-                t.refresh("old") { fetches.incrementAndGet(); Thread.sleep(50); "new" }
+                aboutToRefresh.countDown()
+                t.refresh("old") {
+                    fetches.incrementAndGet()
+                    fetchStarted.countDown()
+                    assertTrue(releaseFetch.await(5, TimeUnit.SECONDS))
+                    "new"
+                }
             }
         }
-        start.countDown()
-        futures.forEach { assertEquals("new", it.get()) }
-        pool.shutdown()
-        assertEquals(1, fetches.get())
+        try {
+            start.countDown()
+            assertTrue(aboutToRefresh.await(5, TimeUnit.SECONDS))
+            assertTrue(fetchStarted.await(5, TimeUnit.SECONDS))
+            releaseFetch.countDown()
+            futures.forEach { assertEquals("new", it.get(5, TimeUnit.SECONDS)) }
+            assertEquals(1, fetches.get())
+        } finally {
+            releaseFetch.countDown()
+            pool.shutdownNow()
+        }
     }
 
     @Test

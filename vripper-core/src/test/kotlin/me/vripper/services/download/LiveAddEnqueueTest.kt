@@ -307,7 +307,7 @@ class LiveAddEnqueueTest {
                 vgThreadId = 1,
                 total = imagesPerPost,
                 hosts = setOf("1"),
-                downloadDirectory = "/tmp",
+                downloadDirectory = fixture.workDir.resolve("downloads").toString(),
                 folderName = "folder-$index",
             )
         }

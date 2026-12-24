@@ -14,28 +14,29 @@ import me.vripper.event.EventBus
 import me.vripper.services.DataAccessService
 import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
+import me.vripper.testing.IsolatedDatabase
 import me.vripper.utilities.DatabaseManager
-import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDateTime
+import java.util.Comparator
 
 /**
  * Shared SQLite + service wiring for coordinator/persistence regression tests. Each fixture
  * owns a temporary database file and tears down both actors before removing the file.
  */
 internal class DownloadTestFixture : AutoCloseable {
-    private val databaseFile: Path = Files.createTempFile("vripper-test", ".db")
+    val workDir: Path = Files.createTempDirectory("vripper-test-files")
+    private val databaseFile: Path = workDir.resolve("test.db")
+    private val isolatedDatabase: IsolatedDatabase = IsolatedDatabase.connect("jdbc:sqlite:${databaseFile.toAbsolutePath()}")
     val postRepository = PostRepositoryImpl()
     val imageRepository = ImageRepositoryImpl()
     val dataAccessService: DataAccessService
     val downloadService: DownloadService
 
     init {
-        val database = Database.connect("jdbc:sqlite:${databaseFile.toAbsolutePath()}")
-        setDatabase(database)
         transaction { SchemaUtils.create(PostTable, ImageTable) }
 
         val settingsService = SettingsService(EventBus)
@@ -69,7 +70,7 @@ internal class DownloadTestFixture : AutoCloseable {
             vgThreadId = 1,
             total = imageCount,
             hosts = setOf("$host"),
-            downloadDirectory = "/tmp",
+            downloadDirectory = workDir.resolve("downloads").toString(),
             folderName = "folder-$vgPostId",
             addedOn = addedOn,
             done = done,
@@ -95,13 +96,11 @@ internal class DownloadTestFixture : AutoCloseable {
         downloadService.awaitPostStatusReconciliation()
         downloadService.shutdown()
         dataAccessService.shutdown()
-        setDatabase(null)
-        Files.deleteIfExists(databaseFile)
-    }
-
-    private fun setDatabase(database: Database?) {
-        val field = DatabaseManager::class.java.getDeclaredField("database")
-        field.isAccessible = true
-        field.set(DatabaseManager, database)
+        isolatedDatabase.close()
+        runCatching {
+            Files.walk(workDir).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
     }
 }

@@ -5,7 +5,7 @@ import me.vripper.data.tables.TaskTable
 import me.vripper.entities.TaskEntity
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskPostRef
-import org.jetbrains.exposed.sql.Database
+import me.vripper.testing.IsolatedDatabase
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -16,8 +16,9 @@ class TaskRepositoryRelatedPostsTest {
 
     @Test
     fun `related posts survive a save and reload`() {
-        Database.connect("jdbc:sqlite::memory:", "org.sqlite.JDBC")
-        transaction {
+        val database = IsolatedDatabase.connect("jdbc:sqlite::memory:", "org.sqlite.JDBC")
+        try {
+            transaction {
             SchemaUtils.create(TaskTable)
             val repository = TaskRepositoryImpl()
             val relatedPosts = listOf(
@@ -47,6 +48,9 @@ class TaskRepositoryRelatedPostsTest {
 
             assertNotNull(reloaded)
             assertEquals(relatedPosts, reloaded?.relatedPosts)
+            }
+        } finally {
+            database.close()
         }
     }
 }

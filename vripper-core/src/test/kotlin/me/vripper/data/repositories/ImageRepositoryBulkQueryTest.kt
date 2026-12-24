@@ -3,17 +3,27 @@ package me.vripper.data.repositories
 import me.vripper.data.repositories.impl.ImageRepositoryImpl
 import me.vripper.data.tables.ImageTable
 import me.vripper.entities.Status
-import org.jetbrains.exposed.sql.Database
+import me.vripper.testing.IsolatedDatabase
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.transactions.transaction
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class ImageRepositoryBulkQueryTest {
 
-    private fun connect() {
-        Database.connect("jdbc:sqlite::memory:", "org.sqlite.JDBC")
+    private lateinit var database: IsolatedDatabase
+
+    @BeforeEach
+    fun setUp() {
+        database = IsolatedDatabase.connect("jdbc:sqlite::memory:", "org.sqlite.JDBC")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        database.close()
     }
 
     private fun insertImage(
@@ -37,7 +47,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `bulk query returns incomplete images for all requested posts`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             insertImage(postEntityId = 10, status = Status.STOPPED)
@@ -55,7 +64,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `preview query returns up to four non-blank thumbnails in insertion order`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             insertImage(postEntityId = 10, status = Status.PENDING, index = 0, thumbUrl = "https://example.com/1.jpg")
@@ -87,7 +95,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `bulk query returns nothing for empty ids`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             insertImage(postEntityId = 10, status = Status.STOPPED)
@@ -99,7 +106,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `bulk query handles more ids than a single sqlite statement allows`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             val postIds = (1L..600L).toList()
@@ -113,7 +119,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `bulk error count groups errors by post`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             insertImage(postEntityId = 10, status = Status.ERROR, index = 0)
@@ -134,7 +139,6 @@ class ImageRepositoryBulkQueryTest {
 
     @Test
     fun `bulk stop only touches unfinished images of the requested posts`() {
-        connect()
         transaction {
             SchemaUtils.create(ImageTable)
             insertImage(postEntityId = 10, status = Status.PENDING, index = 0)

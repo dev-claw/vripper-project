@@ -22,6 +22,7 @@ class HTTPServiceTest {
 
     @BeforeEach
     fun setUp() {
+        HTTPService.cookieStore.clear()
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         service = HTTPService().also { it.buildClientBuilder() }
     }
@@ -29,6 +30,7 @@ class HTTPServiceTest {
     @AfterEach
     fun tearDown() {
         service.closeClient()
+        HTTPService.cookieStore.clear()
         server.stop(0)
     }
 
