@@ -2,26 +2,35 @@ package me.vripper.services
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import me.vripper.data.repositories.TaskRepository
 import me.vripper.entities.TaskEntity
 import me.vripper.event.*
 import me.vripper.tasks.ITask
+import me.vripper.tasks.TaskPostRef
+import me.vripper.tasks.TaskResult
 import me.vripper.tasks.TaskStatus
-import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
-import org.jetbrains.exposed.sql.Transaction
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
-import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 
+/**
+ * Template-method runner for [ITask] implementations.
+ *
+ * The service owns the whole persisted task lifecycle (register -> mark RUNNING ->
+ * execute -> complete) and turns both returned [TaskResult]s and thrown exceptions into
+ * persisted terminal states. Tasks themselves are stateless and return an immutable
+ * [TaskResult].
+ */
 internal class TaskService(
     private val taskRepository: TaskRepository,
     private val eventBus: EventBus,
+    private val dataAccessService: DataAccessService,
+    private val database: DatabaseExecutor = DatabaseExecutor(),
 ) {
     private var taskRunner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val log by LoggerDelegate()
@@ -37,33 +46,37 @@ internal class TaskService(
         taskRunner.cancel()
     }
 
-    fun submit(task: ITask): Job {
+    fun submit(task: ITask): Job = launchTask(task)
+
+    /** Runs [task] and exposes its immutable result to callers that need to inspect it. */
+    fun submitForResult(task: ITask): Deferred<TaskResult> = launchTask(task)
+
+    private fun launchTask(task: ITask): Deferred<TaskResult> {
         val taskEntity = runCatching { register(task) }
-            .onFailure { log.error("Unable to persist task ${task.getName()}", it) }
+            .onFailure { log.error("Unable to persist task ${task.title}", it) }
             .getOrNull()
 
-        return taskRunner.launch {
+        return taskRunner.async {
             if (taskEntity != null) {
                 runCatching { markRunning(taskEntity.id) }
                     .onFailure { log.error("Unable to mark task ${taskEntity.id} as running", it) }
             }
             increment()
             try {
-                task.run()
+                val outcome = try {
+                    task.run()
+                } catch (e: CancellationException) {
+                    log.debug("Task {} cancelled", task.title)
+                    throw e
+                } catch (e: Exception) {
+                    log.error("Task ${task.title} failed", e)
+                    TaskResult.failure(e.message ?: e.toString())
+                }
                 if (taskEntity != null) {
-                    runCatching { complete(taskEntity.id, task.getStatus(), task.getResult()) }
+                    runCatching { complete(taskEntity.id, outcome.status, outcome.result) }
                         .onFailure { log.error("Unable to complete task ${taskEntity.id}", it) }
                 }
-            } catch (e: CancellationException) {
-                log.debug("Task {} cancelled", task.getName())
-                throw e
-            } catch (e: Exception) {
-                log.error("Task ${task.getName()} failed", e)
-                if (taskEntity != null) {
-                    runCatching {
-                        complete(taskEntity.id, TaskStatus.FAILURE, e.message ?: e.toString())
-                    }.onFailure { log.error("Unable to mark task ${taskEntity.id} as failed", it) }
-                }
+                outcome
             } finally {
                 decrement()
             }
@@ -87,16 +100,42 @@ internal class TaskService(
     }
 
     fun register(task: ITask): TaskEntity {
+        val relatedPosts = resolveRelatedPosts(task)
         val taskEntity = TaskEntity(
-            postEntityId = task.getPostEntityId(),
-            name = task.getName(),
-            taskCategory = task.getCategory(),
-            description = task.getDescription(),
+            postEntityId = task.postEntityId ?: relatedPosts.firstNotNullOfOrNull { it.postEntityId },
+            relatedPosts = relatedPosts,
+            name = task.title,
+            taskCategory = task.category,
+            description = task.description,
         )
-        val saved = DatabaseManager.writeTransaction { taskRepository.save(taskEntity) }
+        val saved = database.writeTransaction { taskRepository.save(taskEntity) }
         log.debug("[{}] Publishing event: TaskCreateEvent for task {}", System.currentTimeMillis(), saved.id)
         eventBus.publishEvent(TaskCreateEvent(saved))
         return saved
+    }
+
+    private fun resolveRelatedPosts(task: ITask): List<TaskPostRef> {
+        return task.relatedPosts
+            .map { ref ->
+                if (ref.url.isBlank() && ref.postEntityId != null) {
+                    val post = runCatching { dataAccessService.findPostByEntityId(ref.postEntityId) }.getOrNull()
+                    if (post == null) {
+                        ref
+                    } else {
+                        ref.copy(
+                            postId = ref.postId ?: post.vgPostId,
+                            threadId = ref.threadId ?: post.vgThreadId,
+                            url = post.url,
+                            title = ref.title.ifBlank { post.postTitle },
+                        )
+                    }
+                } else {
+                    ref
+                }
+            }
+            .distinctBy {
+                it.postEntityId ?: (it.threadId to it.postId) ?: it.url
+            }
     }
 
     fun markRunning(taskId: Long) {
@@ -108,47 +147,44 @@ internal class TaskService(
     }
 
     private fun update(taskId: Long, status: TaskStatus, result: String) {
-        val current = transaction { taskRepository.findById(taskId) } ?: return
+        val current = database.readTransaction { taskRepository.findById(taskId) } ?: return
         val updated = current.copy(
             status = status,
             result = result,
             updatedAt = LocalDateTime.now(),
         )
-        DatabaseManager.writeTransaction { taskRepository.update(updated) }
+        database.writeTransaction { taskRepository.update(updated) }
         log.debug("[{}] Publishing event: TaskUpdateEvent for task {}", System.currentTimeMillis(), taskId)
         eventBus.publishEvent(TaskUpdateEvent(updated))
     }
 
     fun findAll(): List<TaskEntity> {
-        return transaction { taskRepository.findAll() }
+        return database.readTransaction { taskRepository.findAll() }
     }
 
     suspend fun findAllAsync(): List<TaskEntity> {
-        return dbQuery { taskRepository.findAll() }
+        return database.dbQuery { taskRepository.findAll() }
     }
 
     suspend fun findByPostEntityIdAsync(postEntityId: Long): List<TaskEntity> {
-        return dbQuery { taskRepository.findAll().filter { it.postEntityId == postEntityId } }
+        return database.dbQuery { taskRepository.findAll().filter { it.postEntityId == postEntityId } }
     }
 
     fun clear() {
-        DatabaseManager.writeTransaction { taskRepository.deleteAll() }
+        database.writeTransaction { taskRepository.deleteAll() }
         log.debug("[{}] Publishing event: TaskClearEvent", System.currentTimeMillis())
         eventBus.publishEvent(TaskClearEvent())
     }
 
     suspend fun clearAsync() {
-        DatabaseManager.writeTransactionAsync { taskRepository.deleteAll() }
+        database.writeTransactionAsync { taskRepository.deleteAll() }
         log.debug("[{}] Publishing event: TaskClearEvent", System.currentTimeMillis())
         eventBus.publishEvent(TaskClearEvent())
     }
 
     suspend fun dismissAsync(taskId: Long) {
-        DatabaseManager.writeTransactionAsync { taskRepository.deleteById(taskId) }
+        database.writeTransactionAsync { taskRepository.deleteById(taskId) }
         log.debug("[{}] Publishing event: TaskDismissEvent for task {}", System.currentTimeMillis(), taskId)
         eventBus.publishEvent(TaskDismissEvent(taskId))
     }
-
-    private suspend fun <T> dbQuery(block: suspend Transaction.() -> T): T =
-        newSuspendedTransaction(Dispatchers.IO) { block() }
 }

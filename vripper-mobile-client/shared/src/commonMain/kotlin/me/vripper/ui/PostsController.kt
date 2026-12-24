@@ -41,6 +41,8 @@ class PostsController(
     var query by mutableStateOf("")
         private set
 
+    private val previewsCache = mutableMapOf<Long, List<String>>()
+
     init {
         scope.launch {
             load(initial = true)
@@ -85,6 +87,20 @@ class PostsController(
         action("Unable to scan links") { api.scanLinks(input) }
     }
 
+    suspend fun findPreviews(postId: Long): List<String> {
+        previewsCache[postId]?.takeIf { it.isNotEmpty() }?.let { return it }
+        return try {
+            api.findPreviews(postId).also { previews ->
+                if (previews.isNotEmpty()) {
+                    previewsCache[postId] = previews
+                }
+            }
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            emptyList()
+        }
+    }
+
     fun clearCompleted() = action("Unable to clear finished posts") {
         val removed = api.clearCompletedPosts()
         if (removed.isNotEmpty()) {
@@ -123,8 +139,8 @@ class PostsController(
     }
 
     private fun startObservers() {
-        scope.observeStream(api::onNewPosts, ::upsert, ::streamError)
-        scope.observeStream(api::onUpdatePosts, ::upsert, ::streamError)
+        scope.observeStream(api::onNewPosts, { upsert(it) }, ::streamError)
+        scope.observeStream(api::onUpdatePosts, { upsert(it, mergeExisting = true) }, ::streamError)
         scope.observeStream(
             api::onDeletePosts,
             onValue = { id -> _posts.update { current -> current.filterNot { it.id == id } } },
@@ -132,7 +148,19 @@ class PostsController(
         scope.observeStream(api::onUpdateMetadata, ::applyMetadata, ::streamError)
         scope.observeStream(
             api::onQueueStateUpdate,
-            onValue = { state -> _queueState.value = state },
+            onValue = { state ->
+                // Progress-only updates omit the rank list; only structural changes carry
+                // it. Keep the last known ranks while work remains so list ordering and
+                // rank badges stay stable during downloads; accept the empty list once the
+                // queue is drained so stale ranks are cleared.
+                _queueState.update { current ->
+                    if (state.ranks.isEmpty() && state.remaining > 0) {
+                        current.copy(running = state.running, remaining = state.remaining)
+                    } else {
+                        state
+                    }
+                }
+            },
         )
     }
 
@@ -140,14 +168,22 @@ class PostsController(
         error = t.userMessage("Connection to the server was lost")
     }
 
-    private fun upsert(post: Post) {
+    private fun upsert(post: Post, mergeExisting: Boolean = false) {
         error = null
         _posts.update { current ->
             val index = current.indexOfFirst { it.id == post.id }
             if (index == -1) {
                 current + post
             } else {
-                current.toMutableList().also { it[index] = post }
+                val existing = current[index]
+                val merged = if (mergeExisting) {
+                    post.copy(
+                        resolvedNames = existing.resolvedNames,
+                    )
+                } else {
+                    post
+                }
+                current.toMutableList().also { it[index] = merged }
             }
         }
     }

@@ -25,6 +25,7 @@ import {
   AutomationSettings,
   ConnectionSettings,
   DownloadSettings,
+  ProxyType,
   Settings,
   SystemSettings,
   ViperSettings,
@@ -83,6 +84,7 @@ export class SettingsComponent {
     threadSubLocation: new FormControl(false),
     clearCompleted: new FormControl(false),
     appendPostId: new FormControl(false),
+    lowercaseExtensions: new FormControl(false),
   });
 
   readonly connectionSettingsForm = new FormGroup({
@@ -90,8 +92,9 @@ export class SettingsComponent {
     maxGlobalConcurrent: new FormControl(0),
     timeout: new FormControl(0),
     maxAttempts: new FormControl(0),
-    socks5ProxyHost: new FormControl(''),
-    socks5ProxyPort: new FormControl(1080),
+    proxyType: new FormControl('NONE'),
+    proxyHost: new FormControl(''),
+    proxyPort: new FormControl(1080),
   });
 
   readonly systemSettingsForm = new FormGroup({
@@ -153,6 +156,17 @@ export class SettingsComponent {
         }
       });
   }
+
+  onProxyTypeChange = (proxyType: ProxyType) => {
+    const port = this.connectionSettingsForm.controls.proxyPort.value;
+    if (proxyType === 'HTTP' && (port === 1080 || port === 443)) {
+      this.connectionSettingsForm.controls.proxyPort.setValue(8080);
+    } else if (proxyType === 'SOCKS5' && (port === 8080 || port === 443)) {
+      this.connectionSettingsForm.controls.proxyPort.setValue(1080);
+    } else if (proxyType === 'HTTPS' && (port === 1080 || port === 8080)) {
+      this.connectionSettingsForm.controls.proxyPort.setValue(443);
+    }
+  };
 
   save = () => {
     const automation = this.automationSettingsForm.value as Omit<

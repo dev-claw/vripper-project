@@ -24,6 +24,7 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
         downloadSettingsModel.threadSubLocation = downloadSettings.threadSubLocation
         downloadSettingsModel.clearCompleted = downloadSettings.clearCompleted
         downloadSettingsModel.appendPostId = downloadSettings.appendPostId
+        downloadSettingsModel.lowercaseExtensions = downloadSettings.lowercaseExtensions
         with(root) {
             form {
                 fieldset("Storage") {
@@ -85,6 +86,11 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
                     field("Append post id to download folder") {
                         checkbox {
                             bind(downloadSettingsModel.appendPostIdProperty)
+                        }
+                    }
+                    field("Lowercase file extensions (.jpg instead of .JPG)") {
+                        checkbox {
+                            bind(downloadSettingsModel.lowercaseExtensionsProperty)
                         }
                     }
                 }

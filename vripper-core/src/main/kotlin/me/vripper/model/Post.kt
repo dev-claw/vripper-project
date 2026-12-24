@@ -29,7 +29,6 @@ data class Post(
     var done: Int = 0,
     var size: Long = -1,
     var downloaded: Long = 0,
-    val previews: List<String>,
     val resolvedNames: List<String>,
     val customFields: List<CustomField> = emptyList(),
     val actionState: ActionState = ActionState.NONE,

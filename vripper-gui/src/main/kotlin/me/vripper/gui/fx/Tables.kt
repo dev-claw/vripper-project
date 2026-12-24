@@ -29,7 +29,12 @@ class SortedFilteredList<T>(
         }
 
     fun bindTo(tableView: TableView<T>): SortedFilteredList<T> = apply {
-        tableView.items = this
+        // The TableView must receive the actual SortedList, not this wrapper.
+        // TableView only delegates sorting to its items when they are an
+        // instance of SortedList. Otherwise it tries to sort the (read-only)
+        // list itself on every header click, fails, and reverts the
+        // sortOrder/sortType, which breaks column sorting entirely.
+        tableView.items = sortedItems
         sortedItems.comparatorProperty().bind(tableView.comparatorProperty())
     }
 

@@ -8,8 +8,10 @@ import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
 import javafx.scene.control.SeparatorMenuItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import me.vripper.gui.components.PostsPlaceholderState
 import me.vripper.gui.components.Shared
@@ -21,10 +23,15 @@ import me.vripper.gui.model.PostModel
 import me.vripper.gui.utils.matchesStatus
 import me.vripper.gui.utils.openFileDirectory
 import me.vripper.gui.utils.openLink
+import me.vripper.model.Post
 import me.vripper.model.QueueState
 import me.vripper.services.download.MovePosition
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import me.vripper.gui.fx.*
 
 enum class PostQuickFilter(val label: String) {
@@ -58,6 +65,14 @@ class PostsTabController : Controller() {
     var quickFilter: PostQuickFilter by quickFilterProperty
 
     private var sortRequest: (() -> Unit)? = null
+    private val latestQueueState = AtomicReference<QueueState?>()
+    private val queueStateUpdateScheduled = AtomicBoolean()
+    private val postsById = HashMap<Long, PostModel>()
+    private val pendingPostUpdates = ConcurrentHashMap<Long, Post>()
+    private val postUpdateScheduled = AtomicBoolean()
+    private val previewCache = ConcurrentHashMap<Long, List<String>>()
+    private val previewRequests = ConcurrentHashMap<Long, Deferred<List<String>>>()
+    private val previewGeneration = AtomicLong()
 
     init {
         Shared.postsSearchInput.addListener { _, _, _ -> applyFilters() }
@@ -113,9 +128,17 @@ class PostsTabController : Controller() {
         val request = sortRequest
         if (request != null) {
             request()
-        } else {
-            items.sortedItems.comparator?.let { comparator -> FXCollections.sort(items.sortedItems, comparator) }
+            return
         }
+        val sortedItems = items.sortedItems
+        if (sortedItems.comparatorProperty().isBound) {
+            return
+        }
+        val comparator = sortedItems.comparator ?: return
+        // SortedList ignores setting the same comparator value, so clear it
+        // first to force a re-sort after item properties have changed.
+        sortedItems.comparator = null
+        sortedItems.comparator = comparator
     }
 
     fun setSelection(posts: List<PostModel>, active: PostModel?) {
@@ -139,14 +162,20 @@ class PostsTabController : Controller() {
 
     fun pruneSelection() {
         val validIds = items.items.mapTo(HashSet()) { it.id }
-        selectedPosts.removeIf { it.id !in validIds }
-        if (activePost != null && activePost?.id !in validIds) {
-            activePost = selectedPosts.lastOrNull()
+        val resolvedActive = pruneDeletedSelection(selectedPosts, activePost, validIds)
+        if (activePost?.id != resolvedActive?.id) {
+            activePost = resolvedActive
         }
     }
 
     fun removePostsByIds(postIds: Collection<Long>) {
-        items.items.removeIf { postIds.contains(it.id) }
+        val deletedIds = postIds.toSet()
+        items.items.removeIf { it.id in deletedIds }
+        deletedIds.forEach {
+            postsById.remove(it)
+            previewCache.remove(it)
+            previewRequests.remove(it)
+        }
         requestSort()
         pruneSelection()
     }
@@ -183,9 +212,7 @@ class PostsTabController : Controller() {
             coroutineScope.launch {
                 postController.delete(ids, deleteImages)
                 runLater {
-                    items.items.removeIf { ids.contains(it.id) }
-                    requestSort()
-                    pruneSelection()
+                    removePostsByIds(ids)
                 }
             }
         }
@@ -214,6 +241,35 @@ class PostsTabController : Controller() {
 
     fun openOverview(post: PostModel) {
         openViewer(post, 0, startInOverview = true)
+    }
+
+    suspend fun findPreviews(postEntityId: Long): List<String> {
+        previewCache[postEntityId]?.let { return it }
+        previewRequests[postEntityId]?.takeIf { it.isActive }?.let { return it.await() }
+        val generation = previewGeneration.get()
+        val deferred = coroutineScope.async {
+            val previews = postController.findPreviews(postEntityId)
+            if (previews.isNotEmpty() && previewGeneration.get() == generation) {
+                previewCache[postEntityId] = previews
+            }
+            previews
+        }
+        val request = previewRequests.compute(postEntityId) { _, existing ->
+            if (existing != null && existing.isActive) existing else deferred
+        } ?: deferred
+        if (request !== deferred) {
+            deferred.cancel()
+        }
+        deferred.invokeOnCompletion {
+            previewRequests.remove(postEntityId, deferred)
+        }
+        return request.await()
+    }
+
+    private fun clearPreviewCache() {
+        previewGeneration.incrementAndGet()
+        previewCache.clear()
+        previewRequests.clear()
     }
 
     /**
@@ -339,7 +395,7 @@ class PostsTabController : Controller() {
             coroutineScope.launch {
                 flow.collect { metadataEntity ->
                     runLater {
-                        val postModel = items.items.find { it.id == metadataEntity.postIdRef } ?: return@runLater
+                        val postModel = postsById[metadataEntity.postIdRef] ?: return@runLater
                         postModel.altTitles = FXCollections.observableArrayList(metadataEntity.data.resolvedNames)
                     }
                 }
@@ -348,11 +404,9 @@ class PostsTabController : Controller() {
 
         postController.deletedPostsFlow.let { flow ->
             coroutineScope.launch {
-                flow.collect { id ->
+                flow.collect { ids ->
                     runLater {
-                        items.items.removeIf { it.id == id }
-                        requestSort()
-                        pruneSelection()
+                        removePostsByIds(ids)
                     }
                 }
             }
@@ -363,10 +417,12 @@ class PostsTabController : Controller() {
                 flow.collect { action ->
                     if (action.type != me.vripper.entities.PostActionType.TRIGGER) return@collect
                     runLater {
-                        val postModel = items.items.find { it.id == action.postIdRef } ?: return@runLater
+                        val postModel = postsById[action.postIdRef] ?: return@runLater
                         postModel.actionState = action.state.name
                         postModel.actionError = action.lastError
                         postModel.missingFields = FXCollections.observableArrayList(action.missingFields)
+                        // The automation column may be the active sort key.
+                        requestSort()
                     }
                 }
             }
@@ -375,17 +431,8 @@ class PostsTabController : Controller() {
         postController.updatePostsFlow.let { flow ->
             coroutineScope.launch {
                 flow.collect { post ->
-                    runLater {
-                        val postModel = items.items.find { it.id == post.id } ?: return@runLater
-                        postModel.status = post.status.name
-                        postModel.progressCount = postController.progressCount(
-                            post.total, post.done, post.downloaded
-                        )
-                        postModel.done = post.done
-                        postModel.progress = postController.progress(post.total, post.done)
-                        postModel.path = post.getDownloadFolder()
-                        postModel.folderName = post.folderName
-                    }
+                    pendingPostUpdates[post.id] = post
+                    schedulePostUpdate()
                 }
             }
         }
@@ -393,7 +440,8 @@ class PostsTabController : Controller() {
         postController.queueStateUpdate.let { flow ->
             coroutineScope.launch {
                 flow.collect { queueState ->
-                    runLater { updateQueueState(queueState) }
+                    latestQueueState.set(queueState)
+                    scheduleQueueStateUpdate()
                 }
             }
         }
@@ -403,6 +451,7 @@ class PostsTabController : Controller() {
                 flow.collect { posts ->
                     runLater {
                         items.items.addAll(posts)
+                        postsById[posts.id] = posts
                         requestSort()
                     }
                 }
@@ -417,6 +466,7 @@ class PostsTabController : Controller() {
                         val queueState = postController.getQueueState()
                         runLater {
                             items.items.addAll(postModelList)
+                            postModelList.forEach { postsById[it.id] = it }
                             requestSort()
                             placeholderState = PostsPlaceholderState.EMPTY
                             updateQueueState(queueState)
@@ -426,12 +476,18 @@ class PostsTabController : Controller() {
                     GuiEventBus.ChangingSession -> runLater {
                         placeholderState = PostsPlaceholderState.LOADING
                         items.items.clear()
+                        postsById.clear()
+                        pendingPostUpdates.clear()
+                        clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
                     }
 
                     is GuiEventBus.RemoteError -> runLater {
                         items.items.clear()
+                        postsById.clear()
+                        pendingPostUpdates.clear()
+                        clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
                         placeholderState = PostsPlaceholderState.CONNECTION_FAILURE
@@ -443,11 +499,74 @@ class PostsTabController : Controller() {
         }
     }
 
+    private fun scheduleQueueStateUpdate() {
+        if (queueStateUpdateScheduled.compareAndSet(false, true)) {
+            runLater(::applyLatestQueueState)
+        }
+    }
+
+    private fun applyLatestQueueState() {
+        try {
+            latestQueueState.getAndSet(null)?.let(::updateQueueState)
+        } finally {
+            queueStateUpdateScheduled.set(false)
+            if (latestQueueState.get() != null && queueStateUpdateScheduled.compareAndSet(false, true)) {
+                runLater(::applyLatestQueueState)
+            }
+        }
+    }
+
+    private fun schedulePostUpdate() {
+        if (postUpdateScheduled.compareAndSet(false, true)) {
+            runLater(::applyPendingPostUpdates)
+        }
+    }
+
+    private fun applyPendingPostUpdates() {
+        try {
+            if (pendingPostUpdates.isEmpty()) {
+                return
+            }
+            val updates = ArrayList<Post>(pendingPostUpdates.size)
+            for (key in pendingPostUpdates.keys) {
+                pendingPostUpdates.remove(key)?.let(updates::add)
+            }
+            updates.forEach { post ->
+                val postModel = postsById[post.id] ?: return@forEach
+                postModel.status = post.status.name
+                postModel.progressCount = postController.progressCount(
+                    post.total, post.done, post.downloaded
+                )
+                postModel.done = post.done
+                postModel.progress = postController.progress(post.total, post.done)
+                postModel.path = post.getDownloadFolder()
+                postModel.folderName = post.folderName
+                if (post.status != Status.PENDING && post.status != Status.DOWNLOADING) {
+                    postModel.order = -1
+                }
+            }
+            // SortedList only re-sorts on structural changes or an explicit
+            // sort request. The properties above (progress, status, total...)
+            // can be the active sort key, so re-sort after applying updates.
+            requestSort()
+        } finally {
+            postUpdateScheduled.set(false)
+            if (pendingPostUpdates.isNotEmpty() && postUpdateScheduled.compareAndSet(false, true)) {
+                runLater(::applyPendingPostUpdates)
+            }
+        }
+    }
+
     private fun updateQueueState(queueState: QueueState) {
+        // Progress-only queue events omit the rank list. Queue rank changes only
+        // arrive on explicit queue operations (start/stop/move) and session load.
+        if (queueState.rank.isEmpty()) {
+            return
+        }
+        val ranksByPostId = queueState.rank.associate { it.postEntityId to it.rank }
         var orderChanged = false
         items.items.forEach { post ->
-            val rank = queueState.rank.find { it.postEntityId == post.id }
-            val newOrder = rank?.rank ?: -1L
+            val newOrder = ranksByPostId[post.id] ?: -1L
             if (post.order != newOrder) {
                 post.order = newOrder
                 orderChanged = true
@@ -455,4 +574,13 @@ class PostsTabController : Controller() {
         }
         if (orderChanged) requestSort()
     }
+}
+
+internal fun pruneDeletedSelection(
+    selectedPosts: MutableList<PostModel>,
+    activePost: PostModel?,
+    validIds: Set<Long>,
+): PostModel? {
+    selectedPosts.removeIf { it.id !in validIds }
+    return activePost?.takeIf { it.id in validIds } ?: selectedPosts.lastOrNull()
 }

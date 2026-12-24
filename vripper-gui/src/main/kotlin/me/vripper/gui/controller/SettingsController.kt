@@ -66,15 +66,17 @@ class SettingsController : Controller() {
                         downloadSettingsModel.siteSubDirectory,
                         downloadSettingsModel.threadSubLocation,
                         downloadSettingsModel.clearCompleted,
-                        downloadSettingsModel.appendPostId
+                        downloadSettingsModel.appendPostId,
+                        downloadSettingsModel.lowercaseExtensions
                     ),
                     connectionSettings = ConnectionSettings(
                         connectionSettingsModel.maxThreads,
                         connectionSettingsModel.maxTotalThreads,
                         connectionSettingsModel.timeout,
                         connectionSettingsModel.maxAttempts,
-                        connectionSettingsModel.socks5ProxyHost,
-                        connectionSettingsModel.socks5ProxyPort,
+                        connectionSettingsModel.proxyType,
+                        connectionSettingsModel.proxyHost,
+                        connectionSettingsModel.proxyPort,
                     ),
                     viperSettings = ViperSettings(
                         viperSettingsModel.login,

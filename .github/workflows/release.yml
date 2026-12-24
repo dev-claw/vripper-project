@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: write
       packages: write
+      checks: write
     uses: ./.github/workflows/build-package.yml
     with:
       checkout_ref: ${{ github.event.release.tag_name || inputs.tag }}

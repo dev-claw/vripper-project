@@ -126,12 +126,30 @@ class PostDetailController(
         )
         scope.observeStream(
             api::onUpdatePosts,
-            onValue = { post -> if (post.id == postId) _post.value = post },
+            onValue = { post ->
+                if (post.id == postId) {
+                    val existing = _post.value
+                    _post.value = if (existing != null && existing.id == post.id) {
+                        post.copy(
+                            resolvedNames = existing.resolvedNames,
+                        )
+                    } else {
+                        post
+                    }
+                }
+            },
             onError = ::streamError,
         )
         scope.observeStream(
             api::onQueueStateUpdate,
-            onValue = { state -> _queueRank.value = state.ranks[postId] },
+            onValue = { state ->
+                // Progress-only updates omit the rank list; only structural changes carry
+                // it. Keep the post's rank while work remains; accept empty ranks once the
+                // queue is drained so the rank is cleared.
+                if (state.ranks.isNotEmpty() || state.remaining == 0) {
+                    _queueRank.value = state.ranks[postId]
+                }
+            },
             onError = ::streamError,
         )
     }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -217,6 +218,7 @@ fun PostsScreen(
                             PostCard(
                                 post = post,
                                 queueRank = queue.ranks[post.id],
+                                loadPreviews = controller::findPreviews,
                                 onClick = { onOpenPost(post) },
                             )
                         }
@@ -298,37 +300,46 @@ private fun QueueSummary(queue: QueueState, posts: Int) {
 }
 
 @Composable
-private fun PostCard(post: Post, queueRank: Long?, onClick: () -> Unit) {
-    val previewUrl = post.previews.firstOrNull { it.isNotBlank() }
+private fun PostCard(
+    post: Post,
+    queueRank: Long?,
+    loadPreviews: suspend (Long) -> List<String>,
+    onClick: () -> Unit,
+) {
+    var previews by remember(post.id) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(post.id, post.done, post.status) {
+        if (previews.isEmpty()) {
+            previews = loadPreviews(post.id)
+        }
+    }
+    val previewUrl = previews.firstOrNull { it.isNotBlank() }
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (previewUrl != null) {
-                Box {
-                    RemotePreview(
-                        url = previewUrl,
-                        contentDescription = post.title.ifBlank { "Post preview" },
+            Box {
+                RemotePreview(
+                    url = previewUrl,
+                    contentDescription = post.title.ifBlank { "Post preview" },
+                    modifier = Modifier
+                        .width(88.dp)
+                        .height(112.dp),
+                )
+                if (previews.size > 1) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.65f),
+                        contentColor = Color.White,
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .width(88.dp)
-                            .height(112.dp),
-                    )
-                    if (post.previews.size > 1) {
-                        Surface(
-                            color = Color.Black.copy(alpha = 0.65f),
-                            contentColor = Color.White,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(4.dp),
-                        ) {
-                            Text(
-                                text = "+${post.previews.size - 1}",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    ) {
+                        Text(
+                            text = "+${previews.size - 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
                     }
                 }
             }

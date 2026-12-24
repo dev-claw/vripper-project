@@ -1,11 +1,11 @@
 package me.vripper.tasks
 
 interface ITask {
-    suspend fun run()
-    fun getName(): String
-    fun getCategory(): TaskCategory
-    fun getDescription(): String
-    fun getResult(): String
-    fun getStatus(): TaskStatus
-    fun getPostEntityId(): Long? = null
+    suspend fun run(): TaskResult
+    val title: String
+    val category: TaskCategory
+    val description: String
+    val postEntityId: Long? get() = null
+    val relatedPosts: List<TaskPostRef>
+        get() = postEntityId?.let { listOf(TaskPostRef(postEntityId = it)) } ?: emptyList()
 }

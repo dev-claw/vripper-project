@@ -44,8 +44,8 @@ class PostController : Controller() {
 
     val deletedPostsFlow =
         ChannelFlowBuilder.build(
-            localAppEndpointService::onDeletePosts,
-            remoteAppEndpointService::onDeletePosts
+            localAppEndpointService::onDeletePostBatches,
+            remoteAppEndpointService::onDeletePostBatches
         )
 
     val updateMetadataFlow = ChannelFlowBuilder.build(
@@ -112,6 +112,12 @@ class PostController : Controller() {
         }.getOrDefault(emptyList())
     }
 
+    suspend fun findPreviews(postEntityId: Long): List<String> {
+        return GuiErrorReporter.call("posts.previews") {
+            currentAppEndpointService().findPreviewsByPostEntityId(postEntityId)
+        }.getOrDefault(emptyList())
+    }
+
     suspend fun getQueueState(): QueueState {
         return GuiErrorReporter.call("queue.state") {
             currentAppEndpointService().getQueueState()
@@ -166,7 +172,7 @@ class PostController : Controller() {
             post.getDownloadFolder(),
             post.folderName,
             progressCount(post.total, post.done, post.downloaded),
-            post.previews,
+            emptyList(),
             post.resolvedNames,
             post.threadId,
             post.customFields,

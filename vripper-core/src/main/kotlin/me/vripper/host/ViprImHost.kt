@@ -1,5 +1,7 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
@@ -8,7 +10,10 @@ import me.vripper.utilities.XpathUtils
 import org.w3c.dom.Node
 import java.util.*
 
-internal class ViprImHost : Host("vipr", listOf("vipr.im"), 15) {
+internal class ViprImHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("vipr", listOf("vipr.im"), 15, httpServiceDependency, downloadSpeedServiceDependency) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

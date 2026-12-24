@@ -6,6 +6,7 @@ import io.grpc.ManagedChannelBuilder
 import io.grpc.Status as GrpcStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.ActionState
 import me.vripper.entities.ArtifactType
@@ -33,6 +34,7 @@ import me.vripper.proto.LogOuterClass.Log
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
+import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -144,6 +146,17 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         it.id
     }
 
+    override fun onDeletePostBatches(): Flow<List<Long>> =
+        stub.onDeletePostBatches(EmptyRequest.getDefaultInstance())
+            .map { it.idsList }
+            .catch { throwable ->
+                if (GrpcStatus.fromThrowable(throwable).code == GrpcStatus.Code.UNIMPLEMENTED) {
+                    emitAll(stub.onDeletePosts(EmptyRequest.getDefaultInstance()).map { listOf(it.id) })
+                } else {
+                    throw throwable
+                }
+            }
+
 
     override fun onUpdateMetadata(): Flow<Metadata> =
         stub.onUpdateMetadata(EmptyRequest.getDefaultInstance()).map { mapper(it) }
@@ -153,6 +166,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         stub.findImagesByPostId(
             Id.newBuilder().setId(postEntityId).build()
         ).imagesList.map(::mapper)
+
+    override suspend fun findPreviewsByPostEntityId(postEntityId: Long): List<String> =
+        stub.findPreviewsByPostId(
+            Id.newBuilder().setId(postEntityId).build()
+        ).previewsList
 
 
     override fun onUpdateImagesByPostEntityId(postEntityId: Long): Flow<Image> =
@@ -406,14 +424,18 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             threadSubLocation = settings.downloadSettings.threadSubLocation,
             clearCompleted = settings.downloadSettings.clearCompleted,
             appendPostId = settings.downloadSettings.appendPostId,
+            lowercaseExtensions = settings.downloadSettings.lowercaseExtensions,
         ),
         connectionSettings = ConnectionSettings(
             maxConcurrentPerHost = settings.connectionSettings.maxConcurrentPerHost,
             maxGlobalConcurrent = settings.connectionSettings.maxGlobalConcurrent,
             timeout = settings.connectionSettings.timeout,
             maxAttempts = settings.connectionSettings.maxAttempts,
-            socks5ProxyHost = settings.connectionSettings.socks5ProxyHost,
-            socks5ProxyPort = settings.connectionSettings.socks5ProxyPort,
+            proxyType = runCatching {
+                ProxyType.valueOf(settings.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
+            }.getOrDefault(ProxyType.NONE),
+            proxyHost = settings.connectionSettings.proxyHost,
+            proxyPort = settings.connectionSettings.proxyPort,
         ),
         systemSettings = SystemSettings(
             tempPath = settings.systemSettings.tempPath,
@@ -476,6 +498,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             threadSubLocation = this@toProto.downloadSettings.threadSubLocation
             clearCompleted = this@toProto.downloadSettings.clearCompleted
             appendPostId = this@toProto.downloadSettings.appendPostId
+            lowercaseExtensions = this@toProto.downloadSettings.lowercaseExtensions
             build()
         }
 
@@ -484,8 +507,9 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             maxGlobalConcurrent = this@toProto.connectionSettings.maxGlobalConcurrent
             timeout = this@toProto.connectionSettings.timeout
             maxAttempts = this@toProto.connectionSettings.maxAttempts
-            socks5ProxyHost = this@toProto.connectionSettings.socks5ProxyHost
-            socks5ProxyPort = this@toProto.connectionSettings.socks5ProxyPort
+            proxyType = this@toProto.connectionSettings.proxyType.name
+            proxyHost = this@toProto.connectionSettings.proxyHost
+            proxyPort = this@toProto.connectionSettings.proxyPort
             build()
         }
 
@@ -553,7 +577,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             done = postEntity.done,
             size = postEntity.size,
             downloaded = postEntity.downloaded,
-            previews = postEntity.previewsList.toList(),
             resolvedNames = postEntity.resolvedNamesList.toList(),
             customFields = postEntity.customFieldsList.map { CustomField(it.name, it.value) },
             actionState = if (postEntity.actionState.isBlank()) ActionState.NONE else ActionState.valueOf(postEntity.actionState),
@@ -650,6 +673,15 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         return TaskEntity(
             id = task.id,
             postEntityId = task.postEntityId.takeIf { it > 0 },
+            relatedPosts = task.relatedPostsList.map { ref ->
+                TaskPostRef(
+                    postEntityId = ref.postEntityId.takeIf { it > 0 },
+                    postId = ref.postId.takeIf { it > 0 },
+                    threadId = ref.threadId.takeIf { it > 0 },
+                    url = ref.url,
+                    title = ref.title,
+                )
+            },
             name = task.name,
             taskCategory = TaskCategory.valueOf(task.category),
             description = task.description,

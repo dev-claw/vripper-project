@@ -75,6 +75,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      checks: write
     uses: ./.github/workflows/build-package.yml
     with:
       revision: ${{ needs.check.outputs.revision }}
@@ -112,9 +113,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIGHTLY_VERSION: ${{ needs.check.outputs.nightly-version }}
+          COVERAGE_LINE: ${{ needs.build.outputs.line-coverage }}
+          COVERAGE_BRANCH: ${{ needs.build.outputs.branch-coverage }}
         run: |
           gh release delete nightly --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
-          notes=$(printf 'Automated nightly build.\n\nVersion: %s\nCommit: %s\nBuilt: %s' "$NIGHTLY_VERSION" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')")
+          coverage="${COVERAGE_LINE:-n/a} lines / ${COVERAGE_BRANCH:-n/a} branches"
+          notes=$(printf 'Automated nightly build.\n\nVersion: %s\nCommit: %s\nBuilt: %s\nCoverage: %s' "$NIGHTLY_VERSION" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$coverage")
           gh release create nightly dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \

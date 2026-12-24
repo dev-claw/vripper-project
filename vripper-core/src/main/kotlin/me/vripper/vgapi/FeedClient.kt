@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 internal class FeedClient(
     private val httpService: HTTPService,
     private val vgAuthService: VGAuthService,
+    private val feedUrl: String = ApplicationProperties.VR_FEED_URL,
 ) {
     private val log by LoggerDelegate()
     private val cache: Cache<String, CachedFeed> = Caffeine.newBuilder()
@@ -40,7 +41,7 @@ internal class FeedClient(
         val key = cacheKey(requestParameters)
         val cached = cache.getIfPresent(key)
         val request = HttpGet(
-            URIBuilder(ApplicationProperties.VR_FEED_URL).also { builder ->
+            URIBuilder(feedUrl).also { builder ->
                 requestParameters.forEach { (name, value) -> builder.setParameter(name, value) }
             }.build()
         ).also {
@@ -49,8 +50,7 @@ internal class FeedClient(
             cached?.etag?.let { etag -> it.addHeader("If-None-Match", etag) }
         }
         log.info("{}", request)
-        RequestLimit.getPermit(1)
-        httpService.client.execute(request, vgAuthService.createClickContext()) { response ->
+        httpService.execute(request, vgAuthService.createClickContext(), beforeSend = { RequestLimit.getPermit(1) }) { response ->
             val etag = response.getFirstHeader("ETag")?.value
             val userHash = response.getFirstHeader("X-User-Hash")?.value
             val apiVersion = response.getFirstHeader("X-Api-Version")?.value
@@ -76,7 +76,7 @@ internal class FeedClient(
 
     private fun cacheKey(parameters: Map<String, String>): String =
         buildFeedCacheKey(
-            ApplicationProperties.VR_FEED_URL,
+            feedUrl,
             vgAuthService.cacheIdentity(),
             parameters,
         )

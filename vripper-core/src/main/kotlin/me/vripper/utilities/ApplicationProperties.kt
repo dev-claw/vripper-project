@@ -23,7 +23,8 @@ object ApplicationProperties {
     private const val BASE_DIR_NAME: String = "vripper"
     private val portable = System.getProperty("vripper.portable", "true").toBoolean()
     private val BASE_DIR: String = getBaseDir()
-    val VRIPPER_DIR: Path = Path(BASE_DIR, BASE_DIR_NAME)
+    private val vripperDirOverride: String? = System.getProperty("vripper.dir")?.takeIf { it.isNotBlank() }
+    val VRIPPER_DIR: Path = vripperDirOverride?.let { Path(it) } ?: Path(BASE_DIR, BASE_DIR_NAME)
     private val json = Json {
         ignoreUnknownKeys = true
     }

@@ -20,11 +20,17 @@ message IdList {
   repeated int64 ids = 1;
   bool deleteImages = 2;
 }
+message PostIdList {
+  repeated int64 ids = 1;
+}
 message ClearCompletedRequest {
   bool deleteImages = 1;
 }
 message Id {
   int64 id = 1;
+}
+message Previews {
+  repeated string previews = 1;
 }
 message DownloadSpeed {
   int64 speed = 1;
@@ -47,6 +53,13 @@ message ErrorCount {
 message TasksRunning {
   bool running = 1;
 }
+message TaskPost {
+  int64 postEntityId = 1;
+  int64 postId = 2;
+  int64 threadId = 3;
+  string url = 4;
+  string title = 5;
+}
 message Task {
   int64 id = 1;
   string name = 2;
@@ -57,6 +70,7 @@ message Task {
   string createdAt = 7;
   string updatedAt = 8;
   int64 postEntityId = 9;
+  repeated TaskPost relatedPosts = 10;
 }
 message Tasks {
   repeated Task tasks = 1;
@@ -190,11 +204,13 @@ service EndpointService {
   rpc onNewPosts (EmptyRequest) returns (stream Post) {}
   rpc onUpdatePosts (EmptyRequest) returns (stream Post) {}
   rpc onDeletePosts (EmptyRequest) returns (stream Id) {}
+  rpc onDeletePostBatches (EmptyRequest) returns (stream PostIdList) {}
   rpc findAllPosts (EmptyRequest) returns (Posts) {}
   rpc restartAll (IdList) returns (EmptyResponse) {}
   rpc stopAll (IdList) returns (EmptyResponse) {}
   rpc findPost (Id) returns (Post) {}
   rpc findImagesByPostId (Id) returns (Images) {}
+  rpc findPreviewsByPostId (Id) returns (Previews) {}
   rpc onUpdateImagesByPostId (Id) returns (stream Image) {}
   rpc onUpdateImages (EmptyRequest) returns (stream Image) {}
   rpc onDownloadSpeed (EmptyRequest) returns (stream DownloadSpeed) {}

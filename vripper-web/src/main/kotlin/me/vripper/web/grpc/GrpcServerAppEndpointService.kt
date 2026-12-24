@@ -45,7 +45,14 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
 
     override fun onDeletePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDeletePosts().map { EndpointServiceOuterClass.Id.newBuilder().setId(it).build() }
+        appEndpointService.onDeletePosts().map { id ->
+            EndpointServiceOuterClass.Id.newBuilder().setId(id).build()
+        }
+
+    override fun onDeletePostBatches(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.PostIdList> =
+        appEndpointService.onDeletePostBatches().map {
+            EndpointServiceOuterClass.PostIdList.newBuilder().addAllIds(it).build()
+        }
 
 
     override suspend fun findAllPosts(request: EndpointServiceOuterClass.EmptyRequest): PostsOuterClass.Posts =
@@ -68,6 +75,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
     override suspend fun findImagesByPostId(request: EndpointServiceOuterClass.Id): Images =
         Images.newBuilder().addAllImages(appEndpointService.findImagesByPostEntityId(request.id).map(::mapper)).build()
+
+    override suspend fun findPreviewsByPostId(request: EndpointServiceOuterClass.Id): EndpointServiceOuterClass.Previews =
+        EndpointServiceOuterClass.Previews.newBuilder()
+            .addAllPreviews(appEndpointService.findPreviewsByPostEntityId(request.id))
+            .build()
 
 
     override fun onUpdateImages(request: EndpointServiceOuterClass.EmptyRequest): Flow<Image> =
@@ -308,8 +320,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     maxGlobalConcurrent = request.connectionSettings.maxGlobalConcurrent,
                     timeout = request.connectionSettings.timeout,
                     maxAttempts = request.connectionSettings.maxAttempts,
-                    socks5ProxyHost = request.connectionSettings.socks5ProxyHost,
-                    socks5ProxyPort = request.connectionSettings.socks5ProxyPort,
+                    proxyType = runCatching {
+                        ProxyType.valueOf(request.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
+                    }.getOrDefault(ProxyType.NONE),
+                    proxyHost = request.connectionSettings.proxyHost,
+                    proxyPort = request.connectionSettings.proxyPort,
                 ), downloadSettings = DownloadSettings(
                     downloadPath = request.downloadSettings.downloadPath,
                     autoStart = request.downloadSettings.autoStart,
@@ -320,6 +335,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     threadSubLocation = request.downloadSettings.threadSubLocation,
                     clearCompleted = request.downloadSettings.clearCompleted,
                     appendPostId = request.downloadSettings.appendPostId,
+                    lowercaseExtensions = request.downloadSettings.lowercaseExtensions,
                 ), viperSettings = ViperSettings(
                     login = request.viperSettings.login,
                     username = request.viperSettings.username,
@@ -459,6 +475,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             threadSubLocation = settings.downloadSettings.threadSubLocation
             clearCompleted = settings.downloadSettings.clearCompleted
             appendPostId = settings.downloadSettings.appendPostId
+            lowercaseExtensions = settings.downloadSettings.lowercaseExtensions
             build()
         }
 
@@ -467,8 +484,9 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             maxGlobalConcurrent = settings.connectionSettings.maxGlobalConcurrent
             timeout = settings.connectionSettings.timeout
             maxAttempts = settings.connectionSettings.maxAttempts
-            socks5ProxyHost = settings.connectionSettings.socks5ProxyHost
-            socks5ProxyPort = settings.connectionSettings.socks5ProxyPort
+            proxyType = settings.connectionSettings.proxyType.name
+            proxyHost = settings.connectionSettings.proxyHost
+            proxyPort = settings.connectionSettings.proxyPort
             build()
         }
 
@@ -538,7 +556,6 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             done = post.done
             size = post.size
             downloaded = post.downloaded
-            addAllPreviews(post.previews)
             addAllResolvedNames(post.resolvedNames)
             addAllCustomFields(post.customFields.map {
                 MetadataOuterClass.CustomField.newBuilder().setName(it.name).setValue(it.value).build()
@@ -635,6 +652,17 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             result = task.result
             createdAt = task.createdAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             updatedAt = task.updatedAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            task.relatedPosts.forEach { ref ->
+                addRelatedPosts(
+                    EndpointServiceOuterClass.TaskPost.newBuilder().apply {
+                        ref.postEntityId?.let { postEntityId = it }
+                        ref.postId?.let { postId = it }
+                        ref.threadId?.let { threadId = it }
+                        url = ref.url
+                        title = ref.title
+                    }
+                )
+            }
             build()
         }
     }

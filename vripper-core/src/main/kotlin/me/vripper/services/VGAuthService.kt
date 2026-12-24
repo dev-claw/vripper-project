@@ -6,7 +6,10 @@ import me.vripper.event.VGUserLoginEvent
 import me.vripper.exception.VripperException
 import me.vripper.model.Settings
 import me.vripper.tasks.LeaveThanksTask
+import me.vripper.tasks.SharedSecurityToken
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.RateLimitPolicy
+import me.vripper.utilities.RequestLimit
 import org.apache.hc.client5.http.classic.methods.HttpPost
 import org.apache.hc.client5.http.cookie.BasicCookieStore
 import org.apache.hc.client5.http.cookie.Cookie
@@ -22,6 +25,8 @@ internal class VGAuthService(
     private val eventBus: EventBus,
     private val taskService: TaskService,
     private val settingsService: SettingsService,
+    private val retryPolicyService: RetryPolicyService = RetryPolicyService(),
+    private val sharedSecurityToken: SharedSecurityToken = SharedSecurityToken(),
 ) {
     private val log by LoggerDelegate()
     private val vgCookies: MutableList<Cookie> = mutableListOf()
@@ -75,7 +80,7 @@ internal class VGAuthService(
                 cookieStore =
                     BasicCookieStore()
             }
-            cm.client.execute(postAuth, context) { response ->
+            cm.execute(postAuth, context, beforeSend = { RequestLimit.getPermit(1) }) { response ->
                 if (response.code / 100 != 2) {
                     throw VripperException("Unexpected response code returned ${response.code}")
                 }
@@ -105,6 +110,10 @@ internal class VGAuthService(
                 })
             }
         } catch (e: Exception) {
+            if (RateLimitPolicy.findRateLimit(e) != null) {
+                log.warn("Deferring authentication for {}: {}", settings.viperSettings.host, e.message)
+                return
+            }
             log.error(
                 "Failed to authenticate user with " + settings.viperSettings.host, e
             )
@@ -134,7 +143,15 @@ internal class VGAuthService(
         }
         val context = createVgContext()
         taskService.submit(
-            LeaveThanksTask(postEntity, authenticated, context)
+            LeaveThanksTask(
+                postEntity,
+                authenticated,
+                context,
+                cm,
+                retryPolicyService,
+                settingsService,
+                sharedSecurityToken,
+            )
         )
     }
 

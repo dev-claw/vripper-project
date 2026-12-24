@@ -147,6 +147,9 @@ private class WireEndpointApi(
     override suspend fun findImages(postId: Long): List<Image> =
         client.findImagesByPostId().execute(Id(id = postId)).images.map { it.toDomain() }
 
+    override suspend fun findPreviews(postId: Long): List<String> =
+        client.findPreviewsByPostId().execute(Id(id = postId)).previews
+
     override fun onUpdateImagesByPost(postId: Long): Flow<Image> =
         stream(Id(id = postId), client::onUpdateImagesByPostId) { it.toDomain() }
 

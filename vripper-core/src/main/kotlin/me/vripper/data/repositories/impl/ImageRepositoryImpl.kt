@@ -54,8 +54,15 @@ internal class ImageRepositoryImpl : ImageRepository {
         }.map(this::transform)
     }
 
-    override fun findAll(): List<ImageEntity> {
-        return ImageTable.selectAll().map(this::transform)
+    override fun findPreviewThumbUrlsByPostEntityId(postEntityId: Long): List<String> {
+        return ImageTable
+            .select(ImageTable.thumbUrl)
+            .where {
+                (ImageTable.postIdRef eq postEntityId) and (ImageTable.thumbUrl neq "")
+            }
+            .orderBy(ImageTable.id to SortOrder.ASC)
+            .limit(4)
+            .map { it[ImageTable.thumbUrl] }
     }
 
     override fun countError(): Int {
@@ -65,6 +72,13 @@ internal class ImageRepositoryImpl : ImageRepository {
             .count().toInt()
     }
 
+    override fun findErrorIds(): List<Long> {
+        return ImageTable
+            .select(ImageTable.id)
+            .where { ImageTable.status eq Status.ERROR.name }
+            .map { it[ImageTable.id].value }
+    }
+
     override fun countByPostEntityIdAndIsError(postEntityId: Long): Int {
         return ImageTable
             .select(ImageTable.id)
@@ -72,6 +86,22 @@ internal class ImageRepositoryImpl : ImageRepository {
                 (ImageTable.postIdRef eq postEntityId) and (ImageTable.status eq Status.ERROR.name)
             }
             .count().toInt()
+    }
+
+    override fun countErrorsByPostEntityIds(postEntityIds: List<Long>): Map<Long, Int> {
+        if (postEntityIds.isEmpty()) {
+            return emptyMap()
+        }
+        val errorCount = ImageTable.id.count()
+        return postEntityIds.distinct().chunked(MAX_QUERY_PARAMETERS).flatMap { chunk ->
+            ImageTable
+                .select(ImageTable.postIdRef, errorCount)
+                .where {
+                    (ImageTable.postIdRef inList chunk) and (ImageTable.status eq Status.ERROR.name)
+                }
+                .groupBy(ImageTable.postIdRef)
+                .map { row -> row[ImageTable.postIdRef] to row[errorCount].toInt() }
+        }.toMap()
     }
 
     override fun findByPostEntityIdAndIsNotCompleted(postEntityId: Long): List<ImageEntity> {
@@ -96,6 +126,17 @@ internal class ImageRepositoryImpl : ImageRepository {
     override fun stopByPostEntityIdAndIsNotCompleted(postEntityId: Long): Int {
         return ImageTable.update({ (ImageTable.postIdRef eq postEntityId) and (ImageTable.status neq Status.FINISHED.name) }) {
             it[status] = Status.STOPPED.name
+        }
+    }
+
+    override fun stopByPostEntityIdsAndIsNotCompleted(postEntityIds: List<Long>): Int {
+        if (postEntityIds.isEmpty()) {
+            return 0
+        }
+        return postEntityIds.distinct().chunked(MAX_QUERY_PARAMETERS).sumOf { chunk ->
+            ImageTable.update({ (ImageTable.postIdRef inList chunk) and (ImageTable.status neq Status.FINISHED.name) }) {
+                it[status] = Status.STOPPED.name
+            }
         }
     }
 

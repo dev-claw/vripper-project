@@ -4,10 +4,17 @@ import me.vripper.data.repositories.*
 import me.vripper.data.repositories.impl.*
 import me.vripper.event.EventBus
 import me.vripper.host.*
+import me.vripper.listeners.AppEventCollectors
+import me.vripper.listeners.AppLifecycle
+import me.vripper.listeners.SettingsApplier
+import me.vripper.listeners.Startable
+import me.vripper.listeners.Stoppable
 import me.vripper.services.*
 import me.vripper.services.download.DownloadService
-import me.vripper.services.download.QueueManager
+import me.vripper.tasks.SharedSecurityToken
+import me.vripper.tasks.TaskFactory
 import me.vripper.vgapi.FeedClient
+import me.vripper.vgapi.VgApiParserFactory
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -43,14 +50,14 @@ val coreModule = module {
     single<TaskRepository> {
         TaskRepositoryImpl()
     }
-    single<TaskService> {
-        TaskService(get(), get())
-    }
-    single<PostActionService> {
-        PostActionService(get(), get(), get(), get())
-    }
     single<DataAccessService> {
         DataAccessService(get(), get(), get(), get(), get(), get(), get(), get())
+    }
+    single<DatabaseExecutor> {
+        DatabaseExecutor()
+    }
+    single<TaskService> {
+        TaskService(get(), get(), get(), get())
     }
     single<RetryPolicyService> {
         RetryPolicyService()
@@ -58,26 +65,38 @@ val coreModule = module {
     single<HTTPService> {
         HTTPService()
     }
+    single<SharedSecurityToken> {
+        SharedSecurityToken()
+    }
     single<VGAuthService> {
-        VGAuthService(get(), get(), get(), get())
+        VGAuthService(get(), get(), get(), get(), get(), get())
     }
     single<FeedClient> {
         FeedClient(get(), get())
     }
+    single<HostRegistry> {
+        HostRegistry(getAll())
+    }
+    single<VgApiParserFactory> {
+        VgApiParserFactory(get(), get(), get(), get())
+    }
     single<ThreadCacheService> {
-        ThreadCacheService(get())
-    }
-    single<WatcherService> {
-        WatcherService(get(), get(), get())
-    }
-    single<QueueManager> {
-        QueueManager(get(), getAll(), get(), get(), get())
+        ThreadCacheService(get(), get())
     }
     single<DownloadService> {
-        DownloadService(get(), get(), get(), get())
+        DownloadService(get(), get(), get(), get(), get(), get())
     }
     single<DownloadSpeedService> {
         DownloadSpeedService(get())
+    }
+    single<TaskFactory> {
+        TaskFactory(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+    }
+    single<PostActionService> {
+        PostActionService(get(), get(), get(), get())
+    }
+    single<WatcherService> {
+        WatcherService(get(), get(), get(), get())
     }
 
     single<AppEndpointService> {
@@ -89,54 +108,109 @@ val coreModule = module {
     } bind IAppEndpointService::class
 
     single<MetadataService> {
-        MetadataService(get(), get())
+        MetadataService(get())
+    }
+    single<AppLifecycle> {
+        val eventBus = get<EventBus>()
+        val dataAccessService = get<DataAccessService>()
+        val settingsService = get<SettingsService>()
+        val vgAuthService = get<VGAuthService>()
+        val feedClient = get<FeedClient>()
+        val downloadSpeedService = get<DownloadSpeedService>()
+        val httpService = get<HTTPService>()
+        val taskService = get<TaskService>()
+        val retryPolicyService = get<RetryPolicyService>()
+        val threadCacheService = get<ThreadCacheService>()
+        val downloadService = get<DownloadService>()
+        val postActionService = get<PostActionService>()
+        val watcherService = get<WatcherService>()
+        val settingsAppliers = listOf(
+            SettingsApplier { settings ->
+                httpService.updateSettings(settings.connectionSettings)
+                vgAuthService.authenticate(settings)
+                feedClient.invalidate()
+                retryPolicyService.configure(settings.connectionSettings.maxAttempts)
+                threadCacheService.invalidate()
+                postActionService.recover()
+            },
+        )
+        val collectors = AppEventCollectors(eventBus, postActionService, settingsAppliers)
+        AppLifecycle(
+            startables = listOf(
+                Startable { dataAccessService.start() },
+                Startable { taskService.start() },
+                Startable { httpService.start() },
+                collectors,
+                Startable { dataAccessService.setDownloadingToStopped() },
+                Startable { dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted() },
+                Startable { settingsService.init() },
+                Startable { postActionService.recover() },
+                Startable { downloadSpeedService.init() },
+                Startable { downloadService.init() },
+                Startable { watcherService.start() },
+            ),
+            stoppables = listOf(
+                collectors,
+                Stoppable { downloadService.halt() },
+                Stoppable { downloadService.stopAll() },
+                Stoppable { downloadService.shutdown() },
+                Stoppable { dataAccessService.shutdown() },
+                Stoppable { downloadSpeedService.halt() },
+                Stoppable { watcherService.stop() },
+                Stoppable { taskService.stop() },
+                Stoppable { httpService.stop() },
+            ),
+        )
     }
     single {
-        AcidimgHost()
+        AcidimgHost(get(), get())
     } bind Host::class
     single {
-        DPicMeHost()
+        DPicMeHost(get(), get())
     } bind Host::class
     single {
-        ImageBamHost()
+        FakeHost(get(), get())
     } bind Host::class
     single {
-        ImageTwistHost()
+        ImageBamHost(get(), get())
     } bind Host::class
     single {
-        ImageVenueHost()
+        ImageTwistHost(get(), get())
     } bind Host::class
     single {
-        ImageZillaHost()
+        ImageVenueHost(get(), get())
     } bind Host::class
     single {
-        ImgboxHost()
+        ImageZillaHost(get(), get())
     } bind Host::class
     single {
-        ImgSpiceHost()
+        ImgboxHost(get(), get())
     } bind Host::class
     single {
-        ImxHost()
+        ImgSpiceHost(get(), get())
     } bind Host::class
     single {
-        PimpandhostHost()
+        ImxHost(get(), get())
     } bind Host::class
     single {
-        PixhostHost()
+        PimpandhostHost(get(), get())
     } bind Host::class
     single {
-        PixRouteHost()
+        PixhostHost(get(), get())
     } bind Host::class
     single {
-        PixxxelsHost()
+        PixRouteHost(get(), get())
     } bind Host::class
     single {
-        PostImgHost()
+        PixxxelsHost(get(), get())
     } bind Host::class
     single {
-        TurboImageHost()
+        PostImgHost(get(), get())
     } bind Host::class
     single {
-        ViprImHost()
+        TurboImageHost(get(), get())
+    } bind Host::class
+    single {
+        ViprImHost(get(), get())
     } bind Host::class
 }

@@ -1,20 +1,12 @@
 package me.vripper.services
 
 import me.vripper.entities.PostEntity
-import me.vripper.tasks.FetchMetadataTask
+import me.vripper.tasks.TaskFactory
 
 internal class MetadataService(
-    private val settingsService: SettingsService,
-    private val taskService: TaskService,
+    private val taskFactory: TaskFactory,
 ) {
     fun fetchMetadata(post: PostEntity) {
-        if (!settingsService.settings.viperSettings.fetchMetadata) {
-            return
-        }
-        taskService.submit(
-            FetchMetadataTask(
-                post
-            )
-        )
+        taskFactory.scheduleMetadataFetch(post)
     }
 }

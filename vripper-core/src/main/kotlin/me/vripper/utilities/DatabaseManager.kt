@@ -32,6 +32,11 @@ object DatabaseManager {
     fun connect() {
         val sqliteConfig = SQLiteConfig().apply {
             setJournalMode(SQLiteConfig.JournalMode.WAL)
+            // WAL + NORMAL avoids an fsync on every commit while still being durable
+            // against application crashes (only a power loss can lose the last few
+            // transactions). Combined with the write-behind batcher this removes the
+            // per-image commit cost that dominated multi-million-image runs.
+            setSynchronous(SQLiteConfig.SynchronousMode.NORMAL)
             setBusyTimeout(BUSY_TIMEOUT_MS)
         }
         val sqliteDataSource = SQLiteDataSource(sqliteConfig).apply {
@@ -55,6 +60,7 @@ object DatabaseManager {
         database =
             Database.connect(pool, databaseConfig = config)
                 .also { update(it.connector.invoke().connection as Connection) }
+        BenchmarkMetrics.ensureReporter()
     }
 
     fun close() {
@@ -63,10 +69,35 @@ object DatabaseManager {
         database = null
     }
 
-    fun <T> writeTransaction(statement: Transaction.() -> T): T =
-        writeLock.withLock {
-            transaction(requireDatabase()) { statement() }
+    fun <T> writeTransaction(statement: Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return writeLock.withLock {
+                transaction(requireDatabase()) { statement() }
+            }
         }
+        val requestedAt = System.nanoTime()
+        return writeLock.withLock {
+            val startedAt = System.nanoTime()
+            val lockWaitNanos = startedAt - requestedAt
+            try {
+                transaction(requireDatabase()) { statement() }
+            } finally {
+                BenchmarkMetrics.recordDb("write", System.nanoTime() - startedAt, lockWaitNanos)
+            }
+        }
+    }
+
+    fun <T> readTransaction(statement: Transaction.() -> T): T {
+        if (!BenchmarkMetrics.enabled) {
+            return transaction(requireDatabase()) { statement() }
+        }
+        val startedAt = System.nanoTime()
+        try {
+            return transaction(requireDatabase()) { statement() }
+        } finally {
+            BenchmarkMetrics.recordDb("read", System.nanoTime() - startedAt)
+        }
+    }
 
     suspend fun <T> writeTransactionAsync(statement: Transaction.() -> T): T =
         withContext(Dispatchers.IO) {

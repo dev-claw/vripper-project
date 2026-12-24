@@ -13,6 +13,7 @@ internal class PostRepositoryImpl :
     PostRepository {
 
     private val delimiter = ";"
+    private val maxQueryParameters = 500
 
     override fun save(postEntities: List<PostEntity>): List<PostEntity> {
         return PostTable.batchInsert(postEntities, shouldReturnGeneratedValues = true) { post ->
@@ -51,6 +52,20 @@ internal class PostRepositoryImpl :
             PostTable.id eq id
         }.map { transform(it) }
         return result.firstOrNull()
+    }
+
+    override fun findByIds(ids: List<Long>): List<PostEntity> {
+        return ids.distinct().chunked(maxQueryParameters).flatMap { chunk ->
+            PostTable.selectAll().where { PostTable.id inList chunk }.map { transform(it) }
+        }
+    }
+
+    override fun findStatusesByIds(ids: List<Long>): Map<Long, Status> {
+        return ids.distinct().chunked(maxQueryParameters).flatMap { chunk ->
+            PostTable.select(PostTable.id, PostTable.status)
+                .where { PostTable.id inList chunk }
+                .map { it[PostTable.id].value to Status.valueOf(it[PostTable.status]) }
+        }.toMap()
     }
 
     override fun findAll(): List<PostEntity> {
@@ -92,6 +107,18 @@ internal class PostRepositoryImpl :
             it[userId] = postEntity.userId
             it[postDate] = postEntity.postDate
             it[edited] = postEntity.edited
+        }
+    }
+
+    override fun updateQueueStatusesIfActive(postEntityIds: List<Long>, status: Status): Int {
+        return postEntityIds.distinct().chunked(maxQueryParameters).sumOf { ids ->
+            PostTable.update({
+                (PostTable.id inList ids) and
+                    ((PostTable.status eq Status.PENDING.name) or (PostTable.status eq Status.DOWNLOADING.name)) and
+                    (PostTable.status neq status.name)
+            }) {
+                it[PostTable.status] = status.name
+            }
         }
     }
 

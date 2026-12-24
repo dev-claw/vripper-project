@@ -2,8 +2,8 @@ syntax = "proto3";
 option java_package = "me.vripper.proto";
 
 message Post {
-  reserved 19;
-  reserved "postedBy";
+  reserved 18, 19;
+  reserved "previews", "postedBy";
 
   int64 id = 1;
   string postTitle = 2;
@@ -22,7 +22,6 @@ message Post {
   int32 done = 15;
   int64 size = 16;
   int64 downloaded = 17;
-  repeated string previews = 18;
   repeated string resolvedNames = 20;
   string author = 25;
   int64 userId = 26;

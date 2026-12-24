@@ -5,7 +5,7 @@ import com.zaxxer.hikari.HikariDataSource
 import me.vripper.data.repositories.impl.MetadataRepositoryImpl
 import me.vripper.data.tables.MetadataTable
 import me.vripper.data.tables.PostTable
-import org.jetbrains.exposed.sql.Database
+import me.vripper.testing.IsolatedDatabase
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
@@ -27,8 +27,8 @@ class MetadataRepositoryTempTableTest {
                 isAutoCommit = true
             }
         )
+        val database = IsolatedDatabase.connect(dataSource)
         try {
-            Database.connect(dataSource)
             transaction {
                 SchemaUtils.create(PostTable, MetadataTable)
                 MetadataTable.insert {
@@ -52,6 +52,7 @@ class MetadataRepositoryTempTableTest {
                 assertEquals(0L, MetadataTable.selectAll().count())
             }
         } finally {
+            database.close()
             dataSource.close()
         }
     }

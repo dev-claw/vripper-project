@@ -2,48 +2,66 @@ package me.vripper.services
 
 import dev.failsafe.RetryPolicy
 import dev.failsafe.function.ContextualSupplier
-import me.vripper.exception.TooManyRequestsException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.RateLimitPolicy
 import java.time.Duration
-import java.time.temporal.ChronoUnit
-import kotlin.random.Random
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.toKotlinDuration
 
-internal class RetryPolicyService {
+internal data class RetryConfig(
+    val maxAttempts: Int = 3,
+)
+
+internal class RetryPolicyService(
+    initialMaxAttempts: Int = RetryConfig().maxAttempts,
+) {
     private val log by LoggerDelegate()
-    var maxAttempts: Int = 3
+    private val config = AtomicReference(RetryConfig(initialMaxAttempts.coerceAtLeast(1)))
+
+    var maxAttempts: Int
+        get() = config.get().maxAttempts
+        set(value) = configure(value)
+
+    /**
+     * Replaces the immutable retry snapshot atomically. New policies/retries observe the
+     * new value; already built policies and in-flight loops keep their snapshot.
+     */
+    fun configure(maxAttempts: Int) {
+        config.set(RetryConfig(maxAttempts.coerceAtLeast(1)))
+    }
+
+    fun snapshot(): RetryConfig = config.get()
 
     fun <T> buildRetryPolicy(message: String): RetryPolicy<T> {
-        return RetryPolicy.builder<T>().withDelay(2, 5, ChronoUnit.SECONDS).withMaxAttempts(maxAttempts)
+        val attempts = config.get().maxAttempts
+        return RetryPolicy.builder<T>()
+            .withMaxAttempts(attempts)
             .withDelayFn(ContextualSupplier<T, Duration> { ctx ->
-                // Other errors keep the previous random 2-5 s delay
-                findTooManyRequests(ctx.getLastException<Throwable>())?.let { rateLimitDelay(it, ctx.attemptCount) }
-                    ?: Duration.ofMillis(Random.nextLong(2000, 5001))
+                RateLimitPolicy.delayFor(ctx.getLastException<Throwable>(), ctx.attemptCount)
             })
             .onFailedAttempt {
                 log.warn(message + "#${it.attemptCount} tries failed", it.lastException)
             }.build()
     }
 
-    companion object {
-        const val MAX_RATE_LIMIT_DELAY_SECONDS = 60L
-        private const val BASE_BACKOFF_SECONDS = 10L
-
-        /** The 429 exception in the cause chain of [e], if any. */
-        fun findTooManyRequests(e: Throwable?): TooManyRequestsException? {
-            var current = e
-            var depth = 0
-            while (current != null && depth++ < 10) {
-                if (current is TooManyRequestsException) return current
-                current = current.cause
+    suspend fun <T> retry(message: String, block: suspend () -> T): T {
+        val attempts = config.get().maxAttempts
+        var attempt = 1
+        while (true) {
+            try {
+                return block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn(message + "#${attempt} tries failed", e)
+                if (attempt >= attempts) {
+                    throw e
+                }
+                delay(RateLimitPolicy.delayFor(e, attempt).toKotlinDuration())
+                attempt++
             }
-            return null
-        }
-
-        /** Server's Retry-After if present, else 10 s, 20 s, 40 s... by attempt (1-based); capped at 60 s. */
-        fun rateLimitDelay(e: TooManyRequestsException, attempt: Int): Duration {
-            val seconds = e.retryAfterSeconds
-                ?: (BASE_BACKOFF_SECONDS shl (attempt - 1).coerceIn(0, 10))
-            return Duration.ofSeconds(seconds.coerceIn(0, MAX_RATE_LIMIT_DELAY_SECONDS))
         }
     }
 }

@@ -1,43 +1,56 @@
 package me.vripper.services.download
 
-import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
-import me.vripper.entities.Status
 import me.vripper.event.EventBus
-import me.vripper.event.StoppedAllEvent
-import me.vripper.event.StoppedEvent
+import me.vripper.model.QueueState
+import me.vripper.host.HostRegistry
 import me.vripper.services.DataAccessService
+import me.vripper.services.RetryPolicyService
+import me.vripper.services.VGAuthService
 import me.vripper.services.SettingsService
-import me.vripper.services.download.SharedLock.downloadManagerCondition
-import me.vripper.services.download.SharedLock.downloadManagerLock
-import me.vripper.utilities.LoggerDelegate
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 
+/**
+ * Public entry point of the download pipeline.
+ *
+ * This class is intentionally a thin adapter: all queue state, scheduling, materialization
+ * and worker coordination lives in [DownloadCoordinator], which processes every command on
+ * one coordinator thread. Keeping the adapter free of locks preserves the existing API
+ * (`init`, `halt`, `shutdown`, `restartAll`, `stop`, `stopAll`, `move`) and event contracts
+ * while the coordinator owns the ordering guarantees.
+ */
 internal class DownloadService(
-    private val settingsService: SettingsService,
-    private val dataAccessService: DataAccessService,
-    private val queueManager: QueueManager,
-    private val eventBus: EventBus
+    settingsService: SettingsService,
+    dataAccessService: DataAccessService,
+    retryPolicyService: RetryPolicyService,
+    eventBus: EventBus,
+    hostRegistry: HostRegistry? = null,
+    vgAuthService: VGAuthService? = null,
 ) {
-
-    private val log by LoggerDelegate()
-    private var downloadMonitorThread: Thread? = null
-    private val operationLock = ReentrantLock()
+    private val coordinator = DownloadCoordinator(
+        downloadPersistence = dataAccessService,
+        settingsService = settingsService,
+        retryPolicyService = retryPolicyService,
+        eventBus = eventBus,
+        hostRegistry = hostRegistry,
+        vgAuthService = vgAuthService,
+    )
+    private val dataAccessService = dataAccessService
 
     companion object {
         internal const val MAX_POOL_SIZE = 24
-        private const val SCHEDULER_RETRY_DELAY_MS = 1_000L
-        private const val SCHEDULER_POLL_MS = 1_000L
 
+        /**
+         * Pure candidate-selection rule used by the coordinator scheduler and kept here so
+         * the scheduling policy remains easy to unit test. The coordinator applies the same
+         * global and per-host limits while materializing image states into worker tasks.
+         */
         internal fun selectCandidates(
-            pending: List<ImageQueueElement>,
+            pending: Iterable<ImageQueueElement>,
             running: Map<Byte, Int>,
             maxGlobalConcurrent: Int,
             maxConcurrentPerHost: Int,
         ): List<ImageQueueElement> {
-            if (pending.isEmpty()) {
+            if (pending.none()) {
                 return emptyList()
             }
             val runningPerHost = running.toMutableMap()
@@ -58,198 +71,66 @@ internal class DownloadService(
             }
             return accepted
         }
-
-        internal fun restartablePosts(
-            posts: Map<PostEntity, List<ImageEntity>>,
-            isPending: (Long) -> Boolean,
-            isRunning: (Long) -> Boolean,
-        ): Map<PostEntity, List<ImageEntity>> = posts.filter { (post, images) ->
-            images.isNotEmpty() && !isPending(post.id) && !isRunning(post.id)
-        }
-
-        internal fun sortForRestart(
-            posts: Map<PostEntity, List<ImageEntity>>,
-        ): List<Map.Entry<PostEntity, List<ImageEntity>>> = posts.entries.sortedBy { it.key.addedOn }
     }
 
     fun init() {
-        halt()
-        downloadMonitorThread = Thread.ofVirtual().name("Download Monitor").unstarted(Runnable {
-            log.info("DownloadManager have been initialized")
-            while (!Thread.currentThread().isInterrupted) {
-                try {
-                    downloadManagerLock.withLock {
-                        queueManager.accept(nextAcceptedCandidates())
-                        try {
-                            downloadManagerCondition.await(SCHEDULER_POLL_MS, TimeUnit.MILLISECONDS)
-                        } catch (_: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                        }
-                    }
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                } catch (e: Exception) {
-                    log.error("Unexpected error in download scheduler loop; retrying", e)
-                    try {
-                        Thread.sleep(SCHEDULER_RETRY_DELAY_MS)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                    }
-                }
-            }
-            log.info("Scheduler have been shutdown")
-        })
-        downloadMonitorThread?.start()
+        coordinator.init()
     }
 
+    /**
+     * Stops scheduling and materialization while leaving already-running downloads alive
+     * so they can still report their results to the coordinator.
+     */
     fun halt() {
-        val thread = downloadMonitorThread ?: return
-        downloadMonitorThread = null
-        if (thread === Thread.currentThread()) {
-            thread.interrupt()
-            return
-        }
-        thread.interrupt()
-        try {
-            thread.join()
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
+        coordinator.halt()
+    }
+
+    /**
+     * Stops the coordinator after any pending stop/cleanup work has drained. Callers that
+     * need running downloads stopped should call [stopAll] first (as `AppManager.stop()`
+     * does).
+     */
+    fun shutdown() {
+        coordinator.shutdown()
     }
 
     fun stop(postEntityIds: List<Long>) {
         require(postEntityIds.isNotEmpty()) { "postEntityIds must not be empty; use stopAll() instead" }
-        operationLock.withLock {
-            val toStop = downloadManagerLock.withLock {
-                val detached = postEntityIds.flatMap { postEntityId ->
-                    queueManager.clearPending(postEntityId)
-                    queueManager.detachRunning(postEntityId)
-                }
-                downloadManagerCondition.signal()
-                detached
-            }
-            queueManager.stopAndAwait(toStop)
-            postEntityIds.forEach {
-                dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted(it)
-                dataAccessService.finishPost(it)
-            }
-            log.debug(
-                "[{}] Publishing event: StoppedEvent for {} posts",
-                System.currentTimeMillis(),
-                postEntityIds.size
-            )
-            eventBus.publishEvent(StoppedEvent(postEntityIds))
-        }
+        coordinator.stop(postEntityIds)
     }
 
     fun stopAll() {
-        operationLock.withLock {
-            val toStop = downloadManagerLock.withLock {
-                queueManager.clearPending()
-                val detached = queueManager.detachRunning()
-                downloadManagerCondition.signal()
-                detached
-            }
-            queueManager.stopAndAwait(toStop)
-            val postEntityIds = dataAccessService.findAllNonCompletedPostEntityIds()
-            dataAccessService.stopImagesByPostEntityIdAndIsNotCompleted()
-            postEntityIds.forEach {
-                dataAccessService.finishPost(it)
-            }
-            log.debug("[{}] Publishing event: StoppedAllEvent", System.currentTimeMillis())
-            eventBus.publishEvent(StoppedAllEvent())
-        }
+        coordinator.stopAll()
     }
 
     fun restartAll(postEntities: List<PostEntity> = emptyList()) {
+        // The persistence writer batches completed counters. Flush before a no-argument
+        // restart so selection sees the current `done` values instead of a lagging row.
+        if (postEntities.isEmpty()) {
+            dataAccessService.flushPersistenceNow()
+        }
         val posts = if (postEntities.isNotEmpty()) postEntities else dataAccessService.findAllPosts()
         if (posts.isEmpty()) {
             return
         }
-        val imagesByPost = dataAccessService
-            .findByPostEntityIdsAndIsNotCompleted(posts.map { it.id })
-            .groupBy { it.postEntityId }
-        restart(posts.associateWith { imagesByPost[it.id].orEmpty() })
+        coordinator.restartAll(posts)
     }
 
     fun move(postEntityId: Long, position: MovePosition) {
-        queueManager.move(postEntityId, position)
+        coordinator.move(postEntityId, position)
     }
 
-    private fun restart(posts: Map<PostEntity, List<ImageEntity>>) {
-        operationLock.withLock {
-            val toProcess = downloadManagerLock.withLock {
-                val selected = restartablePosts(
-                    posts,
-                    queueManager::isPending,
-                    queueManager::isRunning,
-                )
-
-                selected.forEach { (post, images) ->
-                    post.status = Status.PENDING
-                    images.forEach { image ->
-                        image.status = Status.PENDING
-                        image.downloaded = 0
-                    }
-                }
-                selected
-            }
-
-            if (toProcess.isEmpty()) {
-                log.debug(
-                    "Restart: nothing to enqueue (posts={}, pending={}, running={})",
-                    posts.size, queueManager.pending().size, queueManager.runningTotalCount()
-                )
-                return@withLock
-            }
-
-            dataAccessService.updatePostsAndImages(
-                toProcess.keys.toList(),
-                toProcess.values.flatten()
-            )
-
-            downloadManagerLock.withLock {
-                sortForRestart(toProcess).forEach { (post, images) ->
-                    images.map { image ->
-                        log.debug("Enqueuing a job for ${post.url}")
-                        ImageQueueElement(
-                            image.id, image.postEntityId, image.host
-                        )
-                    }.also { queueManager.addPending(it) }
-                }
-                log.debug(
-                    "Restart: enqueued {} image(s) for {} post(s) {}; pending={}, running={}",
-                    toProcess.values.sumOf { it.size },
-                    toProcess.size,
-                    toProcess.keys.map { it.id },
-                    queueManager.pending().size,
-                    queueManager.runningTotalCount()
-                )
-                downloadManagerCondition.signal()
-            }
-        }
+    fun getQueueState(includeRanks: Boolean = true): QueueState {
+        return coordinator.getQueueState(includeRanks)
     }
 
-    private fun nextAcceptedCandidates(): List<ImageQueueElement> {
-        val connectionSettings = settingsService.settings.connectionSettings
-        val pending = queueManager.pending()
-        val running = queueManager.runningTotalCount()
-        val accepted = selectCandidates(
-            pending,
-            running,
-            connectionSettings.maxGlobalConcurrent,
-            connectionSettings.maxConcurrentPerHost,
-        )
-        log.debug(
-            "Scheduler tick: pending={} (perHost={}), running={}, limits=(global={}, perHost={}), accepted={} (perHost={})",
-            pending.size,
-            pending.groupingBy { it.host }.eachCount(),
-            running,
-            connectionSettings.maxGlobalConcurrent,
-            connectionSettings.maxConcurrentPerHost,
-            accepted.size,
-            accepted.groupingBy { it.host }.eachCount(),
-        )
-        return accepted
+    /** Test/diagnostic hook: waits until the delayed status reconciliation pass ran. */
+    internal fun awaitPostStatusReconciliation(timeoutMs: Long = 5_000L) {
+        coordinator.awaitPostStatusReconciliation(timeoutMs)
+    }
+
+    /** Test/diagnostic hook: runs the post-status reconciliation immediately. */
+    internal fun reconcilePostStatuses() {
+        coordinator.reconcilePostStatusesNow()
     }
 }

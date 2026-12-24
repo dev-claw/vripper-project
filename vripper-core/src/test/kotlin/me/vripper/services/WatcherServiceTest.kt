@@ -17,7 +17,7 @@ class WatcherServiceTest {
         assertTrue(WatcherService.hasRunnableWatcherTasks(threadsOnly, authenticated = false))
         assertEquals(
             listOf("Refreshing thread library"),
-            WatcherService.watcherTasks(threadsOnly, authenticated = false).map { it.getName() },
+            WatcherService.watcherTasks(threadsOnly, authenticated = false).map { it.title },
         )
 
         assertFalse(WatcherService.hasRunnableWatcherTasks(subscriptionsOnly, authenticated = false))
@@ -26,17 +26,17 @@ class WatcherServiceTest {
         assertTrue(WatcherService.hasRunnableWatcherTasks(subscriptionsOnly, authenticated = true))
         assertEquals(
             listOf("Refreshing subscriptions"),
-            WatcherService.watcherTasks(subscriptionsOnly, authenticated = true).map { it.getName() },
+            WatcherService.watcherTasks(subscriptionsOnly, authenticated = true).map { it.title },
         )
 
         assertTrue(WatcherService.hasRunnableWatcherTasks(both, authenticated = true))
         assertEquals(
             listOf("Refreshing subscriptions", "Refreshing thread library"),
-            WatcherService.watcherTasks(both, authenticated = true).map { it.getName() },
+            WatcherService.watcherTasks(both, authenticated = true).map { it.title },
         )
         assertEquals(
             listOf("Refreshing thread library"),
-            WatcherService.watcherTasks(both, authenticated = false).map { it.getName() },
+            WatcherService.watcherTasks(both, authenticated = false).map { it.title },
         )
 
         assertFalse(WatcherService.hasRunnableWatcherTasks(ViperSettings(), authenticated = true))

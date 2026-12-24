@@ -83,7 +83,20 @@ export class ApplicationEndpointService {
       .subscribe((e) => this.errorCount.set(JSON.parse(e.body)));
     this.rxStomp
       .watch('/topic/queue-state')
-      .subscribe((e) => this.queueState.set(JSON.parse(e.body)));
+      .subscribe((e) => {
+        const state = JSON.parse(e.body) as QueueState;
+        // Progress-only updates omit the rank list; only structural changes (start,
+        // stop, move, clear) carry it. While work is still remaining, keep the last
+        // known ranks so queue positions do not disappear during downloads. When the
+        // queue is drained (remaining === 0) the empty rank list is accepted so stale
+        // positions are cleared.
+        this.queueState.update((current) =>
+          (!state.rank || state.rank.length === 0) &&
+          state.remaining > 0
+            ? new QueueState(state.running, state.remaining, current.rank)
+            : state
+        );
+      });
     this.rxStomp
       .watch('/topic/loading')
       .subscribe((e) => this.tasksRunning.set(e.body === 'true'));
@@ -96,7 +109,7 @@ export class ApplicationEndpointService {
       .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
     this.rxStomp
       .watch('/topic/posts/updated')
-      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
+      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body)), true));
     this.rxStomp
       .watch('/topic/posts/deleted')
       .subscribe((e) => {
@@ -157,12 +170,27 @@ export class ApplicationEndpointService {
       .subscribe(() => this.tasks.set([]));
   }
 
-  private upsertPosts(updated: Post[]) {
+  private upsertPosts(updated: Post[], mergeExisting = false) {
     this.posts.update((posts) => {
       const byId = new Map(posts.map((post) => [post.id, post]));
-      updated.forEach((post) => byId.set(post.id, post));
+      updated.forEach((post) => {
+        const existing = byId.get(post.id);
+        byId.set(post.id, existing && mergeExisting ? this.mergePost(existing, post) : post);
+      });
       return [...byId.values()];
     });
+  }
+
+  private mergePost(existing: Post, updated: Post): Post {
+    return {
+      ...existing,
+      ...updated,
+      resolvedNames: existing.resolvedNames,
+      customFields: existing.customFields,
+      actionState: existing.actionState,
+      actionError: existing.actionError,
+      missingFields: existing.missingFields,
+    };
   }
 
   private upsertThreads(target: WritableSignal<Thread[]>, updated: Thread[]) {
@@ -183,6 +211,12 @@ export class ApplicationEndpointService {
 
   imageUrl(postId: number, imageId: number): string {
     return this.baseUrl + `/api/posts/${postId}/images/${imageId}`;
+  }
+
+  postPreviews$(postId: number): Observable<string[]> {
+    return this.httpClient.get<string[]>(
+      this.baseUrl + `/api/post/${postId}/previews`
+    );
   }
 
   postImages$(postId: number): Observable<Image[]> {

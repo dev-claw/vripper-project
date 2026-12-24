@@ -1,5 +1,7 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
@@ -8,7 +10,10 @@ import me.vripper.utilities.XpathUtils
 import org.w3c.dom.Node
 import java.util.*
 
-internal class ImageTwistHost : Host("imagetwist", listOf("imagetwist.com"), 3) {
+internal class ImageTwistHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("imagetwist", listOf("imagetwist.com"), 3, httpServiceDependency, downloadSpeedServiceDependency) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

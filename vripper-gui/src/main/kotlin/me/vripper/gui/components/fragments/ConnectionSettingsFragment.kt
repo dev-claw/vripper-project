@@ -1,8 +1,10 @@
 package me.vripper.gui.components.fragments
 
+import javafx.collections.FXCollections
 import javafx.scene.control.Spinner
 import me.vripper.gui.model.settings.ConnectionSettingsModel
 import me.vripper.model.ConnectionSettings
+import me.vripper.model.ProxyType
 import me.vripper.gui.fx.*
 
 class ConnectionSettingsFragment : Fragment("Connection Settings") {
@@ -13,8 +15,9 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
     override val root = vbox {}
 
     init {
-        connectionSettingsModel.socks5ProxyHost = connectionSettings.socks5ProxyHost
-        connectionSettingsModel.socks5ProxyPort = connectionSettings.socks5ProxyPort
+        connectionSettingsModel.proxyType = connectionSettings.proxyType
+        connectionSettingsModel.proxyHost = connectionSettings.proxyHost
+        connectionSettingsModel.proxyPort = connectionSettings.proxyPort
         with(root) {
             form {
                 fieldset("Concurrency") {
@@ -49,16 +52,41 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
                         })
                     }
                 }
-                fieldset("SOCKS5 proxy") {
-                    field("Host") {
-                        textfield(connectionSettingsModel.socks5ProxyHostProperty)
+                fieldset("Proxy") {
+                    field("Type") {
+                        combobox<ProxyType> {
+                            items = FXCollections.observableArrayList(ProxyType.entries)
+                            valueProperty().bindBidirectional(connectionSettingsModel.proxyTypeProperty)
+                        }
                     }
-                    field("Port") {
-                        add(Spinner<Int>(1, 65535, connectionSettings.socks5ProxyPort).apply {
-                            connectionSettingsModel.socks5ProxyPortProperty.bind(valueProperty())
-                            isEditable = true
-                            atlantafx.base.util.IntegerStringConverter.createFor(this)
-                        })
+                    val proxySelected = connectionSettingsModel.proxyTypeProperty.isNotEqualTo(ProxyType.NONE)
+                    val proxyHostField = field("Host") {
+                        textfield(connectionSettingsModel.proxyHostProperty) {
+                            promptText = "127.0.0.1"
+                        }
+                    }
+                    proxyHostField.visibleWhen(proxySelected)
+                    proxyHostField.managedWhen(proxySelected)
+                    val proxyPortSpinner = Spinner<Int>(1, 65535, connectionSettings.proxyPort).apply {
+                        connectionSettingsModel.proxyPortProperty.bind(valueProperty())
+                        isEditable = true
+                        atlantafx.base.util.IntegerStringConverter.createFor(this)
+                    }
+                    val proxyPortField = field("Port") {
+                        add(proxyPortSpinner)
+                    }
+                    proxyPortField.visibleWhen(proxySelected)
+                    proxyPortField.managedWhen(proxySelected)
+                    connectionSettingsModel.proxyTypeProperty.onChange { type ->
+                        val port = proxyPortSpinner.valueFactory.value
+                        when {
+                            type == ProxyType.HTTP && (port == 1080 || port == 443) ->
+                                proxyPortSpinner.valueFactory.value = 8080
+                            type == ProxyType.SOCKS5 && (port == 8080 || port == 443) ->
+                                proxyPortSpinner.valueFactory.value = 1080
+                            type == ProxyType.HTTPS && (port == 1080 || port == 8080) ->
+                                proxyPortSpinner.valueFactory.value = 443
+                        }
                     }
                 }
             }

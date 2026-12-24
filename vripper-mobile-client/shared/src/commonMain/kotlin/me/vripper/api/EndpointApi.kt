@@ -46,6 +46,7 @@ interface EndpointApi {
     suspend fun movePost(id: Long, position: MovePosition)
 
     suspend fun findImages(postId: Long): List<Image>
+    suspend fun findPreviews(postId: Long): List<String>
     fun onUpdateImagesByPost(postId: Long): Flow<Image>
     fun onUpdateImages(): Flow<Image>
     fun downloadImage(imageId: Long): Flow<RemoteImageChunk>

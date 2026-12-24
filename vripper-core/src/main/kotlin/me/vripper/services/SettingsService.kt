@@ -2,11 +2,15 @@ package me.vripper.services
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import me.vripper.event.EventBus
 import me.vripper.event.SettingsUpdateEvent
 import me.vripper.exception.ValidationException
+import me.vripper.model.ProxyType
 import me.vripper.model.Settings
 import me.vripper.model.TriggerAction
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
@@ -113,6 +117,21 @@ class SettingsService(private val eventBus: EventBus) {
                         )
                     )
                 }
+                val connectionConfig = config.jsonObject["connectionSettings"]?.jsonObject
+                if (connectionConfig != null && !connectionConfig.containsKey("proxyHost")) {
+                    val legacyHost = connectionConfig["socks5ProxyHost"]?.jsonPrimitive?.contentOrNull
+                    val legacyPort = connectionConfig["socks5ProxyPort"]?.jsonPrimitive?.intOrNull
+                    if (legacyHost != null || legacyPort != null) {
+                        val host = legacyHost?.trim().orEmpty()
+                        settings = settings.copy(
+                            connectionSettings = settings.connectionSettings.copy(
+                                proxyType = if (host.isNotBlank()) ProxyType.SOCKS5 else ProxyType.NONE,
+                                proxyHost = host,
+                                proxyPort = legacyPort ?: settings.connectionSettings.proxyPort,
+                            )
+                        )
+                    }
+                }
             }
         } catch (e: Exception) {
             log.error("Failed to restore user settings", e)
@@ -191,10 +210,16 @@ class SettingsService(private val eventBus: EventBus) {
         if (settings.connectionSettings.maxAttempts < 1 || settings.connectionSettings.maxAttempts > 10) {
             throw ValidationException("Invalid maximum attempts settings, values must be in [1,10]")
         }
-        if (settings.connectionSettings.socks5ProxyHost.isNotBlank() &&
-            settings.connectionSettings.socks5ProxyPort !in 1..65535
-        ) {
-            throw ValidationException("Invalid SOCKS5 proxy port settings, values must be in [1,65535]")
+        if (settings.connectionSettings.proxyType != ProxyType.NONE) {
+            if (settings.connectionSettings.proxyHost.isBlank()) {
+                throw ValidationException("Proxy host must not be empty when a proxy type is selected")
+            }
+            if (settings.connectionSettings.proxyHost.contains("://")) {
+                throw ValidationException("Proxy host must not include a scheme, select the proxy type instead")
+            }
+            if (settings.connectionSettings.proxyPort !in 1..65535) {
+                throw ValidationException("Invalid proxy port settings, values must be in [1,65535]")
+            }
         }
         if (settings.systemSettings.maxEventLog < 10 || settings.systemSettings.maxEventLog > 10000) {
             throw ValidationException(

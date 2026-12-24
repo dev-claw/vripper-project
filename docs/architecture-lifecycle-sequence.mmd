@@ -1,0 +1,70 @@
+%% VRipper task, automation and lifecycle sequence (Mermaid)
+%% Preview with an IDE Mermaid plugin, Mermaid Live, or:
+%%   npx @mermaid-js/mermaid-cli -i docs/architecture-lifecycle-sequence.mmd -o docs/architecture-lifecycle-sequence.svg
+sequenceDiagram
+    autonumber
+    actor UI as GUI / Endpoint
+    participant AF as AppLifecycle / AppManager
+    participant EC as AppEventCollectors
+    participant EB as EventBus
+    participant SA as SettingsApplier steps
+    participant HTTP as HTTPService / HttpClientFactory
+    participant TS as TaskService
+    participant TF as TaskFactory
+    participant T as ITask
+    participant SM as PostActionStateMachine
+    participant PP as PostProcessingPipeline
+    participant TP as TriggerPipeline
+    participant PM as PostMutationLock
+    participant DA as DataAccessService
+
+    rect rgb(235, 245, 255)
+        Note over AF,HTTP: Ordered startup and settings reconciliation
+        UI->>AF: start()
+        AF->>AF: run ordered Startable steps
+        AF->>EC: start event collectors
+        EC->>EB: subscribe SettingsUpdateEvent
+        EC->>EB: subscribe PostCompletedEvent
+        UI->>EB: publish SettingsUpdateEvent
+        EB-->>EC: settings snapshot
+        EC->>SA: apply(settings) in declared order
+        SA->>HTTP: updateSettings(connectionSettings)
+        HTTP->>HTTP: build immutable HttpClientBundle and swap atomically
+        SA->>SA: authenticate · invalidate feed/cache · configure retry · recover actions
+    end
+
+    rect rgb(240, 255, 240)
+        Note over TS,DA: Template-method task lifecycle with explicit dependencies
+        UI->>TF: scanLinks / queueItems / rename / ...
+        TF->>T: construct with explicit collaborators
+        TF->>TS: submit(task)
+        TS->>DA: register task row via DatabaseExecutor
+        TS->>EB: publish TaskCreateEvent
+        TS->>TS: mark RUNNING · execute task.run()
+        T-->>TS: immutable TaskResult(status, result)
+        TS->>DA: complete task row
+        TS->>EB: publish TaskUpdateEvent
+        TS->>EB: LoadingTasks(true / false)
+    end
+
+    rect rgb(255, 245, 235)
+        Note over EC,DA: Post-completed automation with shared keyed locking
+        EB-->>EC: PostCompletedEvent(postId)
+        EC->>SM: onPostCompleted(postId)
+        SM->>PM: withLock(postId)
+        SM->>PP: ensurePostProcessing / process post
+        PP->>DA: persist PENDING → COMPRESSING → DONE / FAILED
+        PP->>EB: PostActionUpdateEvent
+        SM->>TP: prepare / run trigger when READY
+        TP->>DA: resolve metadata, artifact, placeholders
+        alt move trigger
+            TP->>TP: move artifact and optionally update post folder
+        else webhook or script trigger
+            TP->>TP: resolve placeholders and execute adapter
+        end
+        TP->>DA: persist DONE / FAILED / SKIPPED and clearCompleted
+        TP->>EB: PostActionUpdateEvent
+        SM->>PM: unlock postId
+    end
+
+    Note over AF,HTTP: stop() cancels collectors and runs ordered Stoppable steps (download halt → shutdown → DB → watcher → task → HTTP).
