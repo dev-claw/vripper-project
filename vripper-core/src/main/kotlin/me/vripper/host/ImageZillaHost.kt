@@ -1,12 +1,17 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.XpathUtils
 
-internal class ImageZillaHost : Host("imagezilla", listOf("imagezilla.net"), 5) {
+internal class ImageZillaHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("imagezilla", listOf("imagezilla.net"), 5, httpServiceDependency, downloadSpeedServiceDependency) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

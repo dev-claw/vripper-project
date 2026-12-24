@@ -8,28 +8,20 @@ import me.vripper.model.PostIdentifier
 import me.vripper.model.Settings
 import me.vripper.model.ThreadIdentifier
 import me.vripper.services.DataAccessService
-import me.vripper.services.TaskService
 import me.vripper.services.ThreadCacheService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.ViperLinks
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 internal class ThreadLookupTask(
     private val threadIdentifiers: List<ThreadIdentifier>,
-    private val settings: Settings
-) : KoinComponent, ITask {
+    private val settings: Settings,
+    private val dataAccessService: DataAccessService,
+    private val threadCacheService: ThreadCacheService,
+    private val taskFactory: TaskFactory,
+) : ITask {
     private val log by LoggerDelegate()
     private val uniqueThreadIdentifiers = threadIdentifiers.distinctBy { it.threadId }
-    private val dataAccessService by inject<DataAccessService>()
-    private val taskService by inject<TaskService>()
-    private val threadCacheService by inject<ThreadCacheService>()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Loading threads"
 
@@ -37,8 +29,7 @@ internal class ThreadLookupTask(
 
     override val description = "Loading ${uniqueThreadIdentifiers.size} thread(s)"
 
-    override suspend fun run() {
-        status = TaskStatus.RUNNING
+    override suspend fun run(): TaskResult {
         val total = uniqueThreadIdentifiers.size
         val queued = mutableListOf<Pair<Long, Int>>()
         val saved = mutableListOf<Pair<Long, Int>>()
@@ -49,18 +40,52 @@ internal class ThreadLookupTask(
                 currentCoroutineContext().ensureActive()
                 val link = ViperLinks.threadUrl(threadIdentifier.siteProxy, threadIdentifier.threadId)
                 LogContext.with(threadId = threadIdentifier.threadId) {
-                try {
-                    val existingThread = dataAccessService.findThreadByThreadId(threadIdentifier.threadId).orElse(null)
-                    if (existingThread != null) {
-                        val threadLookupResult = if (existingThread.newestPostId > 0) {
-                            threadCacheService.loadSince(
-                                threadIdentifier.threadId,
-                                threadIdentifier.siteProxy,
-                                existingThread.newestPostId,
-                            )
-                        } else {
-                            threadCacheService.loadThenCache(threadIdentifier.threadId, threadIdentifier.siteProxy)
+                    try {
+                        val existingThread = dataAccessService.findThreadByThreadId(threadIdentifier.threadId).orElse(null)
+                        if (existingThread != null) {
+                            val threadLookupResult = if (existingThread.newestPostId > 0) {
+                                threadCacheService.loadSince(
+                                    threadIdentifier.threadId,
+                                    threadIdentifier.siteProxy,
+                                    existingThread.newestPostId,
+                                )
+                            } else {
+                                threadCacheService.loadThenCache(threadIdentifier.threadId, threadIdentifier.siteProxy)
+                            }
+                            when {
+                                threadLookupResult.error.isNotBlank() -> {
+                                    log.error("Error loading $link: ${threadLookupResult.error}")
+                                    failed.add(threadIdentifier.threadId to "Error loading $link: ${threadLookupResult.error}")
+                                }
+
+                                threadLookupResult.postItemList.isEmpty() -> {
+                                    log.info("Thread ${threadIdentifier.threadId} is up to date")
+                                    alreadyQueued.add(threadIdentifier.threadId)
+                                }
+
+                                else -> {
+                                    val newPostItems = threadLookupResult.postItemList.filter {
+                                        !dataAccessService.existsPostId(it.postId)
+                                    }
+                                    if (newPostItems.isEmpty()) {
+                                        log.info("Thread ${threadIdentifier.threadId} is up to date")
+                                        alreadyQueued.add(threadIdentifier.threadId)
+                                    } else {
+                                        taskFactory.submit(
+                                            taskFactory.queueItems(newPostItems.map {
+                                                PostIdentifier(
+                                                    threadIdentifier.siteProxy, it.threadId, it.postId
+                                                )
+                                            })
+                                        )
+                                        queued.add(threadIdentifier.threadId to newPostItems.size)
+                                    }
+                                }
+                            }
+                            return@with
                         }
+                        val threadLookupResult =
+                            threadCacheService.loadThenCache(threadIdentifier.threadId, threadIdentifier.siteProxy)
                         when {
                             threadLookupResult.error.isNotBlank() -> {
                                 log.error("Error loading $link: ${threadLookupResult.error}")
@@ -68,98 +93,63 @@ internal class ThreadLookupTask(
                             }
 
                             threadLookupResult.postItemList.isEmpty() -> {
-                                log.info("Thread ${threadIdentifier.threadId} is up to date")
-                                alreadyQueued.add(threadIdentifier.threadId)
+                                log.error("Nothing found for $link")
+                                failed.add(threadIdentifier.threadId to "Nothing found for $link")
+                            }
+
+                            threadLookupResult.postItemList.size <= settings.downloadSettings.autoQueueThreshold -> {
+                                taskFactory.submit(
+                                    taskFactory.queueItems(threadLookupResult.postItemList.map {
+                                        PostIdentifier(
+                                            threadIdentifier.siteProxy, it.threadId, it.postId
+                                        )
+                                    })
+                                )
+                                queued.add(threadIdentifier.threadId to threadLookupResult.postItemList.size)
                             }
 
                             else -> {
-                                val newPostItems = threadLookupResult.postItemList.filter {
-                                    !dataAccessService.existsPostId(it.postId)
-                                }
-                                if (newPostItems.isEmpty()) {
-                                    log.info("Thread ${threadIdentifier.threadId} is up to date")
-                                    alreadyQueued.add(threadIdentifier.threadId)
-                                } else {
-                                    taskService.submit(
-                                        QueueItemsTask(newPostItems.map {
-                                            PostIdentifier(
-                                                threadIdentifier.siteProxy, it.threadId, it.postId
-                                            )
-                                        })
+                                dataAccessService.save(
+                                    ThreadEntity(
+                                        title = threadLookupResult.title,
+                                        link = link,
+                                        threadId = threadIdentifier.threadId,
+                                        total = threadLookupResult.replyCount + 1,
+                                        forumId = threadLookupResult.forumId,
+                                        forum = threadLookupResult.forum,
+                                        prefixId = threadLookupResult.prefixId,
+                                        starter = threadLookupResult.starter,
+                                        starterId = threadLookupResult.starterId,
+                                        created = threadLookupResult.created,
+                                        lastPost = threadLookupResult.lastPost,
+                                        lastPostId = threadLookupResult.lastPostId,
+                                        lastPoster = threadLookupResult.lastPoster,
+                                        replyCount = threadLookupResult.replyCount,
+                                        views = threadLookupResult.views,
+                                        open = threadLookupResult.open,
+                                        sticky = threadLookupResult.sticky,
+                                        newestPostId = threadLookupResult.newestPostId,
                                     )
-                                    queued.add(threadIdentifier.threadId to newPostItems.size)
-                                }
+                                )
+                                saved.add(threadIdentifier.threadId to threadLookupResult.postItemList.size)
                             }
                         }
-                        return@with
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log.error("Error when processing $link", e)
+                        failed.add(threadIdentifier.threadId to "Error when processing $link: ${e.message ?: e.toString()}")
                     }
-                    val threadLookupResult =
-                        threadCacheService.loadThenCache(threadIdentifier.threadId, threadIdentifier.siteProxy)
-                    when {
-                        threadLookupResult.error.isNotBlank() -> {
-                            log.error("Error loading $link: ${threadLookupResult.error}")
-                            failed.add(threadIdentifier.threadId to "Error loading $link: ${threadLookupResult.error}")
-                        }
-
-                        threadLookupResult.postItemList.isEmpty() -> {
-                            log.error("Nothing found for $link")
-                            failed.add(threadIdentifier.threadId to "Nothing found for $link")
-                        }
-
-                        threadLookupResult.postItemList.size <= settings.downloadSettings.autoQueueThreshold -> {
-                            taskService.submit(
-                                QueueItemsTask(threadLookupResult.postItemList.map {
-                                    PostIdentifier(
-                                        threadIdentifier.siteProxy, it.threadId, it.postId
-                                    )
-                                })
-                            )
-                            queued.add(threadIdentifier.threadId to threadLookupResult.postItemList.size)
-                        }
-
-                        else -> {
-                            dataAccessService.save(
-                                ThreadEntity(
-                                    title = threadLookupResult.title,
-                                    link = link,
-                                    threadId = threadIdentifier.threadId,
-                                    total = threadLookupResult.replyCount + 1,
-                                    forumId = threadLookupResult.forumId,
-                                    forum = threadLookupResult.forum,
-                                    prefixId = threadLookupResult.prefixId,
-                                    starter = threadLookupResult.starter,
-                                    starterId = threadLookupResult.starterId,
-                                    created = threadLookupResult.created,
-                                    lastPost = threadLookupResult.lastPost,
-                                    lastPostId = threadLookupResult.lastPostId,
-                                    lastPoster = threadLookupResult.lastPoster,
-                                    replyCount = threadLookupResult.replyCount,
-                                    views = threadLookupResult.views,
-                                    open = threadLookupResult.open,
-                                    sticky = threadLookupResult.sticky,
-                                    newestPostId = threadLookupResult.newestPostId,
-                                )
-                            )
-                            saved.add(threadIdentifier.threadId to threadLookupResult.postItemList.size)
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    log.error("Error when processing $link", e)
-                    failed.add(threadIdentifier.threadId to "Error when processing $link: ${e.message ?: e.toString()}")
-                }
                 }
             }
 
-            status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
-            result = summarize(total, queued, saved, alreadyQueued, failed)
+            val status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
+            return TaskResult(status, summarize(total, queued, saved, alreadyQueued, failed))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            result = e.message ?: "Error when looking up threads"
-            status = TaskStatus.FAILURE
             log.error("Error when looking up threads", e)
+            return TaskResult.failure(e.message ?: "Error when looking up threads")
         }
     }
 

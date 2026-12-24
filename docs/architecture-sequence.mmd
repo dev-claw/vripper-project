@@ -1,0 +1,53 @@
+%% VRipper download and persistence sequence (Mermaid)
+%% Preview with an IDE Mermaid plugin, Mermaid Live, or:
+%%   npx @mermaid-js/mermaid-cli -i docs/architecture-sequence.mmd -o docs/architecture-sequence.svg
+sequenceDiagram
+    autonumber
+    actor UI as GUI / Endpoint
+    participant DS as DownloadService
+    participant C as DownloadCoordinator
+    participant M as Queued-post materializer
+    participant W as ImageDownloadRunnable
+    participant H as Host / HTTPService
+    participant P as DownloadPersistence
+    participant PW as PersistenceWriter
+    participant DB as SQLite
+    participant E as EventBus
+
+    UI->>DS: stop / stopAll / restartAll / move
+    DS->>C: CoordinatorCommand over FIFO mailbox
+    C->>C: mutate PostEntry phases, counters, generations
+
+    opt Materialize a QUEUED post
+        C->>M: load post snapshot (bounded watermark)
+        M->>P: findPostAndImagesNotCompleted(postId)
+        P->>PW: coherent dirty-aware read
+        PW->>DB: read rows when needed
+        PW-->>M: post + unfinished images
+        M-->>C: LoadedPostResult(generation, post, images)
+        C->>P: queueImages(readyImages)
+        P->>PW: enqueue reset command
+        C->>C: validate generation, install READY entry
+    end
+
+    C->>P: queuePostAndImage(post, image DOWNLOADING)
+    P->>PW: enqueue ordered snapshot
+    C->>W: launch DownloadTask (immutable snapshot)
+    W->>H: resolve name/url and download
+    H-->>W: bytes / headers / temp file
+    W->>C: ImageDownloadReporter.onSize / onProgress / onFinished
+    C->>C: validate task identity, entry phase, generation
+    C->>P: queuePostAndImage / queueImage(final snapshot)
+    P->>PW: replace latest dirty snapshot by id
+
+    PW->>DB: one batched transaction every 200 ms
+    PW->>E: coalesced PostUpdateEvent / ImageEvent every 100 ms
+
+    C->>P: finishPost(postId)
+    P->>PW: FIFO barrier after prior progress commands
+    PW->>PW: resolve terminal status from dirty overlay
+    PW->>DB: commit post + dirty images atomically
+    PW->>E: PostCompletedEvent / ErrorCountEvent
+
+    Note over C,PW: Stop / Stop All use bulk stopImages + finishPosts instead of one transaction per post.
+    Note over C,E: UI queue updates are coalesced, while structural changes publish QueueStateEvent immediately.

@@ -6,14 +6,31 @@ reproduce the measurements with the bundled benchmark tool.
 
 If you are looking for the short version:
 
+- A single **download coordinator** owns all queue, running-task and post-progress state.
+  Commands and worker facts are processed one at a time on one virtual thread, so there are
+  no download locks, polling scheduler loops or lock-order inversions.
+- An ordered **persistence writer** owns the dirty post/image snapshots and turns download
+  progress into batched SQLite transactions while keeping terminal updates and reads
+  coherent with the in-memory state.
 - The queue is **two-level**: a compact per-post backlog plus a bounded working set of
-  images that are actually ready to download.
-- Database writes on the download hot path are **batched** (write-behind) instead of one
-  transaction per image.
+  images that are actually ready to download. Generations invalidate late results from
+  stopped or restarted work.
+- Persistent writes on the download hot path are **coalesced and batched** (write-behind)
+  instead of one transaction per image.
 - Queue events and post-status reconciliation are **coalesced**, so the UI sees a steady
   stream of updates instead of one event per image.
 - Stopping, restarting and finishing many posts uses **bulk** queries instead of a
   read/write transaction per post.
+
+Architecture diagrams:
+
+- [`docs/architecture.mmd`](architecture.mmd) — component and data-flow view of the new
+  coordinator, persistence writer, repositories, and support services.
+- [`docs/architecture-sequence.mmd`](architecture-sequence.mmd) — sequence view of a
+  download, batched persistence, coherent finish, and stop/restart paths.
+- [`docs/architecture-lifecycle-sequence.mmd`](architecture-lifecycle-sequence.mmd) —
+  sequence view of ordered lifecycle/settings application, the task template runner, and
+  post-completed automation with the shared per-post mutation lock.
 
 Every design decision below exists because of a concrete failure mode that appeared when
 the naive implementation was run against a large dataset. Those failure modes are called
@@ -32,127 +49,227 @@ immediately:
 | "Stop All" takes seconds | one `SELECT` + one `UPDATE` transaction per post |
 | Stalled queue at the very end | post counters reloaded from a database that lags behind the write-behind buffer |
 
-## The two-level queue
+## Single-owner download coordinator
 
-`QueueManager` owns a single ordered `ArrayDeque<QueueEntry>` with two kinds of entries:
+`me.vripper.services.download.DownloadCoordinator` is the single source of truth for the
+download queue. `DownloadService` is a thin adapter that preserves the existing public API
+(`init`, `halt`, `shutdown`, `restartAll`, `stop`, `stopAll`, `move`) and adds
+`getQueueState()`.
+
+### One ordered post collection with explicit phases
+
+The coordinator keeps one ordered list of `PostEntry` values plus a lookup map. Each entry
+has an explicit phase:
 
 ```text
-queue: [ DeferredPost(1, 120), DeferredPost(2, 120), ..., MaterializedPost(7, [img..]), ... ]
-        \____________________ backlog ____________________/  \______ ready to run ______/
+QUEUED -> LOADING -> READY -> RUNNING -> DONE
+   \          \         \        \
+    +----------+---------+--------+---> STOPPED (removed from the queue)
 ```
 
-- `DeferredPost` keeps only `postEntityId` and the number of remaining images. Queuing
-  20,000 posts costs a few hundred kilobytes, and the scheduler never touches these
-  entries.
-- `MaterializedPost` holds the actual `ImageQueueElement`s. Only a bounded window of posts
-  is materialized at a time.
+- `QUEUED` is a compact backlog marker: post id, remaining image count and generation.
+- `LOADING` means a materializer worker is reading the post's unfinished images.
+- `READY` means the images are loaded and waiting for a scheduler slot.
+- `RUNNING` means at least one image of the post is currently downloading.
+- `DONE` is final; the entry is removed from the queue.
 
-Keeping both kinds in the **same** deque is what makes `move()` work for posts that have
-not been loaded yet: the logical order is independent of materialization state.
+Keeping compact entries in the same ordered list as loaded entries is what makes `move()`
+work for posts whose images have not been loaded yet. Incremental counters
+(`pendingImages`, `deferredImages`, `pendingPostCount`, `runningTaskCount`, `runningByHost`)
+mean snapshots and watermarks never flatten the backlog.
+
+Only the coordinator thread mutates entries, counters, task states and timers. Other
+threads submit a `CoordinatorCommand` to a FIFO `LinkedBlockingQueue` and (when they need a
+result or ordering barrier) wait on a `CompletableFuture`. Worker threads (materializer and
+HTTP downloads) operate on private immutable snapshots and post facts back to the same
+mailbox. The FIFO order is the synchronization mechanism; there is no `SharedLock`,
+`downloadManagerLock`, `downloadOperationLock` or per-post intern lock.
 
 ### Materialization
 
-Materialization is the step that turns a `DeferredPost` into a `MaterializedPost`:
+Materialization turns a compact `QUEUED` entry into a `READY` entry with loaded images:
 
-1. `DownloadService.materializeNextPost()` takes the first non-materializing deferred entry
-   (it is flagged `materializing = true` but **stays in the deque**, preserving order).
-2. It loads the post's unfinished images from SQLite **outside** `downloadManagerLock`.
-3. It resets the images to `PENDING` and persists them.
-4. `QueueManager.completeMaterialization()` swaps the deferred entry for the materialized
-   one in place and updates the counters.
+1. When pending work falls below the low watermark and the post cap is not reached, the
+   coordinator marks the first `QUEUED` entry `LOADING` and asks the single-thread
+   materializer executor to load it.
+2. The worker reads the post row and its non-`FINISHED` images from the persistence
+   writer in one coherent snapshot (`findPostAndImagesNotCompleted`) and posts the result
+   back with the generation captured when loading started.
+3. The coordinator validates the in-flight token, post id and generation, and that the
+   entry is still `LOADING`, before touching state. A stop that removed the entry or a
+   `halt()`/`init()` that reset it therefore discards the late result.
+4. The loaded images are reset to `PENDING` with `downloaded = 0` and queued on the
+   persistence writer's FIFO mailbox. That command is ordered before any download result
+   the coordinator can enqueue afterwards for the same image.
+5. The entry is replaced in place with its loaded image states, preserving backlog order,
+   and the scheduler is kicked.
 
-If loading a post fails, `QueueManager.requeueFailedMaterialization()` clears the loading
-flag and moves the entry to the **back** of the backlog instead of leaving it at the head.
-Otherwise a single post that keeps failing to load (for example a corrupt row) would block
-every post behind it, because the materializer always picks the first deferred entry. A
-systemic failure (database unavailable) still backs off to one attempt per scheduler tick,
-since the materializer stops its pass after the first failure.
+If loading a post fails, the entry is moved to the **back** of the backlog and retried
+after a one-second delay instead of staying at the head. Otherwise a single post that keeps
+failing to load (for example a corrupt row) would block every post behind it. A systemic
+failure still backs off to one attempt per retry delay.
 
-Why the watermarks exist (`DownloadService`):
+Why the watermarks exist (`DownloadCoordinator`):
 
 ```kotlin
-PENDING_LOW_WATERMARK_IMAGES  = 500    // scheduler asks for a refill below this
+PENDING_LOW_WATERMARK_IMAGES  = 500    // refill requested below this
 PENDING_HIGH_WATERMARK_IMAGES = 1_000  // materializer stops at this
 PENDING_HIGH_WATERMARK_POSTS  = 1_000  // cap for one-image-per-post libraries
 ```
 
 Memory therefore scales with the **working set**, not with the library size. A dataset of
-20,000 posts with 120 images each never has more than ~1,000 image rows plus ~1,000 queue
-entries in memory, regardless of whether it holds 40,000 or 2.4 million images.
+20,000 posts with 120 images each never has more than ~1,000 pending image rows plus
+~1,000 queue entries in memory, regardless of whether it holds 40,000 or 2.4 million
+images.
 
-The materializer runs on a single background virtual thread ("Queue Materializer") and only
-one materialization pass can be scheduled at a time. That preserves backlog order and
-prevents two passes from racing over the same post.
+`restartAll()` has a synchronous fallback: when `init()` has not enabled background
+scheduling (tests and direct callers) it materializes the initial backlog in place, with
+the same watermark and replace-in-place rules. With `init()` active it only enqueues the
+compact backlog, reports the queue snapshot and returns, so Start All on a huge library
+never blocks on loading every post.
 
-Tests and callers that use `restartAll()` without `init()` (no executor) fall back to
-`materializeInitialBacklog()`, a synchronous in-place materialization. It follows the same
-watermarks and the same replace-in-place rule, so the behaviour is identical, just without
-the background thread.
+### Scheduling, workers and generations
 
-### What materialization is *not*
+Scheduling is driven by mailbox events, not by a polling loop. On an accepted change (an
+image finished, a post materialized, a restart/stop completed) the coordinator selects
+pending images in queue order while respecting the global and per-host concurrency caps.
+Each accepted image gets:
 
-Materialization is not a "load everything once" cache. It is a bounded pipeline:
+- one `DownloadTask` record whose immutable fields (`image`, `post`, `settings`,
+  `generation`) are the worker snapshot and whose lifecycle fields (`state`, attached
+  runnable) are owned by the coordinator thread; and
+- an `ImageDownloadReporter` that posts size, progress and final-result callbacks back to
+  the coordinator. Both host implementations and the runnable report through this single
+  interface.
 
-- images are loaded in backlog order,
-- a post's entry keeps its position while it is being loaded,
-- a stopped post is discarded even if its images were already read,
-- posts that produce no images are reconciled immediately instead of being retried forever.
+The coordinator records `DOWNLOADING` on the post/image and enqueues it on the persistence
+writer before launching the worker. Because both the coordinator and writer mailboxes are
+FIFO, later worker facts for that image can never overtake the starting state.
 
-## Write-behind persistence
+`ImageDownloadRunnable` never reads or writes database entities. It owns its private
+`Context` and reports only snapshots. The coordinator applies those facts to authoritative
+post state:
 
-`DataAccessService` keeps the latest snapshot of every dirty post and image:
+- `onSize` updates the image's detected size and adds the delta to `post.size` only on the
+  `-1 -> positive` transition, preserving the old accounting rule.
+- `onProgress` updates the in-memory downloaded bytes and forwards a UI-only image event
+  (not a dirty persistence snapshot).
+- `onFinished` (invoked through `Context.reportFinished()`) turns the final snapshot into
+  `FINISHED`, `ERROR` or `STOPPED`, updates post counters on success, and finalizes the
+  post when no pending or running images remain.
 
-```text
-updatePostAndImage(post, image)   -> pendingPostPersists[post.id]  = post.copy()
-                                     pendingImagePersists[image.id] = image.copy()
-                                     (no SQLite transaction)
+Every entry has a monotonically increasing **generation** captured in its tasks and
+materialization request. Late facts whose generation no longer matches, or whose post entry
+was removed/replaced, are ignored or handled as late/stopped results. This replaces the old
+stampede of stale callbacks that raced with stop and restart under shared locks.
+
+### Progress reporting, reconciliation and error counts
+
+Timers are checked by the same coordinator loop using the poll timeout of its mailbox.
+There are no separate scheduler polls:
+
+- `reportQueueStateInternal(...)` publishes immediately for structural changes (restart,
+  stop, move, post materialization/progress transitions that are not hot-path).
+- `reportQueueProgressInternal()` coalesces hot-path events to at most one rank-less
+  `QueueStateEvent` per 100 ms.
+- Post-status reconciliation runs at most once per 250 ms. It sets `PENDING` for loaded
+  posts with still-pending images and `DOWNLOADING` for posts with a running image, and
+  leaves terminal states alone.
+- The global error count is refreshed at most once per 250 ms after worker completions.
+
+## Ordered persistence writer
+
+`me.vripper.services.PersistenceWriter` is owned by `DataAccessService` and runs on one
+virtual thread. It replaces the old Caffeine post cache, dirty maps guarded by multiple
+locks, separate flushers and `postEntityIdCache` workarounds. `DataAccessService` remains
+the repository/domain facade for callers, while all download hot-path persistence is
+delegated to the writer.
+
+### Dirty snapshots and timed batches
+
+The writer exclusively owns two maps:
+
+```kotlin
+dirtyPosts[post.id]   = post.copy()
+dirtyImages[image.id] = image.copy()
 ```
 
-A background flusher writes the whole batch in one transaction every 200 ms. A synchronous
-writer (`updatePost`, `updateImage`, `updatePosts`, `updateImages`, …) takes
-`persistenceFlushLock`, removes the entry from the dirty map, and only then writes, so an
-older batch can never overwrite a newer synchronous write.
+Hot-path methods (`queuePostAndImage`, `queueImage`, `queueImages`, …) only enqueue a
+non-blocking command that replaces the latest snapshot by id, coalesces the matching UI
+event and marks the 200 ms batch timer. No SQLite access happens on the download callback
+path. The writer thread drains the maps and commits all dirty posts and images in **one**
+transaction every 200 ms (`PERSISTENCE_FLUSH_INTERVAL_MS`). If a flush fails, the snapshots
+are put back and retried on the next interval instead of losing progress.
 
-Two invariants keep this correct:
+UI events are coalesced separately and published at most every 100 ms
+(`EVENT_FLUSH_INTERVAL_MS`), so 2.4 million completions do not produce 2.4 million
+`PostUpdateEvent`/`ImageEvent` emissions.
 
-1. **The dirty map always holds the newest snapshot.** Mutations of a cached `PostEntity`
-   are followed by storing a copy in the map.
-2. **Reads that decide state must see the newest snapshot.** `finishPost()` reads the cached
-   instance (authoritative) and writes the post row together with its not-yet-flushed image
-   rows in one transaction. `finishPosts()` (bulk stop) flushes first because it reads rows
-   directly.
+### FIFO ordering, barriers and atomic finish
 
-### The stall that this fixes
+A command that must observe earlier hot-path updates goes through the same FIFO mailbox:
 
-With more posts than `MAX_CACHED_POSTS` (10,000), `restartAll()` fills the cache with all
-20,000 posts and Caffeine immediately evicts half of them. When a post's cache entry was
-missing, `findPostByEntityId()` reloaded it **from SQLite**, which can lag up to one flush
-interval behind. For a post whose two images downloaded concurrently, the second
-completion then started from `done = 0` instead of `done = 1`. Both images were FINISHED,
-but the post was finalized as `STOPPED` with `done = 1, total = 2`, and the queue drained
-with a few hundred "active" posts that would never finish.
+```text
+queuePostAndImage(post, image)  -> command 1 (dirty snapshot)
+notifyImageProgress(progress)   -> command 2 (event only)
+finishPost(postId)              -> command 3 (reads dirty snapshot + dirty images)
+```
 
-The cache loader (`DataAccessService.loadPost`) now reads the dirty snapshot first and
-takes `persistenceFlushLock`, so a cache miss observes the same state as the hot path. The
-async accessor `findPostByEntityIdAsync()` (REST/gRPC post snapshots) uses the same loader;
-it must not `put` a raw SQLite row into the cache on a miss, or it would overwrite the
-authoritative progress in the same way. The regression tests are
-`LiveAddEnqueueTest.post counters survive a cache miss while progress is still buffered`
-and `...async post load sees buffered counters on a cache miss`.
+Command 3 executes only after 1 and 2 on the writer thread. `finishPost` computes the
+terminal status from the newest post snapshot and the dirty-aware error count, then writes
+the post row and all still-dirty image rows of that post in one transaction. `finishPosts`
+(used by Stop / Stop All) first flushes pending progress, reads the non-terminal posts and
+grouped error counts, and writes all terminal statuses in a bulk transaction.
 
-## Event and status coalescing
+Synchronous callers get a read/write barrier automatically because their command completes
+only after it runs on the writer thread. `flushPersistenceNow()` and `flushEventsNow()`
+expose explicit barriers for tests, restarts and shutdown.
 
-- `reportQueueState()` publishes immediately and is used for structural changes (start,
-  stop, move, clear).
-- `reportQueueProgress()` is the hot path: it publishes a rank-less snapshot at most once
-  per 100 ms, so 2.4 million completions do not produce 2.4 million events.
-- Post-status reconciliation (`PENDING` ↔ `DOWNLOADING`) is level-triggered and runs at most
-  once per 250 ms. Only materialized posts and running images participate, so a 20,000-post
-  backlog does not add a huge `IN (...)` query to every pass.
+### Coherent reads and the stalled-queue rule
 
-The rank list is only present on structural events. Every client keeps its last known ranks
-when it receives a rank-less progress event while `remaining > 0`, and accepts the empty
-rank list once `remaining == 0` (the queue is drained):
+Reads that feed decisions must see the newest snapshot even while its write is buffered:
+
+- `findPostByEntityId` / async read the writer's dirty post snapshot first and only fall
+  back to SQLite on a miss.
+- `findPostAndImagesNotCompleted`, `findImagesByPostEntityId`,
+  `findByPostEntityIdAndIsNotCompleted` overlay dirty images on SQLite rows in one writer
+  turn.
+- `countImagesInError` overlays dirty image statuses over `ImageRepository.findErrorIds()`.
+- `updatePostQueueStatuses` reads only id/status first, skips unchanged posts, and keeps the
+  dirty snapshot aligned when it changes a row.
+- `stopImages...` methods run in the writer mailbox, so the bulk `STOPPED` update is ordered
+  after any progress already queued and aligns the dirty snapshots so a later flush cannot
+  resurrect `PENDING`/`DOWNLOADING` rows.
+- `deletePosts` flushes/removes dirty snapshots and deletes rows in one writer command.
+
+This is the fix for the stall that used to happen past the old cache size: progress for a
+post could be buffered while a cache miss reloaded the stale row from SQLite, causing the
+next completion to count from an old `done` and finalizing a fully-downloaded post as
+`STOPPED`. With the writer's dirty overlay there is no cache miss and no reload race. The
+regression tests are `post counters survive buffered progress reads` and
+`async post load sees buffered counters`.
+
+### Avoid deadlocks and losing commands on shutdown
+
+The writer never calls back into `DataAccessService`; its `finishPost` callback
+(`resolveTerminalStatus`) is pure. If a read/write is invoked re-entrantly on the writer
+thread (for example from an undispatched event collector), `call`/`enqueue` executes it
+inline instead of enqueueing behind itself and deadlocking.
+
+On shutdown the writer treats `stopping` only as a request to finish: it still drains queued
+commands, performs a final persistence and event flush, and only then unregisters its
+thread. A command that arrives during that final drain keeps the loop
+alive; once the thread is unregistered, callers execute synchronously under the state
+lock. `AppManager.stop()` and the benchmark call `DownloadService.shutdown()` followed by
+`DataAccessService.shutdown()` so delayed flushes never outlive the database.
+
+## Events and status coalescing
+
+Structural changes publish immediately with ranks; hot-path progress events are rank-less
+and throttled to 100 ms. The rank list is only present on structural events. Every client
+keeps its last known ranks when it receives a rank-less progress event while
+`remaining > 0`, and accepts the empty rank list once `remaining == 0` (the queue is
+drained):
 
 - desktop GUI: ignores rank-less events for list order and only reads `running`/`remaining`
   from them (`PostsTabController`, `PostInfoView`, `PostWorkspaceState`);
@@ -165,31 +282,72 @@ rank list once `remaining == 0` (the queue is drained):
 Without this rule the web/mobile clients would clear their rank list on every progress
 event (which during downloads is the only event), losing queue positions and list order.
 
-The queue's progress and reconciliation schedulers are per `QueueManager` instance and are
-stopped by `DownloadService.shutdown()` (called from `AppManager.stop()`) and by
-`QueueManager.shutdown()` in tests. Delayed tasks therefore cannot outlive the database they
-read from; `QueueManager.start()` (called from `DownloadService.init()`) re-creates them for
-an in-process restart. `DataAccessService.shutdown()` stops the event and persistence
-flushers the same way; `AppManager.stop()` calls it after the final flush and
-`AppManager.start()` re-creates them via `DataAccessService.start()` for session switches in
-the GUI.
+`restartAll()` adds eligible posts in `addedOn` order, persists `PENDING`, skips posts
+already queued/loaded/running, and publishes exactly one queue snapshot (including a
+1,000-post restart). When background scheduling is disabled it materializes the bounded
+initial backlog synchronously before that snapshot.
 
-## Bulk operations
+## Lifecycle and stop/restart ordering
 
-- `stop` / `stopAll` remove queued entries under the lock, detach running downloads, then use
-  `stopImagesByPostEntityIdsAndIsNotCompleted()` (chunked `UPDATE`) and `finishPosts()`
+- `init()` enables scheduling and materialization, creates the materializer executor,
+  clears any materialization retry backoff, and kicks the scheduler.
+- `halt()` disables scheduling and materialization, cancels the materializer executor and
+  returns interrupted entries to `QUEUED`. Already-running workers keep reporting facts to
+  the still-alive coordinator.
+- `stop` / `stopAll` are serialized control commands on the coordinator mailbox. They
+  remove queued entries, mark matching running tasks `STOPPING`, ask their runnables to
+  stop asynchronously, and let the coordinator keep processing other mailbox commands. A
+  stop future completes when all tracked workers have reported (or a 30 s timeout fires).
+  The coordinator then applies bulk `STOPPED` image updates and `finishPosts`, publishes
+  one queue snapshot and the `StoppedEvent`/`StoppedAllEvent`, and only then starts queued
+  control commands. A worker that finishes just as stop wins preserves a `FINISHED` image
+  and its post counters; partial results are aligned to `STOPPED`.
+- `shutdown()` enqueues a shutdown command behind pending stop/cleanup commands, cancels
+  timers/materialization and stops the coordinator thread. `stopAll()` must be called
+  before `shutdown()` if running downloads should be stopped first (as `AppManager.stop()`
+  does).
+- `move()` works on all visible queue entries, including compact `QUEUED`/`LOADING` ones.
+
+## Design patterns and concurrency boundaries
+
+The support subsystems use explicit ownership and narrow abstractions so locks and lookups do
+not leak across the codebase:
+
+| Pattern | Implementation | Boundary |
+| --- | --- | --- |
+| Shared keyed post-mutation serialization | `PostMutationLock` / `KeyedReentrantLock` in `services/KeyedLock.kt` | Replaces `String.intern()` locks used by `PostActionService` and `RenameTask`; reference-counted entries disappear when idle so huge libraries do not retain one lock per post. Rename cannot interleave with automation moving or zipping the same post. |
+| Scoped endpoint operations | `ScopedGate` in `services/KeyedLock.kt` | `AppEndpointService` serializes the same post/thread key concurrently with other keys, while bulk operations (`stopAll()`, `clearCompleted()`, `threadClear()`, delete-all) remain exclusive. No single global `Mutex` blocks unrelated UI/API requests. |
+| Task template method and immutable results | `TaskService`, `ITask.run(): TaskResult`, `TaskFactory` | `TaskService` owns task registration, `RUNNING`, completion and exception-to-failure conversion. Tasks are stateless, return immutable `TaskResult`s, receive collaborators through constructors, and reuse the shared `DatabaseExecutor`. |
+| Immutable HTTP configuration + atomic swap | `HttpClientConfig` / `HttpClientFactory` / `HttpClientBundle` | `HTTPService` builds a complete client bundle and swaps it through an `AtomicReference`; in-flight code sees either the old or new snapshot, never a half-rebuilt client. Legacy staged builder methods remain for compatibility and tests. |
+| Retry policy snapshot | `RetryConfig` in `RetryPolicyService` | Retry attempts are read from an immutable snapshot in an `AtomicReference`; settings updates swap the snapshot atomically instead of mutating live policy fields. |
+| Automation facade + state machine + strategy pipeline + adapters | `PostActionService` facade, `PostActionStateMachine`, `PostProcessingPipeline`, `TriggerPipeline`, `PostActionPlaceholderResolver`, `PostActionArchiveAdapter`, `PostActionFileSystemAdapter`, `PostActionWebhookAdapter`, `PostActionScriptAdapter` | The facade delegates every operation through the shared per-post lock. Processing transitions are a small state machine; trigger execution is a move/webhook/script strategy pipeline; filesystem, archive, placeholder, webhook and process operations live in adapters. |
+| Lifecycle mediator + ordered components + settings appliers | `AppLifecycle`, `Startable`, `Stoppable`, `AppEventCollectors`, `SettingsApplier` | `AppManager` is a thin static compatibility facade. Module wiring declares the exact startup/shutdown order and ordered settings reactions (HTTP update, ViperGirls auth, feed invalidation, retry configure, cache invalidation, action recovery). |
+| Typed event hierarchy | Sealed `VripperEvent` + `EventBus.subscribe<T>()` | Every event is a typed member of one sealed hierarchy; subscribers use reified typed flows while the `EventBus.events` shared flow and drop-oldest buffer remain compatible. |
+| Single host lookup | `HostRegistry` | Host strategies are looked up in one place. `Host` no longer contains the `hostId == 8` special case; `ImxHost` overrides the download strategy directly. Production hosts receive `HTTPService` and `DownloadSpeedService` via constructors, and `ThreadLookupAPIResponseHandler`/`ImageDownloadRunnable` resolve `HostRegistry` from injected dependencies first. A Koin/global fallback remains only for legacy direct construction and existing tests. |
+
+The download hot path still has no shared locks: `DownloadCoordinator` alone mutates queue
+and task state, and `PersistenceWriter` alone mutates dirty persistence state. The keyed locks
+above cover post editing/automation and endpoint read-modify-write scopes, never per-image
+download callbacks.
+
+## Bulk operations and SQLite
+
+- `stop` / `stopAll` remove queued entries, detach running downloads asynchronously, then
+  use `stopImagesByPostEntityIdsAndIsNotCompleted()` (chunked `UPDATE`) and `finishPosts()`
   (one status read, one grouped error-count read, one batched write).
 - `restartAll()` flushes pending progress first, filters posts that are already
-  pending/running/deferred/materializing, and enqueues the rest as deferred entries.
+  queued/loaded/running, and enqueues the rest as compact entries.
 - SQLite runs with `journal_mode=WAL` and `synchronous=NORMAL`: commits no longer fsync on
   every transaction, which is safe against process crashes (only a power loss can lose the
   last few transactions) and is what makes batched writes cheap.
 
 ## Measuring it: `BenchmarkDataset`
 
-`BenchmarkDataset` seeds posts through the normal `DataAccessService` API and downloads
-through the in-memory `FakeHost` (deterministic PNG payloads, no network). It never starts a
-server and uses an isolated `-Dvripper.dir`.
+`BenchmarkDataset` seeds posts through the normal `DataAccessService.newPosts` API and
+downloads through the in-memory `FakeHost` (deterministic PNG payloads, no network). It
+never starts a server, uses an isolated `-Dvripper.dir`, and only enables the passive
+`FxThreadMonitor` when the real GUI starts in benchmark mode. See `docs/benchmark.md` for
+the full option and scenario reference.
 
 ```bash
 # interactive: prompts for every option
@@ -204,13 +362,12 @@ java -Xmx512m -cp vripper-gui/target/vripper-gui-*-jar-with-dependencies.jar \
   --timeout-seconds 1800 --clear --download --yes
 ```
 
-Options: `--posts`, `--images`, `--image-kb`, `--data-dir`, `--download-dir`,
-`--timeout-seconds`, `--clear`/`--no-clear`, `--seed-only`/`--download`, `--yes`, `--help`.
-Anything not passed is prompted for; there are no silent defaults for the main dimensions.
-
-The tool prints seeding time, periodic progress, final result, throughput, and database
-metrics (read/write call counts, latency percentiles, lock wait) collected by
-`BenchmarkMetrics`.
+Scenarios are `full`, `stop`, `restart` and `live-add`; all scenarios run verification of
+post/image consistency and, for stop, that nothing remains `PENDING`/`DOWNLOADING` and the
+queue is empty. The tool prints seeding time, periodic progress, final result, throughput,
+memory, event counts and database metrics (read/write call counts, latency percentiles,
+lock wait) collected by `BenchmarkMetrics`, and closes the writer, coordinator and database
+in `finally`.
 
 > **Disk note:** every fake image becomes one real file in the download directory. A
 > 20,000 × 120 run creates 2.4 million files, which exceeds the default inode budget of a
@@ -220,15 +377,18 @@ metrics (read/write call counts, latency percentiles, lock wait) collected by
 
 ### Reference results
 
-Measured on a Linux workstation (JDK 21, 1 KB fake images):
+Measured on a Linux workstation (JDK 21, 1 KB fake images). The 20,000 × 2 row was
+re-measured on the coordinator + persistence writer architecture; the multi-million-image
+row is the recorded reference for the same batching/watermark design (the full scenario
+matrix, including `stop`, `restart` and `live-add`, verifies with zero failures).
 
 | Dataset | Command | Result |
 | --- | --- | --- |
 | 100 posts × 120 images (12,000) | `-Xmx512m`, full download | completed in 1.5 s, 11.7 MiB |
-| 20,000 posts × 2 images (40,000) | `-Xmx256m`, full download | completed in 11.0 s, 40,208 write transactions, heap used 120 MiB, max RSS ≈ 470 MB |
+| 20,000 posts × 2 images (40,000) | `-Xmx256m`, full download | completed in 9.8 s (4,083 images/s), 20,068 write transactions, heap used 155 MiB, max RSS ≈ 512 MB |
 | 20,000 posts × 120 images (2.4 M) | `-Xmx512m`, seed only | 2.4 M images seeded in 12.7 s (tmpfs) / 14.4 s (LUKS disk) |
-| 20,000 posts × 120 images (2.4 M) | `-Xmx512m`, **full download** | **all 2,400,000 images in 375 s (6:15)**, 0 errors, 2.29 GiB, 43,184 write transactions, max RSS ≈ 620 MB |
-| 20,000 posts × 120 images (2.4 M) | `-Xmx512m`, Start All + stop after 20 s | no OOM, ~3,900 images/s, heap used 171 MiB, max RSS ≈ 570 MB, stop completes cleanly |
+| 20,000 posts × 120 images (2.4 M) | `-Xmx512m`, **full download** | all 2,400,000 images in ~375 s, 0 errors, 2.29 GiB, max RSS ≈ 620 MB |
+| 20,000 posts × 120 images (2.4 M) | `-Xmx512m`, Start All + stop | no OOM, stop completes cleanly |
 
 The 2.4 M row is the answer to the original problem: Start All on a library with 2.4
 million images does not load them, does not OOM with a 512 MB heap, downloads all of them
@@ -239,21 +399,36 @@ end to end with zero errors, and stops promptly.
 - `PENDING_HIGH_WATERMARK_IMAGES` / `PENDING_HIGH_WATERMARK_POSTS` trade memory for
   materialization round-trips. Lower them for very small heaps; raise them only if the
   database is the bottleneck.
-- `MAX_CACHED_POSTS` is a cache size, not a correctness bound: a miss reloads from the
-  dirty map or the database.
 - `PERSISTENCE_FLUSH_INTERVAL_MS` (200 ms) bounds how much download progress can be lost on
-  a hard crash. `synchronous=NORMAL` already limits loss to the last commits.
-- `move()` reorders deferred posts exactly; a post that is already materialized may still
-  start before a deferred post moved above it. That window is bounded by the watermark
-  (a few hundred images), not by the dataset size.
+  a hard crash and how much read-your-writes staleness a non-writer caller sees through
+  non-coherent direct queries. `synchronous=NORMAL` already limits loss to the last commits.
+- `EVENT_FLUSH_INTERVAL_MS` (100 ms) and the coordinator's progress/reconciliation/error
+  timers bound UI event and write frequency. Tune them together if a different balance
+  between latency and allocation rate is needed.
+- `move()` reorders visible queue entries (including not-yet-loaded posts) exactly; a post
+  that is already materialized may still start before a deferred post moved above it. That
+  window is bounded by the watermark (a few hundred images), not by the dataset size.
 
 ## Code map
 
 | Concern | File |
 | --- | --- |
-| Two-level queue, counters, events, reconciliation | `vripper-core/.../services/download/QueueManager.kt` |
-| Scheduler, materializer, start/stop | `vripper-core/.../services/download/DownloadService.kt` |
-| Write-behind persistence, cache loading, bulk finish | `vripper-core/.../services/DataAccessService.kt` |
+| Public download API adapter and candidate-selection rule | `vripper-core/.../services/download/DownloadService.kt` |
+| Single-owner queue, materializer, scheduling, workers, events, timers | `vripper-core/.../services/download/DownloadCoordinator.kt` |
+| Worker snapshot/reporter and download execution | `vripper-core/.../services/download/ImageDownloadRunnable.kt` |
+| Ordered persistence writer, dirty snapshots, barriers, bulk finish | `vripper-core/.../services/PersistenceWriter.kt` |
+| Narrow download-pipeline persistence contract | `vripper-core/.../services/DownloadPersistence.kt` |
+| Compatibility facade and dependency wiring | `vripper-core/.../services/DataAccessService.kt` |
+| Post creation, deletion/automation, artifact cleanup | `vripper-core/.../services/PostCreationService.kt`, `PostDeletionService.kt`, `PostArtifactCleaner.kt` |
+| Metadata, post actions, threads, subscriptions | `vripper-core/.../services/MetadataStore.kt`, `PostActionStore.kt`, `ThreadStore.kt`, `SubscriptionStore.kt` |
+| Transaction/IO and benchmark-metric plumbing | `vripper-core/.../services/DatabaseExecutor.kt` |
+| Keyed post lock and scoped endpoint gate | `vripper-core/.../services/KeyedLock.kt` |
+| Task template runner, immutable result, explicit factory | `vripper-core/.../services/TaskService.kt`, `tasks/TaskResult.kt`, `tasks/TaskFactory.kt` |
+| HTTP configuration snapshot and factory | `vripper-core/.../services/HttpClientFactory.kt`, `services/HTTPService.kt`, `services/RetryPolicyService.kt` |
+| Automation facade, state machine, processing/trigger pipelines, adapters | `vripper-core/.../services/PostActionService.kt`, `PostActionStateMachine.kt`, `PostProcessingPipeline.kt`, `TriggerPipeline.kt`, `PostActionAdapters.kt` |
+| Lifecycle mediator, ordered hooks and settings appliers | `vripper-core/.../listeners/AppLifecycle.kt`, `listeners/AppManager.kt`, `Module.kt` |
+| Sealed events and typed subscriptions | `vripper-core/.../event/Event.kt`, `event/EventBus.kt` |
+| Host strategy registry and injected host dependencies | `vripper-core/.../host/HostRegistry.kt`, `host/Host.kt` |
 | SQLite configuration | `vripper-core/.../utilities/DatabaseManager.kt` |
-| Benchmark CLI | `vripper-core/.../tools/BenchmarkDataset.kt` |
+| Benchmark CLI and scenarios | `vripper-core/.../tools/BenchmarkDataset.kt` |
 | Fake in-memory image host | `vripper-core/.../host/FakeHost.kt` |

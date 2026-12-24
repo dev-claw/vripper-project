@@ -7,18 +7,13 @@ import me.vripper.services.ThreadCacheService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.extractBaseUrl
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
-internal class ThreadRefreshTask : KoinComponent, ITask {
+internal class ThreadRefreshTask(
+    private val dataAccessService: DataAccessService,
+    private val threadCacheService: ThreadCacheService,
+    private val eventBus: EventBus,
+) : ITask {
     private val log by LoggerDelegate()
-    private val dataAccessService: DataAccessService by inject()
-    private val threadCacheService: ThreadCacheService by inject()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Refreshing thread library"
 
@@ -26,8 +21,7 @@ internal class ThreadRefreshTask : KoinComponent, ITask {
 
     override val description = "Refreshing thread metadata without queueing posts"
 
-    override suspend fun run() {
-        status = TaskStatus.RUNNING
+    override suspend fun run(): TaskResult {
         val updated = mutableListOf<Long>()
         val failed = mutableListOf<Pair<Long, String>>()
         try {
@@ -46,7 +40,7 @@ internal class ThreadRefreshTask : KoinComponent, ITask {
                         } else {
                             updated.add(thread.threadId)
                             if (thread.newestPostId > 0 && refresh.newestPostId > thread.newestPostId) {
-                                EventBus.publishEvent(
+                                eventBus.publishEvent(
                                     ThreadNewPostsEvent(
                                         threadId = thread.threadId,
                                         title = refresh.title.ifBlank { thread.title },
@@ -63,8 +57,8 @@ internal class ThreadRefreshTask : KoinComponent, ITask {
                     }
                 }
             }
-            status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
-            result = buildString {
+            val status = if (failed.isNotEmpty()) TaskStatus.WARNING else TaskStatus.SUCCESS
+            val result = buildString {
                 append("Refreshed ")
                 append(updated.size)
                 append(" thread(s), failed ")
@@ -77,10 +71,10 @@ internal class ThreadRefreshTask : KoinComponent, ITask {
                     }
                 }
             }
+            return TaskResult(status, result)
         } catch (e: Exception) {
-            result = e.message ?: "Error when refreshing threads"
-            status = TaskStatus.FAILURE
             log.error("Error when refreshing threads", e)
+            return TaskResult.failure(e.message ?: "Error when refreshing threads")
         }
     }
 }

@@ -1,5 +1,7 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.entities.ImageEntity
 import me.vripper.exception.HostException
 import me.vripper.model.HostName
@@ -14,11 +16,17 @@ import org.apache.hc.core5.http.io.entity.EntityUtils
 import org.apache.hc.core5.http.message.BasicNameValuePair
 
 
-internal class ImxHost : Host("imx", listOf("imx.to"), 8) {
+internal class ImxHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("imx", listOf("imx.to"), 8, httpServiceDependency, downloadSpeedServiceDependency) {
 
     private val log by LoggerDelegate()
 
     data class ImxLink(val pageUrl: String, val thumbUrl: String, val imageUrl: String)
+
+    override fun downloadInternal(context: ImageDownloadRunnable.Context): DownloadedImage =
+        downloadByHost(context)
 
     @Throws(HostException::class)
     override fun resolve(

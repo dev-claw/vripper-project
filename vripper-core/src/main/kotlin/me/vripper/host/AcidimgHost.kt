@@ -1,5 +1,7 @@
 package me.vripper.host
 
+import me.vripper.services.HTTPService
+import me.vripper.services.DownloadSpeedService
 import me.vripper.exception.HostException
 import me.vripper.exception.XpathException
 import me.vripper.services.download.ImageDownloadRunnable.Context
@@ -11,7 +13,10 @@ import org.apache.hc.client5.http.entity.UrlEncodedFormEntity
 import org.apache.hc.core5.http.message.BasicNameValuePair
 import org.w3c.dom.Node
 
-internal class AcidimgHost : Host("acidimg", listOf("acidimg.cc"), 0) {
+internal class AcidimgHost(
+    httpServiceDependency: HTTPService? = null,
+    downloadSpeedServiceDependency: DownloadSpeedService? = null,
+) : Host("acidimg", listOf("acidimg.cc"), 0, httpServiceDependency, downloadSpeedServiceDependency) {
     private val log by LoggerDelegate()
 
     @Throws(HostException::class)

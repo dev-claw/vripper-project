@@ -1,25 +1,20 @@
 package me.vripper.tasks
 
 import me.vripper.services.DataAccessService
+import me.vripper.services.PostMutationLock
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.PathUtils
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import kotlin.io.path.Path
 import kotlin.io.path.exists
 
 internal class RenameTask(
     override val postEntityId: Long,
     private val newName: String,
-) : KoinComponent, ITask {
+    private val dataAccessService: DataAccessService,
+    private val postMutationLock: PostMutationLock = PostMutationLock.shared,
+) : ITask {
     private val log by LoggerDelegate()
-    private val dataAccessService by inject<DataAccessService>()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Renaming post"
 
@@ -27,14 +22,11 @@ internal class RenameTask(
 
     override val description = "Renaming post #$postEntityId to \"$newName\""
 
-    override suspend fun run() {
-        status = TaskStatus.RUNNING
-        try {
-            synchronized(postEntityId.toString().intern()) {
+    override suspend fun run(): TaskResult {
+        return try {
+            postMutationLock.withLock(postEntityId) {
                 if (!dataAccessService.exists(postEntityId)) {
-                    status = TaskStatus.WARNING
-                    result = "Post #$postEntityId no longer exists"
-                    return
+                    return@withLock TaskResult.warning("Post #$postEntityId no longer exists")
                 }
                 dataAccessService.findPostByEntityId(postEntityId).let { post ->
                     LogContext.set(threadId = post.vgThreadId, postId = post.vgPostId)
@@ -53,13 +45,11 @@ internal class RenameTask(
                         LogContext.clear()
                     }
                 }
-                status = TaskStatus.SUCCESS
-                result = "Renamed post #$postEntityId to \"$newName\""
+                TaskResult.success("Renamed post #$postEntityId to \"$newName\"")
             }
         } catch (e: Exception) {
-            status = TaskStatus.FAILURE
-            result = "Failed to rename post #$postEntityId: ${e.message ?: e.toString()}"
             log.error("Failed to rename post #$postEntityId", e)
+            TaskResult.failure("Failed to rename post #$postEntityId: ${e.message ?: e.toString()}")
         }
     }
 }

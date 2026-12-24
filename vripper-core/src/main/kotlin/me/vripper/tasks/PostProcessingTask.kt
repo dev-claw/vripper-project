@@ -1,24 +1,18 @@
 package me.vripper.tasks
 
 import me.vripper.entities.PostEntity
+import me.vripper.entities.ProcessingState
 import me.vripper.services.DataAccessService
 import me.vripper.services.PostActionService
 import me.vripper.utilities.LogContext
 import me.vripper.utilities.LoggerDelegate
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 internal class PostProcessingTask(
     override val postEntityId: Long,
-) : KoinComponent, ITask {
+    private val dataAccessService: DataAccessService,
+    private val postActionService: PostActionService,
+) : ITask {
     private val log by LoggerDelegate()
-    private val dataAccessService by inject<DataAccessService>()
-    private val postActionService by inject<PostActionService>()
-    override var status = TaskStatus.WAITING
-        private set
-
-    override var result = ""
-        private set
 
     override val title = "Processing post"
 
@@ -26,32 +20,29 @@ internal class PostProcessingTask(
 
     override val description = "Compressing and processing post #$postEntityId"
 
-    override suspend fun run() {
-        status = TaskStatus.RUNNING
+    override suspend fun run(): TaskResult {
         var post: PostEntity? = null
-        try {
+        return try {
             if (!dataAccessService.exists(postEntityId)) {
-                status = TaskStatus.WARNING
-                result = "Post #$postEntityId no longer exists"
-                return
+                return TaskResult.warning("Post #$postEntityId no longer exists")
             }
             val currentPost = dataAccessService.findPostByEntityId(postEntityId)
             post = currentPost
             LogContext.with(threadId = currentPost.vgThreadId, postId = currentPost.vgPostId) {
                 postActionService.processPost(postEntityId)
                 val action = dataAccessService.findPostProcessingAction(postEntityId)
-                result = action?.lastError?.takeIf { it.isNotBlank() } ?: "Processed post #$postEntityId"
-                status = when (action?.processingState) {
-                    me.vripper.entities.ProcessingState.FAILED -> TaskStatus.FAILURE
+                val result = action?.lastError?.takeIf { it.isNotBlank() } ?: "Processed post #$postEntityId"
+                val status = when (action?.processingState) {
+                    ProcessingState.FAILED -> TaskStatus.FAILURE
                     else -> TaskStatus.SUCCESS
                 }
+                TaskResult(status, result)
             }
         } catch (e: Exception) {
             post?.let { LogContext.set(threadId = it.vgThreadId, postId = it.vgPostId) }
             try {
-                status = TaskStatus.FAILURE
-                result = "Post-processing failed for post #$postEntityId: ${e.message ?: e.toString()}"
                 log.error("Post-processing failed for post #$postEntityId", e)
+                TaskResult.failure("Post-processing failed for post #$postEntityId: ${e.message ?: e.toString()}")
             } finally {
                 LogContext.clear()
             }

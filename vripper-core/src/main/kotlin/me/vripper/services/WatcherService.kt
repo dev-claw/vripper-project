@@ -5,9 +5,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import me.vripper.model.ViperSettings
 import me.vripper.tasks.ITask
-import me.vripper.tasks.SubscriptionsTask
+import me.vripper.tasks.TaskCategory
+import me.vripper.tasks.TaskFactory
+import me.vripper.tasks.TaskResult
 import me.vripper.tasks.TaskStatus
-import me.vripper.tasks.ThreadRefreshTask
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
 import java.nio.file.AtomicMoveNotSupportedException
@@ -23,6 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class WatcherService(
     private val settingsService: SettingsService,
     private val taskService: TaskService,
+    private val taskFactory: TaskFactory,
     private val vgAuthService: VGAuthService,
 ) {
     private val log by LoggerDelegate()
@@ -93,24 +95,24 @@ internal class WatcherService(
         }
         val taskJobs = mutableListOf<Job>()
         try {
-            val tasks = watcherTasks(settings, vgAuthService.isAuthenticated())
+            val tasks = watcherTasks(settings, vgAuthService.isAuthenticated(), taskFactory)
             if (tasks.isEmpty()) {
                 return
             }
             val results = tasks.map { task ->
-                val job = taskService.submit(task)
+                val job = taskService.submitForResult(task)
                 taskJobs.add(job)
-                job.join()
-                task to task.status
+                val result = job.await()
+                task to result
             }
             val status = when {
-                results.any { it.second == TaskStatus.FAILURE } -> TaskStatus.FAILURE
-                results.any { it.second == TaskStatus.WARNING } -> TaskStatus.WARNING
+                results.any { it.second.status == TaskStatus.FAILURE } -> TaskStatus.FAILURE
+                results.any { it.second.status == TaskStatus.WARNING } -> TaskStatus.WARNING
                 else -> TaskStatus.SUCCESS
             }
             val error = results
-                .filter { it.second == TaskStatus.FAILURE || it.second == TaskStatus.WARNING }
-                .joinToString("; ") { it.first.result }
+                .filter { it.second.status == TaskStatus.FAILURE || it.second.status == TaskStatus.WARNING }
+                .joinToString("; ") { it.second.result }
                 .take(MAX_ERROR_LENGTH)
             currentState = currentState.copy(
                 lastCheckedEpochMs = System.currentTimeMillis(),
@@ -187,12 +189,22 @@ internal class WatcherService(
         private const val MAX_ERROR_LENGTH = 1_000
         private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-        internal fun watcherTasks(settings: ViperSettings, authenticated: Boolean): List<ITask> = buildList {
+        internal fun watcherTasks(
+            settings: ViperSettings,
+            authenticated: Boolean,
+            taskFactory: TaskFactory? = null,
+        ): List<ITask> = buildList {
             if (settings.watchSubscriptions && authenticated) {
-                add(SubscriptionsTask())
+                add(taskFactory?.subscriptions() ?: WatcherTaskDescriptor(
+                    title = "Refreshing subscriptions",
+                    description = "Refreshing subscribed threads",
+                ))
             }
             if (settings.watchThreads) {
-                add(ThreadRefreshTask())
+                add(taskFactory?.threadRefresh() ?: WatcherTaskDescriptor(
+                    title = "Refreshing thread library",
+                    description = "Refreshing thread metadata without queueing posts",
+                ))
             }
         }
 
@@ -215,6 +227,16 @@ internal class WatcherService(
             return (intervalMs * factor).coerceAtMost(MAX_BACKOFF_MILLIS)
         }
     }
+}
+
+private class WatcherTaskDescriptor(
+    override val title: String,
+    override val description: String,
+) : ITask {
+    override val category = TaskCategory.THREAD
+
+    override suspend fun run(): TaskResult =
+        TaskResult.failure("Watcher task requires a configured TaskFactory")
 }
 
 @Serializable
