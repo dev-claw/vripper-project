@@ -77,6 +77,8 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.sql.DriverManager
+import java.sql.Timestamp
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -338,6 +340,23 @@ class AppEndpointServiceTest {
         assertThrows(me.vripper.exception.ValidationException::class.java) {
             runBlocking { app.endpoint.saveSettings(invalid) }
         }
+        Unit
+    }
+
+    @Test
+    fun `saveSettings persists valid settings and initLogger is idempotent`() = runBlocking {
+        val downloadPath = Files.createDirectories(app.base.workDir.resolve("saved-downloads"))
+        val valid = Settings(
+            downloadSettings = me.vripper.model.DownloadSettings(downloadPath = downloadPath.toString()),
+            viperSettings = ViperSettings(requestLimit = 5),
+        )
+
+        app.endpoint.saveSettings(valid)
+        app.endpoint.initLogger()
+        app.endpoint.initLogger()
+
+        assertEquals(downloadPath.toString(), app.settingsService.settings.downloadSettings.downloadPath)
+        assertEquals(5, app.settingsService.settings.viperSettings.requestLimit)
     }
 
     @Test
@@ -389,6 +408,22 @@ class AppEndpointServiceTest {
     }
 
     @Test
+    fun `default endpoint arguments and selected restart cover public interface`() = runBlocking {
+        val endpoint: IPostCommandEndpoint = app.endpoint
+        endpoint.scanLinks("   ")
+        endpoint.restartAll()
+        endpoint.remove(emptyList())
+        endpoint.stopAll()
+        assertTrue(endpoint.clearCompleted().isEmpty())
+
+        val completed = app.base.savePost(vgPostId = 70, status = Status.FINISHED, done = 1)
+        endpoint.restartAll(listOf(completed.id))
+        assertEquals(Status.FINISHED, app.data.findPostByEntityId(completed.id).status)
+
+        MetadataService(app.taskFactory).fetchMetadata(completed)
+    }
+
+    @Test
     fun `restart stop remove and clear completed handle empty and selected posts`() = runBlocking {
         app.endpoint.restartAll(emptyList())
         app.endpoint.restartAll(listOf(999L))
@@ -435,6 +470,26 @@ class AppEndpointServiceTest {
         assertEquals("Post 55", result.single().title)
         assertEquals("imgbox (1)", result.single().hosts)
         assertEquals(listOf("https://thumbs.example/a.jpg"), result.single().previews)
+        assertTrue(feedQueries.single().contains("threadid=100") || feedQueries.single().contains("limit="))
+    }
+
+    @Test
+    fun `grab uses an existing thread and skips subscription lookup`() = runBlocking {
+        app.base.saveThread(
+            threadId = 100,
+            title = "Existing",
+            link = "https://vipergirls.to/threads/100",
+        )
+        app.base.saveSubscription(
+            threadId = 100,
+            title = "Existing sub",
+            link = "https://other.example/threads/100",
+        )
+
+        val result = app.endpoint.grab(100)
+
+        assertEquals(1, result.size)
+        assertEquals(55L, result.single().postId)
         assertTrue(feedQueries.single().contains("threadid=100") || feedQueries.single().contains("limit="))
     }
 
@@ -545,11 +600,165 @@ class AppEndpointServiceTest {
 
     @Test
     fun `dbMigration reports when old database is absent`() = runBlocking {
-        // The workspace used by tests has no legacy H2 database file; this exercises the
-        // graceful "nothing to do" branch without touching external resources.
+        cleanupLegacyH2()
         val result = app.endpoint.dbMigration()
-        assertTrue(result == "Old database not found, nothing to do" || result.startsWith("Nothing to do") ||
-            result.startsWith("Successfully imported"))
+        assertEquals("Old database not found, nothing to do", result)
+    }
+
+    @Test
+    fun `dbMigration imports legacy posts images metadata and threads idempotently`() = runBlocking {
+        cleanupLegacyH2()
+        try {
+            createLegacyH2()
+            val first = app.endpoint.dbMigration()
+            assertEquals("Successfully imported 1 posts and 1 threads", first)
+
+            val imported = app.endpoint.findAllPosts().single()
+            assertEquals(1001L, imported.postId)
+            assertEquals(501L, imported.threadId)
+            assertEquals("Legacy Post", imported.postTitle)
+            assertEquals("Legacy Thread", imported.threadTitle)
+            assertEquals("Forum", imported.forum)
+            assertEquals("https://vipergirls.to/threads/501?p=1001", imported.url)
+            assertEquals("token", imported.token)
+            assertEquals(setOf("imgbox", "pixhost"), imported.hosts)
+            assertEquals("legacy-dir", imported.downloadDirectory)
+            assertEquals("legacy-folder", imported.folderName)
+            assertEquals(Status.STOPPED, imported.status)
+            assertEquals(2, imported.done)
+            assertEquals(3, imported.total)
+            assertEquals(1024L, imported.size)
+            assertEquals(512L, imported.downloaded)
+
+            val image = app.endpoint.findImagesByPostEntityId(imported.id).single()
+            assertEquals("https://cdn.example/legacy.jpg", image.url)
+            assertEquals("https://cdn.example/legacy-thumb.jpg", image.thumbUrl)
+            assertEquals(2.toByte(), image.host)
+            assertEquals(0, image.index)
+            assertEquals(Status.FINISHED, image.status)
+            assertEquals(1024L, image.size)
+            assertEquals(1024L, image.downloaded)
+            assertEquals("legacy.jpg", image.filename)
+
+            val metadata = app.data.findMetadataByPostEntityId(imported.id).orElseThrow()
+            assertEquals(listOf("Legacy Name"), metadata.data.resolvedNames)
+            assertEquals(listOf(CustomField("cf", "v")), metadata.data.customFields)
+
+            val thread = app.endpoint.findAllThreads().single()
+            assertEquals(501L, thread.threadId)
+            assertEquals("Legacy Thread", thread.title)
+            assertEquals("https://vipergirls.to/threads/501", thread.link)
+            assertEquals(7, thread.total)
+
+            assertEquals("Nothing to do, everything was imported", app.endpoint.dbMigration())
+            assertEquals(1, app.endpoint.findAllPosts().size)
+            assertEquals(1, app.endpoint.findAllThreads().size)
+        } finally {
+            cleanupLegacyH2()
+        }
+    }
+
+    private fun legacyH2Url(ifExists: Boolean): String {
+        val suffix = if (ifExists) ";IFEXISTS=TRUE" else ""
+        return "jdbc:h2:file:${ApplicationProperties.VRIPPER_DIR}/vripper;DB_CLOSE_DELAY=-1$suffix"
+    }
+
+    private fun cleanupLegacyH2() {
+        runCatching {
+            DriverManager.getConnection(legacyH2Url(ifExists = false)).use { connection ->
+                connection.createStatement().use { it.execute("DROP ALL OBJECTS") }
+                connection.createStatement().use { it.execute("SHUTDOWN") }
+            }
+        }
+        listOf("vripper.mv.db", "vripper.trace.db", "vripper.lock.db").forEach { name ->
+            runCatching { Files.deleteIfExists(ApplicationProperties.VRIPPER_DIR.resolve(name)) }
+        }
+    }
+
+    private fun createLegacyH2() {
+        DriverManager.getConnection(legacyH2Url(ifExists = false)).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    CREATE TABLE post (
+                        DONE INT, HOSTS VARCHAR, OUTPUT_PATH VARCHAR, POST_ID BIGINT, STATUS VARCHAR,
+                        THREAD_ID BIGINT, POST_TITLE VARCHAR, THREAD_TITLE VARCHAR, FORUM VARCHAR,
+                        TOTAL INT, SIZE BIGINT, DOWNLOADED BIGINT, URL VARCHAR, TOKEN VARCHAR,
+                        ADDED_AT TIMESTAMP, FOLDER_NAME VARCHAR
+                    )
+                    """.trimIndent()
+                )
+                statement.execute(
+                    """
+                    CREATE TABLE image (
+                        POST_ID BIGINT, DOWNLOADED BIGINT, HOST TINYINT, "INDEX" INT, STATUS VARCHAR,
+                        SIZE BIGINT, URL VARCHAR, THUMB_URL VARCHAR, FILENAME VARCHAR
+                    )
+                    """.trimIndent()
+                )
+                statement.execute("CREATE TABLE metadata (POST_ID BIGINT, DATA CLOB)")
+                statement.execute("CREATE TABLE thread (TOTAL INT, URL VARCHAR, THREAD_ID BIGINT, TITLE VARCHAR)")
+            }
+            connection.prepareStatement(
+                """
+                INSERT INTO post (DONE, HOSTS, OUTPUT_PATH, POST_ID, STATUS, THREAD_ID, POST_TITLE,
+                    THREAD_TITLE, FORUM, TOTAL, SIZE, DOWNLOADED, URL, TOKEN, ADDED_AT, FOLDER_NAME)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent()
+            ).use { statement ->
+                statement.setInt(1, 2)
+                statement.setString(2, "imgbox;pixhost;")
+                statement.setString(3, "legacy-dir")
+                statement.setLong(4, 1001L)
+                statement.setString(5, "STOPPED")
+                statement.setLong(6, 501L)
+                statement.setString(7, "Legacy Post")
+                statement.setString(8, "Legacy Thread")
+                statement.setString(9, "Forum")
+                statement.setInt(10, 3)
+                statement.setLong(11, 1024L)
+                statement.setLong(12, 512L)
+                statement.setString(13, "https://vipergirls.to/threads/501?p=1001")
+                statement.setString(14, "token")
+                statement.setTimestamp(15, Timestamp.valueOf(LocalDateTime.of(2024, 1, 2, 3, 4, 5)))
+                statement.setString(16, "legacy-folder")
+                statement.executeUpdate()
+            }
+            connection.prepareStatement(
+                """
+                INSERT INTO image (POST_ID, DOWNLOADED, HOST, "INDEX", STATUS, SIZE, URL, THUMB_URL, FILENAME)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent()
+            ).use { statement ->
+                statement.setLong(1, 1001L)
+                statement.setLong(2, 1024L)
+                statement.setByte(3, 2)
+                statement.setInt(4, 0)
+                statement.setString(5, "FINISHED")
+                statement.setLong(6, 1024L)
+                statement.setString(7, "https://cdn.example/legacy.jpg")
+                statement.setString(8, "https://cdn.example/legacy-thumb.jpg")
+                statement.setString(9, "legacy.jpg")
+                statement.executeUpdate()
+            }
+            connection.prepareStatement("INSERT INTO metadata (POST_ID, DATA) VALUES (?, ?)").use { statement ->
+                statement.setLong(1, 1001L)
+                statement.setString(
+                    2,
+                    """{"resolvedNames":["Legacy Name"],"customFields":[{"name":"cf","value":"v"}]}"""
+                )
+                statement.executeUpdate()
+            }
+            connection.prepareStatement(
+                "INSERT INTO thread (TOTAL, URL, THREAD_ID, TITLE) VALUES (?, ?, ?, ?)"
+            ).use { statement ->
+                statement.setInt(1, 7)
+                statement.setString(2, "https://vipergirls.to/threads/501")
+                statement.setLong(3, 501L)
+                statement.setString(4, "Legacy Thread")
+                statement.executeUpdate()
+            }
+        }
     }
 
     private companion object {

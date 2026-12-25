@@ -189,6 +189,12 @@ internal class FullServiceTestFixture : AutoCloseable {
         return dataAccessService.findThreadByThreadId(threadId).orElseThrow()
     }
 
+    fun executeSql(sql: String) {
+        transaction(database) {
+            exec(sql)
+        }
+    }
+
     fun saveSubscription(
         threadId: Long = 100,
         title: String = "Subscription",

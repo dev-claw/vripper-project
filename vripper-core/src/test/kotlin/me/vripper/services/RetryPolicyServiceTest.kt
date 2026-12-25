@@ -11,6 +11,21 @@ import java.time.Duration
 class RetryPolicyServiceTest {
 
     @Test
+    fun `exposes coerced max attempts and immutable snapshots`() {
+        val service = RetryPolicyService(0)
+        assertEquals(1, service.maxAttempts)
+        assertEquals(1, service.snapshot().maxAttempts)
+
+        service.configure(4)
+        val snapshot = service.snapshot()
+        service.configure(2)
+
+        assertEquals(4, snapshot.maxAttempts)
+        assertEquals(2, service.maxAttempts)
+        assertEquals(2, service.snapshot().maxAttempts)
+    }
+
+    @Test
     fun `returns result when a retry succeeds`() {
         val service = RetryPolicyService().apply { maxAttempts = 3 }
         var attempts = 0

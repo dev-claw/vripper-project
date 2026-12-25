@@ -9,16 +9,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import me.vripper.entities.ActionState
+import me.vripper.entities.PostActionEntity
+import me.vripper.entities.PostActionType
 import me.vripper.event.EventBus
 import me.vripper.event.ThreadNewPostsEvent
+import me.vripper.model.AutomationSettings
 import me.vripper.model.DownloadSettings
 import me.vripper.model.PostIdentifier
 import me.vripper.model.ThreadIdentifier
+import me.vripper.model.TriggerAction
 import me.vripper.services.FullServiceTestFixture
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.SettingsService
 import me.vripper.services.WiredAppFixture
 import me.vripper.utilities.PathUtils
+import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -102,6 +108,11 @@ class VgTasksTest {
         app.taskFactory.threadLookup(identifiers.toList(), app.settingsService.settings)
 
     // ------------------------------------------------------------------------
+    @Test
+    fun `task result default constructor argument is empty`() {
+        assertEquals("", me.vripper.tasks.TaskResult(me.vripper.tasks.TaskStatus.SUCCESS).result)
+    }
+
     // ScanLinksTask
     // ------------------------------------------------------------------------
 
@@ -145,6 +156,18 @@ class VgTasksTest {
         assertTrue(result.result.contains("https://vipergirls.to/threads/abc"))
 
         awaitTask { it.taskCategory == TaskCategory.THREAD && it.description == "Loading 1 thread(s)" }
+        Unit
+    }
+
+    @Test
+    fun `scan links reports unexpected parsing failures`() = runBlocking {
+        val result = app.taskFactory.scanLinks(
+            "https://vipergirls.to/threads/999999999999999999999999999999",
+            IPostCommandEndpoint.ScanOrigin.PASTED,
+        ).run()
+
+        assertEquals(TaskStatus.FAILURE, result.status)
+        assertTrue(result.result.contains("For input string"))
     }
 
     @Test
@@ -163,6 +186,7 @@ class VgTasksTest {
         assertEquals("Found 1 thread(s) and 1 post(s)", result.result)
         awaitTask { it.taskCategory == TaskCategory.THREAD }
         awaitTask { it.taskCategory == TaskCategory.QUEUE }
+        Unit
     }
 
     // ------------------------------------------------------------------------
@@ -244,6 +268,31 @@ class VgTasksTest {
         assertTrue(result.result.startsWith("Processed 0 of 2 URL(s) - Added: 0, Already loaded: 1, Failed: 1"))
         assertTrue(result.result.contains("Already loaded: #55"))
         assertTrue(result.result.contains("  - #999: Unable to load"))
+    }
+
+    @Test
+    fun `queue items reports empty input and database failures`() = runBlocking {
+        val empty = app.taskFactory.queueItems(emptyList()).run()
+        assertEquals(TaskStatus.WARNING, empty.status)
+        assertTrue(empty.result.endsWith("No posts matched the requested URLs"))
+
+        feedResponder = { POST_XML }
+        app.base.executeSql(
+            "CREATE TRIGGER fail_post_insert BEFORE INSERT ON POST BEGIN SELECT RAISE(ABORT, 'post insert boom'); END"
+        )
+        val insertFailure = app.taskFactory.queueItems(
+            listOf(PostIdentifier("https://vipergirls.to", 100, 55))
+        ).run()
+        assertEquals(TaskStatus.FAILURE, insertFailure.status)
+        assertTrue(insertFailure.result.startsWith("Failed to save 1 of 1 post(s):"))
+        assertTrue(insertFailure.result.contains("post insert boom"))
+
+        app.base.executeSql("DROP TABLE POST")
+        val outerFailure = app.taskFactory.queueItems(
+            listOf(PostIdentifier("https://vipergirls.to", 100, 55))
+        ).run()
+        assertEquals(TaskStatus.FAILURE, outerFailure.status)
+        assertTrue(outerFailure.result.contains("POST"))
     }
 
     @Test
@@ -370,6 +419,69 @@ class VgTasksTest {
         val failure = app.taskFactory.subscriptions().run()
         assertEquals(TaskStatus.FAILURE, failure.status)
         assertTrue(failure.result.isNotBlank())
+    }
+
+    @Test
+    fun `subscriptions task falls back to existing title and skips event without previous post id`() = runBlocking {
+        val existing = app.base.saveSubscription(
+            threadId = 8,
+            title = "Keep Title",
+            link = "https://vipergirls.to/threads/8",
+            newestPostId = 0,
+            total = 2,
+            replyCount = 1,
+        )
+        feedResponder = {
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><images>" +
+                "<subscriptions count=\"1\">" +
+                "<thread id=\"8\" title=\"\" lastpostid=\"80\" replycount=\"5\" forum=\"Forum\" forumid=\"7\" />" +
+                "</subscriptions><api version=\"2\" features=\"subscriptions\" /></images>"
+        }
+        val noEvent = app.taskFactory.subscriptions().run()
+        assertEquals(TaskStatus.SUCCESS, noEvent.status)
+        val updated = app.endpoint.findAllSubscriptions().single()
+        assertEquals(existing.id, updated.id)
+        assertEquals("", updated.title)
+        assertEquals(80, updated.newestPostId)
+
+        app.data.updateSubscription(updated.copy(title = "Keep Title", newestPostId = 50))
+        val eventDeferred = CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(2_000) { EventBus.subscribe<ThreadNewPostsEvent>().first() }
+        }
+        val result = app.taskFactory.subscriptions().run()
+        assertEquals(TaskStatus.SUCCESS, result.status)
+        val event = eventDeferred.await()
+        assertEquals(8L, event.threadId)
+        assertEquals("Keep Title", event.title)
+    }
+
+    @Test
+    fun `subscriptions task reports per thread write and delete failures`() = runBlocking {
+        app.base.saveSubscription(threadId = 9, title = "Stale")
+        app.base.executeSql(
+            "CREATE TRIGGER fail_sub_insert BEFORE INSERT ON SUBSCRIPTION BEGIN SELECT RAISE(ABORT, 'insert boom'); END"
+        )
+        feedResponder = { SUBSCRIPTIONS_XML }
+        val writeFailure = app.taskFactory.subscriptions().run()
+        assertEquals(TaskStatus.WARNING, writeFailure.status)
+        assertTrue(writeFailure.result.contains("Failed:"))
+        assertTrue(writeFailure.result.contains("thread #7:"))
+        assertTrue(writeFailure.result.contains("insert boom"))
+
+        app.base.executeSql("DROP TRIGGER fail_sub_insert")
+        app.base.saveSubscription(threadId = 9, title = "Stale")
+        app.base.executeSql(
+            "CREATE TRIGGER fail_sub_delete BEFORE DELETE ON SUBSCRIPTION BEGIN SELECT RAISE(ABORT, 'delete boom'); END"
+        )
+        feedResponder = {
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><images>" +
+                "<subscriptions count=\"0\"></subscriptions>" +
+                "<api version=\"2\" features=\"subscriptions\" /></images>"
+        }
+        val deleteFailure = app.taskFactory.subscriptions().run()
+        assertEquals(TaskStatus.WARNING, deleteFailure.status)
+        assertTrue(deleteFailure.result.contains("thread #9:"))
+        assertTrue(deleteFailure.result.contains("delete boom"))
     }
 
     // ------------------------------------------------------------------------
@@ -611,6 +723,17 @@ class VgTasksTest {
     // ------------------------------------------------------------------------
 
     @Test
+    fun `rename task works with the shared default mutation lock`() = runBlocking {
+        val post = app.base.savePost(vgPostId = 4, folderName = "old")
+        val task = RenameTask(post.id, "fresh", app.data)
+
+        val result = task.run()
+
+        assertEquals(TaskStatus.SUCCESS, result.status)
+        assertEquals("fresh", app.data.findPostByEntityId(post.id).folderName)
+    }
+
+    @Test
     fun `rename task warns when post is missing`() = runBlocking {
         val result = app.taskFactory.rename(999, "New").run()
         assertEquals(TaskStatus.WARNING, result.status)
@@ -666,6 +789,21 @@ class VgTasksTest {
     }
 
     // ------------------------------------------------------------------------
+    // LeaveThanksTask factory
+    // ------------------------------------------------------------------------
+
+    @Test
+    fun `leave thanks factory creates a task that skips unauthenticated posts`() = runBlocking {
+        val post = app.base.savePost(vgPostId = 77)
+        val task = app.taskFactory.leaveThanks(post, false, HttpClientContext.create())
+
+        assertEquals("Thanking post #77", task.description)
+        val result = task.run()
+        assertEquals(TaskStatus.WARNING, result.status)
+        assertEquals("Skipped: not authenticated with ViperGirls", result.result)
+    }
+
+    // ------------------------------------------------------------------------
     // PostActionTask / PostProcessingTask
     // ------------------------------------------------------------------------
 
@@ -718,6 +856,85 @@ class VgTasksTest {
         assertEquals(TaskStatus.SUCCESS, result.status)
     }
 
+    @Test
+    fun `post action task reports execution failure review warning and errors`() = runBlocking {
+        val settings = app.settingsService.settings
+        app.settingsService.settings = settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.WEBHOOK,
+                webhookUrl = "http://[bad",
+                webhookPayload = "{}",
+            ),
+        )
+        val post = app.base.savePost(vgPostId = 12, status = me.vripper.entities.Status.FINISHED, done = 1)
+        val action = PostActionEntity(
+            postIdRef = post.id,
+            type = PostActionType.TRIGGER,
+            action = TriggerAction.WEBHOOK,
+            state = ActionState.READY,
+        )
+        val savedAction = app.data.savePostAction(action)
+
+        val failed = app.taskFactory.postAction(post.id, app.postActionService).run()
+        assertEquals(TaskStatus.FAILURE, failed.status)
+        assertTrue(failed.result.isNotBlank())
+        assertEquals(ActionState.FAILED, app.data.findPostAction(post.id)!!.state)
+
+        app.data.updatePostAction(
+            savedAction.copy(state = ActionState.READY, lastError = "", missingFields = emptyList())
+        )
+        app.settingsService.settings = app.settingsService.settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.WEBHOOK,
+                webhookUrl = "http://127.0.0.1:1/hook",
+                webhookPayload = "{}",
+                requiredCustomFields = listOf("missing-field"),
+            ),
+        )
+        val review = app.taskFactory.postAction(post.id, app.postActionService).run()
+        assertEquals(TaskStatus.WARNING, review.status)
+        assertTrue(review.result.contains("Automation completed for post #${post.id}"))
+        assertEquals(ActionState.AWAITING_REVIEW, app.data.findPostAction(post.id)!!.state)
+
+        app.base.executeSql("DROP TABLE POST_ACTION")
+        val error = app.taskFactory.postAction(post.id, app.postActionService).run()
+        assertEquals(TaskStatus.FAILURE, error.status)
+        assertTrue(error.result.startsWith("Automation failed for post #${post.id}:"))
+    }
+
+    @Test
+    fun `post processing task reports failed state and processing errors`() = runBlocking {
+        val settings = app.settingsService.settings
+        app.settingsService.settings = settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                compress = true,
+                action = TriggerAction.MOVE,
+                moveDestination = app.base.workDir.resolve("moved").toString(),
+            ),
+        )
+        val stopped = app.base.savePost(vgPostId = 13, status = me.vripper.entities.Status.STOPPED)
+        app.data.savePostAction(
+            me.vripper.entities.PostActionEntity(
+                postIdRef = stopped.id,
+                type = PostActionType.POST_PROCESSING,
+                processingAction = me.vripper.entities.PostProcessingAction.COMPRESS,
+                processingState = me.vripper.entities.ProcessingState.FAILED,
+                lastError = "processing boom",
+            )
+        )
+        val reportedFailure = app.taskFactory.postProcessing(stopped.id, app.postActionService).run()
+        assertEquals(TaskStatus.FAILURE, reportedFailure.status)
+        assertEquals("processing boom", reportedFailure.result)
+
+        val finished = app.base.savePost(vgPostId = 14, status = me.vripper.entities.Status.FINISHED, done = 1)
+        val error = app.taskFactory.postProcessing(finished.id, app.postActionService).run()
+        assertEquals(TaskStatus.FAILURE, error.status)
+        assertTrue(error.result.startsWith("Post-processing failed for post #${finished.id}:"))
+    }
+
     // ------------------------------------------------------------------------
     // FetchMetadataTask
     // ------------------------------------------------------------------------
@@ -763,6 +980,36 @@ class VgTasksTest {
         assertEquals("Fetched metadata for post #55: 2 title(s)", result.result)
         val metadata = app.data.findMetadataByPostEntityId(post.id).orElseThrow()
         assertEquals(listOf("Title One", "Title Two"), metadata.data.resolvedNames)
+    }
+
+    @Test
+    fun `task factory runs tasks for result and schedules metadata when enabled`() = runBlocking {
+        val posted = app.taskFactory.submitForResult(
+            app.taskFactory.scanLinks(" ", IPostCommandEndpoint.ScanOrigin.GENERIC)
+        ).await()
+        assertEquals(TaskStatus.WARNING, posted.status)
+
+        val post = app.base.savePost(
+            vgPostId = 59,
+            vgThreadId = 100,
+            url = "http://127.0.0.1:${server.address.port}/threads/100?p=59",
+        )
+        val settings = app.settingsService.settings
+        app.settingsService.settings = settings.copy(
+            viperSettings = settings.viperSettings.copy(fetchMetadata = true),
+        )
+        pageResponder = {
+            200 to """
+                <html><body>
+                    <div id="post_message_59"><div>Title One</div></div>
+                </body></html>
+            """.trimIndent()
+        }
+
+        app.taskFactory.scheduleMetadataFetch(post)
+
+        awaitTask { it.taskCategory == TaskCategory.METADATA && it.description == "Fetching metadata for post #59" }
+        assertEquals(listOf("Title One"), app.data.findMetadataByPostEntityId(post.id).orElseThrow().data.resolvedNames)
     }
 
     @Test

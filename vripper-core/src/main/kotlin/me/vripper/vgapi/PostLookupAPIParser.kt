@@ -23,7 +23,7 @@ internal class PostLookupAPIParser(
     private val log by LoggerDelegate()
 
     @Throws(PostParseException::class)
-    fun parse(): ThreadItem? = LogContext.withMdc(threadId = threadId, postId = postId) {
+    fun parse(): ThreadItem = LogContext.withMdc(threadId = threadId, postId = postId) {
         log.debug("Parsing post $postId")
         val parameters = mapOf("postid" to postId.toString())
         taskService.increment()

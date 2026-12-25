@@ -166,11 +166,6 @@ private class DeferredTrigger(private val delayNanos: Long) {
         return run
     }
 
-    fun clearSchedule() {
-        scheduled = false
-        dueAtNanos = 0L
-    }
-
     fun cancel() {
         requested = false
         scheduled = false
@@ -209,11 +204,11 @@ internal class DownloadCoordinator(
         const val PENDING_HIGH_WATERMARK_IMAGES = 1_000
         const val PENDING_HIGH_WATERMARK_POSTS = 1_000
         const val POST_UPDATE_CHUNK_SIZE = 500
-        val PROGRESS_REPORT_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(100L)
-        val RECONCILE_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(250L)
-        val ERROR_COUNT_REFRESH_NANOS = TimeUnit.MILLISECONDS.toNanos(250L)
-        val MATERIALIZATION_RETRY_NANOS = TimeUnit.SECONDS.toNanos(1L)
-        val STOP_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(30L)
+        const val PROGRESS_REPORT_INTERVAL_NANOS = 100_000_000L
+        const val RECONCILE_INTERVAL_NANOS = 250_000_000L
+        const val ERROR_COUNT_REFRESH_NANOS = 250_000_000L
+        const val MATERIALIZATION_RETRY_NANOS = 1_000_000_000L
+        const val STOP_TIMEOUT_NANOS = 30_000_000_000L
     }
 
     private val mailbox = LinkedBlockingQueue<CoordinatorCommand>()
@@ -399,7 +394,7 @@ internal class DownloadCoordinator(
         return call { queueStateInternal(includeRanks) }
     }
 
-    internal fun awaitPostStatusReconciliation(timeoutMs: Long = 5_000L) {
+    internal fun awaitPostStatusReconciliation(timeoutMs: Long) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (reconciliation.requested || reconciliation.scheduled || reconciliationRunning) {
             if (System.currentTimeMillis() >= deadline) {
@@ -1327,7 +1322,7 @@ internal class DownloadCoordinator(
     // Events, reconciliation and timers
     // ---------------------------------------------------------------------------------
 
-    private fun reportQueueStateInternal(includeRanks: Boolean = true) {
+    private fun reportQueueStateInternal(includeRanks: Boolean) {
         val state = queueStateInternal(includeRanks)
         log.debug(
             "[{}] Publishing event: QueueStateEvent(running={}, remaining={})",
@@ -1411,7 +1406,7 @@ internal class DownloadCoordinator(
             if (reconciliation.requested) {
                 runReconciliationNow()
             } else {
-                reconciliation.clearSchedule()
+                reconciliation.cancel()
             }
         }
         if (errorRefresh.takeIfDue(now)) {

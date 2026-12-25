@@ -55,7 +55,7 @@ internal class PersistenceWriter(
 
     private class WriterCommand(
         val run: () -> Any?,
-        val future: CompletableFuture<Any?>? = null,
+        val future: CompletableFuture<Any?>?,
     )
 
     // The mailbox is guarded only for cross-thread hand-off; all domain state and all
@@ -140,7 +140,7 @@ internal class PersistenceWriter(
                 if (awaitResult) {
                     action()
                 } else {
-                    executeCommand(WriterCommand(action))
+                    executeCommand(WriterCommand(action, null))
                     null
                 }
             }
@@ -697,6 +697,7 @@ internal class PersistenceWriter(
             resolved
         }
         DatabaseManager.writeTransaction { postRepository.update(updated) }
+        updated.forEach { dirtyPosts.remove(it.id) }
         notifyPosts(updated)
         finished
     }

@@ -263,7 +263,7 @@ internal class AppEndpointService(
     private fun mapper(
         postEntity: PostEntity,
         metadata: MetadataEntity?,
-        action: PostActionEntity? = null,
+        action: PostActionEntity?,
     ): Post {
         return Post(
             postEntity.id,

@@ -182,7 +182,7 @@ class MenuBarView : View() {
                             return@action
                         }
 
-                        val latestVersion = ApplicationProperties.latestVersion()
+                        val latestVersion = ApplicationProperties.latestVersion(ApplicationProperties.RELEASE_URL)
                         val currentVersion = ApplicationProperties.VERSION
                         if (latestVersion == null) {
                             information(

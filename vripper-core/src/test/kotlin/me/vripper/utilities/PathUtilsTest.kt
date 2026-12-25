@@ -1,10 +1,13 @@
 package me.vripper.utilities
 
 import me.vripper.entities.ImageEntity
+import me.vripper.exception.RenameException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -114,6 +117,81 @@ class PathUtilsTest {
         PathUtils.rename(listOf(image("image.jpg")), downloadDirectory.toString(), "gallery", "gallery")
 
         assertEquals("image", Files.readString(oldDirectory.resolve("image.jpg")))
+    }
+
+    @Test
+    fun `rename moves listed files and keeps a non-empty source directory`(@TempDir tempDir: Path) {
+        val downloadDirectory = Files.createDirectories(tempDir.resolve("downloads"))
+        val oldDirectory = Files.createDirectories(downloadDirectory.resolve("gallery"))
+        Files.writeString(oldDirectory.resolve("image.jpg"), "image")
+        Files.writeString(oldDirectory.resolve("notes.txt"), "keep")
+
+        PathUtils.rename(
+            listOf(image("image.jpg"), image("")),
+            downloadDirectory.toString(),
+            "gallery",
+            "new-gallery",
+        )
+
+        assertTrue(Files.exists(oldDirectory.resolve("notes.txt")))
+        assertFalse(Files.exists(oldDirectory.resolve("image.jpg")))
+        assertEquals("image", Files.readString(downloadDirectory.resolve("new-gallery").resolve("image.jpg")))
+    }
+
+    @Test
+    fun `rename rolls back and reports failure when case-only rename fails`(@TempDir tempDir: Path) {
+        val downloadDirectory = Files.createDirectories(tempDir.resolve("downloads"))
+        val oldDirectory = Files.createDirectories(downloadDirectory.resolve("gallery"))
+        Files.writeString(oldDirectory.resolve("image.jpg"), "image")
+        val alias = downloadDirectory.resolve("Gallery")
+        val symlinkCreated = runCatching { Files.createSymbolicLink(alias, oldDirectory.fileName) }.isSuccess
+        assumeTrue(symlinkCreated, "Symbolic links are not available on this platform")
+
+        val error = assertThrows(RenameException::class.java) {
+            PathUtils.rename(listOf(image("image.jpg")), downloadDirectory.toString(), "gallery", "Gallery")
+        }
+
+        assertTrue(error.message!!.contains("Failed to rename"))
+        assertTrue(Files.exists(oldDirectory.resolve("image.jpg")))
+    }
+
+    @Test
+    fun `rename keeps the old directory when deleting the empty source fails`(@TempDir tempDir: Path) {
+        val downloadDirectory = Files.createDirectories(tempDir.resolve("downloads"))
+        val oldDirectory = Files.createDirectories(downloadDirectory.resolve("gallery"))
+        val newDirectory = Files.createDirectories(downloadDirectory.resolve("new-gallery"))
+        Files.writeString(oldDirectory.resolve("image.jpg"), "image")
+        val posix = runCatching {
+            Files.setPosixFilePermissions(
+                downloadDirectory,
+                java.nio.file.attribute.PosixFilePermissions.fromString("r-xr-xr-x"),
+            )
+        }.isSuccess
+        assumeTrue(posix, "POSIX permissions are required")
+        assumeFalse(Files.isWritable(downloadDirectory), "Permissions are not enforced for this user")
+        try {
+            PathUtils.rename(listOf(image("image.jpg")), downloadDirectory.toString(), "gallery", "new-gallery")
+        } finally {
+            Files.setPosixFilePermissions(
+                downloadDirectory,
+                java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"),
+            )
+        }
+
+        assertTrue(Files.isDirectory(oldDirectory))
+        assertFalse(Files.exists(oldDirectory.resolve("image.jpg")))
+        assertEquals("image", Files.readString(newDirectory.resolve("image.jpg")))
+    }
+
+    @Test
+    fun `rename reports failure when the source directory is missing`(@TempDir tempDir: Path) {
+        val downloadDirectory = Files.createDirectories(tempDir.resolve("downloads"))
+
+        val error = assertThrows(RenameException::class.java) {
+            PathUtils.rename(emptyList(), downloadDirectory.toString(), "Gallery", "gallery")
+        }
+
+        assertTrue(error.message!!.contains("Failed to rename"))
     }
 
     private fun image(filename: String) = ImageEntity(

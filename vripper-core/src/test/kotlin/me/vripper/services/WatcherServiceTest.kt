@@ -1,6 +1,8 @@
 package me.vripper.services
 
+import kotlinx.coroutines.runBlocking
 import me.vripper.model.ViperSettings
+import me.vripper.tasks.TaskStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -40,6 +42,21 @@ class WatcherServiceTest {
         )
 
         assertFalse(WatcherService.hasRunnableWatcherTasks(ViperSettings(), authenticated = true))
+    }
+
+    @Test
+    fun `descriptor tasks fail clearly without a task factory`() = runBlocking {
+        val tasks = WatcherService.watcherTasks(
+            ViperSettings(watchThreads = true, watchSubscriptions = true),
+            authenticated = true,
+            taskFactory = null,
+        )
+        assertEquals(2, tasks.size)
+        tasks.forEach { task ->
+            val result = task.run()
+            assertEquals(TaskStatus.FAILURE, result.status)
+            assertTrue(result.result.contains("requires a configured TaskFactory"))
+        }
     }
 
     @Test

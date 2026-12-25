@@ -21,11 +21,14 @@ import java.io.FileWriter
 import java.nio.file.*
 import kotlin.io.path.readText
 
-class SettingsService(private val eventBus: EventBus) {
+class SettingsService(
+    private val eventBus: EventBus,
+    configDir: Path = VRIPPER_DIR,
+) {
 
     private val log by LoggerDelegate()
-    private val configPath = VRIPPER_DIR.resolve("config.json")
-    private val customProxiesPath = VRIPPER_DIR.resolve("proxies.json")
+    private val configPath = configDir.resolve("config.json")
+    private val customProxiesPath = configDir.resolve("proxies.json")
     private val proxies: MutableSet<String> = HashSet()
 
     private val json = Json {

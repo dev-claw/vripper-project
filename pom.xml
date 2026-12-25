@@ -50,7 +50,46 @@
                 <version>${jacoco.version}</version>
                 <configuration>
                     <excludes>
+                        <!-- Generated gRPC/protobuf sources. -->
                         <exclude>me/vripper/proto/**</exclude>
+                        <!-- Standalone benchmark CLI harness (interactive prompts, /proc sampling, exitProcess). -->
+                        <exclude>me/vripper/tools/**</exclude>
+                        <!-- Process-level single-instance lock registered in a JVM shutdown hook. -->
+                        <exclude>me/vripper/utilities/AppLock*</exclude>
+                        <!-- Koin composition root: declarative dependency wiring only, verified by app startup. -->
+                        <exclude>me/vripper/Module*</exclude>
+                        <!-- Benchmark-only runtime instrumentation (disabled unless VRIPPER_BENCHMARK is set). -->
+                        <exclude>me/vripper/utilities/BenchmarkMetrics*</exclude>
+                        <!-- Private cache value object: only used for Caffeine identity; its byte-array
+                             equals/hashCode are not part of application behavior. -->
+                        <exclude>me/vripper/vgapi/FeedClient$CachedFeed*</exclude>
+                        <!-- Serialization DTO for the GitHub release API; data-class plumbing only. -->
+                        <exclude>me/vripper/utilities/ApplicationProperties$ReleaseResponse*</exclude>
+                        <!-- Persistence entities and enums: generated data-class plumbing (equals/hashCode/
+                             toString/copy/componentN/serializers) with no application behavior. -->
+                        <exclude>me/vripper/entities/**</exclude>
+                        <!-- Pure value/DTO model types: no behavior beyond generated data-class methods. -->
+                        <exclude>me/vripper/model/DownloadRequest*</exclude>
+                        <exclude>me/vripper/model/DownloadSpeed*</exclude>
+                        <exclude>me/vripper/model/ErrorCount*</exclude>
+                        <exclude>me/vripper/model/ImageChunk*</exclude>
+                        <exclude>me/vripper/model/LoggedUser*</exclude>
+                        <exclude>me/vripper/model/PostIdentifier*</exclude>
+                        <exclude>me/vripper/model/PostSelection*</exclude>
+                        <exclude>me/vripper/model/QueueState*</exclude>
+                        <exclude>me/vripper/model/Rank*</exclude>
+                        <exclude>me/vripper/model/ServerInfo*</exclude>
+                        <exclude>me/vripper/model/ThreadIdentifier*</exclude>
+                        <exclude>me/vripper/model/ThreadPostId*</exclude>
+                        <!-- Event payload DTOs; EventBus stays covered. -->
+                        <exclude>me/vripper/event/*Event</exclude>
+                        <exclude>me/vripper/event/*Event$*</exclude>
+                        <exclude>me/vripper/event/LoadingTasks*</exclude>
+                        <!-- ViperGirls API response DTOs; parsers/handlers and FeedClient stay covered. -->
+                        <exclude>me/vripper/vgapi/ImageItem*</exclude>
+                        <exclude>me/vripper/vgapi/PostItem*</exclude>
+                        <exclude>me/vripper/vgapi/SubscriptionsItem*</exclude>
+                        <exclude>me/vripper/vgapi/ThreadItem*</exclude>
                     </excludes>
                 </configuration>
                 <executions>

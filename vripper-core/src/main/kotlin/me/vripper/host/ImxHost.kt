@@ -19,6 +19,8 @@ import org.apache.hc.core5.http.message.BasicNameValuePair
 internal class ImxHost(
     httpServiceDependency: HTTPService? = null,
     downloadSpeedServiceDependency: DownloadSpeedService? = null,
+    private val pageBaseUrl: String = "https://imx.to/i/",
+    private val imageBaseUrl: String = "https://image.imx.to/u/i/",
 ) : Host("imx", listOf("imx.to"), 8, httpServiceDependency, downloadSpeedServiceDependency) {
 
     private val log by LoggerDelegate()
@@ -92,36 +94,36 @@ internal class ImxHost(
             .replace("http:", "https:")
         val url = image.url
             .replace("http:", "https:")
-        val pageUrl = "https://imx.to/i/" + extractId(url)
+        val pageUrl = pageBaseUrl + extractId(url)
         return if (thumbUrl.startsWith("https://image.imx.to/u/t/")) {
             ImxLink(
                 pageUrl,
                 thumbUrl,
-                "https://image.imx.to/u/i/" + thumbUrl.replace("https://image.imx.to/u/t/", "")
+                imageBaseUrl + thumbUrl.replace("https://image.imx.to/u/t/", "")
             )
         } else if (thumbUrl.startsWith("https://imx.to/u/t")) {
             ImxLink(
                 pageUrl,
                 thumbUrl,
-                "https://image.imx.to/u/i/" + thumbUrl.replace("https://imx.to/u/t/", "")
+                imageBaseUrl + thumbUrl.replace("https://imx.to/u/t/", "")
             )
         } else if (thumbUrl.startsWith("https://t.imx.to/t/")) {
             ImxLink(
                 pageUrl,
                 thumbUrl,
-                "https://image.imx.to/u/i/" + thumbUrl.replace("https://t.imx.to/t/", "")
+                imageBaseUrl + thumbUrl.replace("https://t.imx.to/t/", "")
             )
         } else if (thumbUrl.startsWith("https://imx.to/upload/small/")) {
             ImxLink(
                 pageUrl,
                 thumbUrl,
-                "https://image.imx.to/u/i/" + thumbUrl.replace("https://imx.to/upload/small/", "")
+                imageBaseUrl + thumbUrl.replace("https://imx.to/upload/small/", "")
             )
         } else if (thumbUrl.startsWith("https://i.imx.to/t/")) {
             ImxLink(
                 pageUrl,
                 thumbUrl,
-                "https://image.imx.to/u/i/" + thumbUrl.replace("https://i.imx.to/t/", "")
+                imageBaseUrl + thumbUrl.replace("https://i.imx.to/t/", "")
             )
         } else if (thumbUrl.startsWith("https://image.imx.to/u/i/")) {
             ImxLink(pageUrl, thumbUrl.replace("/u/i", "/u/t"), thumbUrl)

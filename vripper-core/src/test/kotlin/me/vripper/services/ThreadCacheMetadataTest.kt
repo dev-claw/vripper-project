@@ -8,6 +8,17 @@ import org.junit.jupiter.api.Test
 class ThreadCacheMetadataTest {
 
     @Test
+    fun `default parser cache can be constructed and invalidated without a factory`() {
+        FullServiceTestFixture().use { fixture ->
+            val service = ThreadCacheService(fixture.dataAccessService)
+
+            service.invalidate()
+
+            assertEquals(null, service.getIfPresent("https://proxy.example", 42))
+        }
+    }
+
+    @Test
     fun `applies api total and newest post id directly`() {
         val existing = ThreadEntity(
             id = 1,

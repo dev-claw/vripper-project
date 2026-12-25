@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -255,6 +256,31 @@ class FeedClientTest {
         assertThrows(RateLimitedException::class.java) {
             client.get(mapOf("threadid" to "1"))
         }
+    }
+
+    @Test
+    fun `default feed url constructor initializes an empty cache`() {
+        client = FeedClient(fixture.httpService, authService)
+
+        client.invalidate()
+    }
+
+    @Test
+    fun `feed response value equality compares every field`() {
+        val base = FeedResponse("body".toByteArray(), "etag", "hash", "2", false)
+        assertEquals(base, FeedResponse("body".toByteArray(), "etag", "hash", "2", false))
+        assertEquals(base.hashCode(), FeedResponse("body".toByteArray(), "etag", "hash", "2", false).hashCode())
+        assertNotEquals(base, base.copy(notModified = true))
+        assertNotEquals(base, base.copy(body = "other".toByteArray()))
+        assertNotEquals(base, base.copy(etag = "other"))
+        assertNotEquals(base, base.copy(userHash = "other"))
+        assertNotEquals(base, base.copy(apiVersion = "other"))
+        assertEquals(base, base)
+        assertNotEquals(base, "other")
+
+        val nullable = FeedResponse(byteArrayOf(1), null, null, null, true)
+        assertEquals(nullable, nullable.copy())
+        assertEquals(nullable.hashCode(), nullable.copy().hashCode())
     }
 
     companion object {

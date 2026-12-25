@@ -2,6 +2,8 @@ package me.vripper.services
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -218,6 +220,81 @@ class KeyedLockTest {
 
         val gate = ScopedGate<String>()
         assertEquals("value", gate.withShared(emptyList()) { "value" })
+    }
+
+    @Test
+    fun `keyed mutex cleans up when a waiter is cancelled`() = runBlocking {
+        val mutex = KeyedMutex<String>()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            mutex.withLock("key") {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        withTimeout(1_000) { entered.await() }
+        val waiter = async(start = CoroutineStart.UNDISPATCHED) {
+            mutex.withLock("key") { "never" }
+        }
+        delay(20)
+        waiter.cancelAndJoin()
+        assertTrue(waiter.isCancelled)
+        release.complete(Unit)
+        withTimeout(1_000) { holder.join() }
+        @Suppress("UNCHECKED_CAST")
+        val entries = KeyedMutex::class.java.getDeclaredField("entries").let {
+            it.isAccessible = true
+            it.get(mutex) as Map<*, *>
+        }
+        assertTrue(entries.isEmpty())
+        assertEquals("ok", mutex.withLock("key") { "ok" })
+    }
+
+    @Test
+    fun `scoped gate cleans up a cancelled shared waiter`() = runBlocking {
+        val gate = ScopedGate<String>()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            gate.withShared("same") {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        withTimeout(1_000) { entered.await() }
+        val waiter = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.withShared("same") { "never" }
+        }
+        delay(20)
+        waiter.cancelAndJoin()
+        assertTrue(waiter.isCancelled)
+        release.complete(Unit)
+        withTimeout(1_000) { holder.join() }
+        assertEquals("ok", gate.withShared("same") { "ok" })
+    }
+
+    @Test
+    fun `scoped gate releases waiting exclusive state when cancelled`() = runBlocking {
+        val gate = ScopedGate<String>()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val shared = launch(start = CoroutineStart.UNDISPATCHED) {
+            gate.withShared("key") {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        withTimeout(1_000) { entered.await() }
+        val exclusive = launch(start = CoroutineStart.UNDISPATCHED) {
+            gate.withExclusive { error("should not run") }
+        }
+        delay(20)
+        exclusive.cancelAndJoin()
+        assertTrue(exclusive.isCancelled)
+        release.complete(Unit)
+        withTimeout(1_000) { shared.join() }
+        assertEquals("exclusive", gate.withExclusive { "exclusive" })
     }
 
     @Test

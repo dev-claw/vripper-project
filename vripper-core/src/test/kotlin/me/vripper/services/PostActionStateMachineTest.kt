@@ -391,6 +391,45 @@ class PostActionStateMachineTest {
     }
 
     @Test
+    fun `processPost prepares existing triggers in resumable states`() {
+        setAutomation(AutomationSettings(enabled = true, action = TriggerAction.MOVE, mode = AutomationMode.AUTO))
+        listOf(ActionState.NONE, ActionState.AWAITING_REVIEW, ActionState.READY).forEachIndexed { index, triggerState ->
+            val post = fixture.savePost(vgPostId = 100L + index, status = Status.FINISHED, done = 1)
+            saveTrigger(post.id, triggerState)
+            postActionSubmits.clear()
+
+            stateMachine.processPost(post.id)
+
+            val action = data.findPostAction(post.id)!!
+            assertEquals(ActionState.RUNNING, action.state)
+            assertEquals(listOf(post.id), postActionSubmits)
+        }
+    }
+
+    @Test
+    fun `run returns false when the post row no longer exists`() {
+        setAutomation(AutomationSettings(enabled = true, action = TriggerAction.MOVE, mode = AutomationMode.AUTO))
+        saveTrigger(9999, ActionState.READY)
+
+        assertFalse(stateMachine.run(9999))
+        assertTrue(postActionSubmits.isEmpty())
+    }
+
+    @Test
+    fun `recover leaves non resumable triggers untouched`() {
+        setAutomation(AutomationSettings(enabled = true, action = TriggerAction.MOVE, mode = AutomationMode.AUTO))
+        val post = fixture.savePost(vgPostId = 120, status = Status.FINISHED, done = 1)
+        saveTrigger(post.id, ActionState.AWAITING_REVIEW, lastError = "keep")
+
+        stateMachine.recover()
+
+        val action = data.findPostAction(post.id)!!
+        assertEquals(ActionState.AWAITING_REVIEW, action.state)
+        assertEquals("keep", action.lastError)
+        assertTrue(postActionSubmits.isEmpty())
+    }
+
+    @Test
     fun `run rejects posts not finished or with errors`() {
         setAutomation(AutomationSettings(enabled = true, action = TriggerAction.MOVE, mode = AutomationMode.AUTO))
         val stopped = fixture.savePost(vgPostId = 1, status = Status.STOPPED)

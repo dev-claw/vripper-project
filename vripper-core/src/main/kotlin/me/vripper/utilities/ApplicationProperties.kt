@@ -22,13 +22,19 @@ object ApplicationProperties {
     val IS_NIGHTLY: Boolean = VERSION.contains("-nightly", ignoreCase = true)
     private const val BASE_DIR_NAME: String = "vripper"
     private val portable = System.getProperty("vripper.portable", "true").toBoolean()
-    private val BASE_DIR: String = getBaseDir()
+    private val BASE_DIR: String = resolveBaseDir(
+        portable = portable,
+        osName = System.getProperty("os.name"),
+        userDir = System.getProperty("user.dir"),
+        userHome = System.getProperty("user.home"),
+    )
     private val vripperDirOverride: String? = System.getProperty("vripper.dir")?.takeIf { it.isNotBlank() }
     val VRIPPER_DIR: Path = vripperDirOverride?.let { Path(it) } ?: Path(BASE_DIR, BASE_DIR_NAME)
     private val json = Json {
         ignoreUnknownKeys = true
     }
     const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:136.0) Gecko/20100101 Firefox/136.0"
+    const val RELEASE_URL = "https://api.github.com/repos/dev-claw/vripper-project/releases/latest"
     val USER_AGENT: String
     val VR_FEED_URL: String = System.getenv("VRIPPER_FEED_URL")?.takeIf { it.isNotBlank() }
         ?: System.getProperty("vripper.feed.url")?.takeIf { it.isNotBlank() }
@@ -47,24 +53,31 @@ object ApplicationProperties {
     init {
         Files.createDirectories(VRIPPER_DIR)
         System.setProperty("VRIPPER_DIR", VRIPPER_DIR.toRealPath().pathString)
-        val userAgentOverride = VRIPPER_DIR.resolve("user-agent.txt")
-        USER_AGENT = if (userAgentOverride.exists()) {
-            userAgentOverride.readLines().firstOrNull() ?: DEFAULT_USER_AGENT
+        USER_AGENT = readUserAgent(VRIPPER_DIR)
+        IMX_SUBDOMAINS = readImxSubdomains(VRIPPER_DIR)
+    }
+
+    internal fun readUserAgent(directory: Path): String {
+        val override = directory.resolve("user-agent.txt")
+        return if (override.exists()) {
+            override.readLines().firstOrNull() ?: DEFAULT_USER_AGENT
         } else {
             DEFAULT_USER_AGENT
         }
-
-        val imxSubdomainsOverride = VRIPPER_DIR.resolve("imx-subdomains.txt")
-        IMX_SUBDOMAINS = if (imxSubdomainsOverride.exists()) {
-            imxSubdomainsOverride.readLines().firstOrNull() ?: DEFAULT_IMX_SUBDOMAINS
-        } else {
-            DEFAULT_IMX_SUBDOMAINS
-        }.split(",").toSet()
     }
 
-    fun latestVersion(): String? {
+    internal fun readImxSubdomains(directory: Path): Set<String> {
+        val override = directory.resolve("imx-subdomains.txt")
+        return (if (override.exists()) {
+            override.readLines().firstOrNull() ?: DEFAULT_IMX_SUBDOMAINS
+        } else {
+            DEFAULT_IMX_SUBDOMAINS
+        }).split(",").toSet()
+    }
+
+    fun latestVersion(releaseUrl: String): String? {
         val request = HttpRequest.newBuilder()
-            .uri(URI.create("https://api.github.com/repos/dev-claw/vripper-project/releases/latest")).build()
+            .uri(URI.create(releaseUrl)).build()
         return HttpClient.newHttpClient().use {
             val response = it.send(request, HttpResponse.BodyHandlers.ofString())
             if (response.statusCode() / 100 != 2) {
@@ -89,20 +102,21 @@ object ApplicationProperties {
         }
     }
 
-    private fun getBaseDir(): String {
-        return if (portable) {
-            System.getProperty("user.dir")
-        } else {
-            val os = System.getProperty("os.name")
-            if (os.contains("Windows")) {
-                System.getProperty("user.home")
-            } else if (os.contains("Linux")) {
-                "${System.getProperty("user.home")}/.config"
-            } else if (os.contains("Mac")) {
-                "${System.getProperty("user.home")}/.config"
-            } else {
-                System.getProperty("user.dir")
-            }
+    internal fun resolveBaseDir(
+        portable: Boolean,
+        osName: String?,
+        userDir: String?,
+        userHome: String?,
+    ): String {
+        if (portable) {
+            return userDir.orEmpty()
+        }
+        val os = osName.orEmpty()
+        return when {
+            os.contains("Windows") -> userHome.orEmpty()
+            os.contains("Linux") -> "$userHome/.config"
+            os.contains("Mac") -> "$userHome/.config"
+            else -> userDir.orEmpty()
         }
     }
 }
