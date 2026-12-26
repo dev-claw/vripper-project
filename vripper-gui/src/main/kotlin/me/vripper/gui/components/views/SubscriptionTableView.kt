@@ -25,6 +25,9 @@ import me.vripper.gui.controller.SubscriptionController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.ThreadModel
 import me.vripper.gui.utils.openLink
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateStreamEvent
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import me.vripper.gui.fx.*
@@ -111,56 +114,26 @@ class SubscriptionTableView : View("Subscriptions") {
         })
         tableView.placeholder = loadingPlaceholder
 
-        subscriptionController.newSubscription.let { flow ->
-            coroutineScope.launch {
-                flow.collect { runLater { items.add(it) } }
-            }
-        }
+        coroutineScope.launch {
+            subscriptionController.subscriptionChanges.collect { event ->
+                runLater {
+                    when (event) {
+                        is StateStreamEvent.Snapshot -> {
+                            items.setAll(event.snapshot.items)
+                            tableView.placeholder = emptyPlaceholder
+                        }
 
-        subscriptionController.updateSubscription.let { flow ->
-            coroutineScope.launch {
-                flow.collect { subscription ->
-                    runLater {
-                        val model = items.find { it.threadId == subscription.threadId } ?: return@runLater
-                        model.total = subscription.total
-                        model.title = subscription.title
-                        model.forum = subscription.forum
-                        model.prefixId = subscription.prefixId
-                        model.starter = subscription.starter
-                        model.lastPost = subscription.lastPost
-                        model.lastPoster = subscription.lastPoster
-                        model.replyCount = subscription.replyCount
-                        model.views = subscription.views
-                        model.newestPostId = subscription.newestPostId
-                        model.sticky = subscription.sticky
-                        model.open = subscription.open
+                        is StateStreamEvent.Change -> applyChange(event.change)
                     }
                 }
-            }
-        }
-
-        subscriptionController.deleteSubscription.let { flow ->
-            coroutineScope.launch {
-                flow.collect { threadId -> runLater { items.removeIf { it.threadId == threadId } } }
-            }
-        }
-
-        subscriptionController.clearSubscriptions.let { flow ->
-            coroutineScope.launch {
-                flow.collect { runLater { items.clear() } }
             }
         }
 
         coroutineScope.launch {
             GuiEventBus.events.collect {
                 when (it) {
-                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> {
-                        val list = subscriptionController.findAll()
-                        runLater {
-                            items.clear()
-                            items.addAll(list)
-                            tableView.placeholder = emptyPlaceholder
-                        }
+                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> runLater {
+                        tableView.placeholder = loadingPlaceholder
                     }
 
                     GuiEventBus.ChangingSession -> runLater {
@@ -176,6 +149,35 @@ class SubscriptionTableView : View("Subscriptions") {
                     else -> {}
                 }
             }
+        }
+    }
+
+    private fun applyChange(change: StateChange<ThreadModel>) {
+        when (change.type) {
+            StateChangeType.UPSERT -> {
+                val subscription = change.item ?: return
+                val existing = items.find { it.threadId == change.id }
+                if (existing == null) {
+                    items.add(subscription)
+                } else {
+                    existing.title = subscription.title
+                    existing.link = subscription.link
+                    existing.total = subscription.total
+                    existing.forum = subscription.forum
+                    existing.prefixId = subscription.prefixId
+                    existing.starter = subscription.starter
+                    existing.lastPost = subscription.lastPost
+                    existing.lastPoster = subscription.lastPoster
+                    existing.replyCount = subscription.replyCount
+                    existing.views = subscription.views
+                    existing.newestPostId = subscription.newestPostId
+                    existing.sticky = subscription.sticky
+                    existing.open = subscription.open
+                }
+            }
+
+            StateChangeType.DELETED -> items.removeIf { it.threadId == change.id }
+            StateChangeType.CLEARED -> items.clear()
         }
     }
 

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -36,19 +37,13 @@ import me.vripper.event.QueueRanksEvent
 import me.vripper.event.SettingsUpdateEvent
 import me.vripper.event.StoppedAllEvent
 import me.vripper.event.StoppedEvent
-import me.vripper.event.SubscriptionClearEvent
-import me.vripper.event.SubscriptionCreateEvent
-import me.vripper.event.SubscriptionDeleteEvent
-import me.vripper.event.SubscriptionUpdateEvent
-import me.vripper.event.TaskClearEvent
-import me.vripper.event.TaskCreateEvent
-import me.vripper.event.TaskDismissEvent
-import me.vripper.event.TaskUpdateEvent
-import me.vripper.event.ThreadClearEvent
-import me.vripper.event.ThreadCreateEvent
-import me.vripper.event.ThreadDeleteEvent
+import me.vripper.event.SubscriptionChangeEvent
+import me.vripper.event.TaskChangeEvent
+import me.vripper.event.ThreadChangeEvent
 import me.vripper.event.ThreadNewPostsEvent
-import me.vripper.event.ThreadUpdateEvent
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateStreamEvent
 import me.vripper.event.VGUserLoginEvent
 import me.vripper.event.VripperEvent
 import me.vripper.model.DownloadRequest
@@ -321,31 +316,43 @@ class AppEndpointServiceTest {
     }
 
     @Test
-    fun `thread and subscription flows emit expected values`() = runBlocking {
+    fun `thread and subscription change streams emit snapshots and ordered changes`() = runBlocking {
         val thread = ThreadEntity(title = "T", link = "https://vipergirls.to/threads/1", threadId = 1)
-        assertEquals(thread, expectEvent(app.endpoint.onNewThread(), ThreadCreateEvent(thread)))
-        assertEquals(thread, expectEvent(app.endpoint.onUpdateThread(), ThreadUpdateEvent(thread)))
-        assertEquals(1L, expectEvent(app.endpoint.onDeleteThread(), ThreadDeleteEvent(1)))
-
-        val clearThreads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
-            start = CoroutineStart.UNDISPATCHED
-        ) { withTimeout(2_000) { app.endpoint.onClearThreads().first() } }
-        EventBus.publishEvent(ThreadClearEvent())
-        clearThreads.await()
+        val upsert = StateChange(1, thread.threadId, StateChangeType.UPSERT, thread)
+        assertEquals(
+            StateStreamEvent.Change(upsert),
+            expectEvent(app.endpoint.onThreadChanges().drop(1), ThreadChangeEvent(upsert)),
+        )
+        val delete = StateChange<ThreadEntity>(1, 1, StateChangeType.DELETED)
+        assertEquals(
+            StateStreamEvent.Change(delete),
+            expectEvent(app.endpoint.onThreadChanges().drop(1), ThreadChangeEvent(delete)),
+        )
+        val clear = StateChange<ThreadEntity>(1, 0, StateChangeType.CLEARED)
+        assertEquals(
+            StateStreamEvent.Change(clear),
+            expectEvent(app.endpoint.onThreadChanges().drop(1), ThreadChangeEvent(clear)),
+        )
 
         val newPosts = ThreadNewPostsEvent(1, "T", "link", 2, true)
         assertEquals(newPosts, expectEvent(app.endpoint.onThreadNewPosts(), newPosts))
 
         val sub = SubscriptionEntity(title = "S", link = "link", threadId = 2)
-        assertEquals(sub, expectEvent(app.endpoint.onNewSubscription(), SubscriptionCreateEvent(sub)))
-        assertEquals(sub, expectEvent(app.endpoint.onUpdateSubscription(), SubscriptionUpdateEvent(sub)))
-        assertEquals(2L, expectEvent(app.endpoint.onDeleteSubscription(), SubscriptionDeleteEvent(2)))
-
-        val clearSubs = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
-            start = CoroutineStart.UNDISPATCHED
-        ) { withTimeout(2_000) { app.endpoint.onClearSubscriptions().first() } }
-        EventBus.publishEvent(SubscriptionClearEvent())
-        clearSubs.await()
+        val subUpsert = StateChange(1, sub.threadId, StateChangeType.UPSERT, sub)
+        assertEquals(
+            StateStreamEvent.Change(subUpsert),
+            expectEvent(app.endpoint.onSubscriptionChanges().drop(1), SubscriptionChangeEvent(subUpsert)),
+        )
+        val subDelete = StateChange<SubscriptionEntity>(1, 2, StateChangeType.DELETED)
+        assertEquals(
+            StateStreamEvent.Change(subDelete),
+            expectEvent(app.endpoint.onSubscriptionChanges().drop(1), SubscriptionChangeEvent(subDelete)),
+        )
+        val subClear = StateChange<SubscriptionEntity>(1, 0, StateChangeType.CLEARED)
+        assertEquals(
+            StateStreamEvent.Change(subClear),
+            expectEvent(app.endpoint.onSubscriptionChanges().drop(1), SubscriptionChangeEvent(subClear)),
+        )
     }
 
     @Test
@@ -365,15 +372,21 @@ class AppEndpointServiceTest {
         assertEquals(error, expectEvent(app.endpoint.onErrorCountUpdate(), ErrorCountEvent(error)))
 
         val task = TaskEntity(name = "Task", taskCategory = TaskCategory.SCAN, description = "desc")
-        assertEquals(task, expectEvent(app.endpoint.onNewTask(), TaskCreateEvent(task)))
-        assertEquals(task, expectEvent(app.endpoint.onUpdateTask(), TaskUpdateEvent(task)))
-        assertEquals(9L, expectEvent(app.endpoint.onDismissTask(), TaskDismissEvent(9)))
-
-        val cleared = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
-            start = CoroutineStart.UNDISPATCHED
-        ) { withTimeout(2_000) { app.endpoint.onClearTasks().first() } }
-        EventBus.publishEvent(TaskClearEvent())
-        cleared.await()
+        val taskUpsert = StateChange(1, task.id, StateChangeType.UPSERT, task)
+        assertEquals(
+            StateStreamEvent.Change(taskUpsert),
+            expectEvent(app.endpoint.onTaskChanges().drop(1), TaskChangeEvent(taskUpsert)),
+        )
+        val taskDelete = StateChange<TaskEntity>(1, 9, StateChangeType.DELETED)
+        assertEquals(
+            StateStreamEvent.Change(taskDelete),
+            expectEvent(app.endpoint.onTaskChanges().drop(1), TaskChangeEvent(taskDelete)),
+        )
+        val taskClear = StateChange<TaskEntity>(1, 0, StateChangeType.CLEARED)
+        assertEquals(
+            StateStreamEvent.Change(taskClear),
+            expectEvent(app.endpoint.onTaskChanges().drop(1), TaskChangeEvent(taskClear)),
+        )
 
         val settings = Settings(viperSettings = ViperSettings(requestLimit = 100))
         assertEquals(settings, expectEvent(app.endpoint.onUpdateSettings(), SettingsUpdateEvent(settings)))
@@ -434,20 +447,20 @@ class AppEndpointServiceTest {
         app.base.saveSubscription(threadId = 10, title = "Sub")
         app.base.saveSubscription(threadId = 11, title = "Sub2")
 
-        assertEquals(listOf(1L, 2L), app.endpoint.findAllThreads().map { it.threadId }.sorted())
-        assertEquals(listOf(10L, 11L), app.endpoint.findAllSubscriptions().map { it.threadId }.sorted())
+        assertEquals(listOf(1L, 2L), app.endpoint.getThreadState().items.map { it.threadId }.sorted())
+        assertEquals(listOf(10L, 11L), app.endpoint.getSubscriptionState().items.map { it.threadId }.sorted())
 
         app.endpoint.threadRemove(listOf(1))
-        assertEquals(listOf(2L), app.endpoint.findAllThreads().map { it.threadId })
+        assertEquals(listOf(2L), app.endpoint.getThreadState().items.map { it.threadId })
 
         app.endpoint.threadClear()
-        assertTrue(app.endpoint.findAllThreads().isEmpty())
+        assertTrue(app.endpoint.getThreadState().items.isEmpty())
 
         app.endpoint.subscriptionRemove(listOf(10))
-        assertEquals(listOf(11L), app.endpoint.findAllSubscriptions().map { it.threadId })
+        assertEquals(listOf(11L), app.endpoint.getSubscriptionState().items.map { it.threadId })
 
         app.endpoint.subscriptionClear()
-        assertTrue(app.endpoint.findAllSubscriptions().isEmpty())
+        assertTrue(app.endpoint.getSubscriptionState().items.isEmpty())
     }
 
     @Test
@@ -640,14 +653,14 @@ class AppEndpointServiceTest {
     fun `tasks endpoint queries and dismisses tasks`() = runBlocking {
         app.endpoint.scanLinks("", me.vripper.services.IPostCommandEndpoint.ScanOrigin.GENERIC)
         val task = awaitTask { it.taskCategory == TaskCategory.SCAN }
-        assertEquals(listOf(task.id), app.endpoint.findAllTasks().map { it.id })
+        assertEquals(listOf(task.id), app.endpoint.getTaskState().items.map { it.id })
         assertTrue(app.endpoint.findTasksByPostEntityId(999).isEmpty())
 
         app.endpoint.dismissTask(task.id)
-        assertTrue(app.endpoint.findAllTasks().isEmpty())
+        assertTrue(app.endpoint.getTaskState().items.isEmpty())
 
         app.endpoint.clearTasks()
-        assertTrue(app.endpoint.findAllTasks().isEmpty())
+        assertTrue(app.endpoint.getTaskState().items.isEmpty())
     }
 
     @Test
@@ -664,7 +677,7 @@ class AppEndpointServiceTest {
         app.endpoint.refreshSubscriptions()
         val task = awaitTask { it.taskCategory == TaskCategory.THREAD && it.name == "Refreshing subscriptions" }
         assertEquals(TaskStatus.SUCCESS, task.status)
-        assertEquals(listOf(7L, 8L), app.endpoint.findAllSubscriptions().map { it.threadId }.sorted())
+        assertEquals(listOf(7L, 8L), app.endpoint.getSubscriptionState().items.map { it.threadId }.sorted())
     }
 
     @Test
@@ -713,7 +726,7 @@ class AppEndpointServiceTest {
             assertEquals(listOf("Legacy Name"), metadata.data.resolvedNames)
             assertEquals(listOf(CustomField("cf", "v")), metadata.data.customFields)
 
-            val thread = app.endpoint.findAllThreads().single()
+            val thread = app.endpoint.getThreadState().items.single()
             assertEquals(501L, thread.threadId)
             assertEquals("Legacy Thread", thread.title)
             assertEquals("https://vipergirls.to/threads/501", thread.link)
@@ -721,7 +734,7 @@ class AppEndpointServiceTest {
 
             assertEquals("Nothing to do, everything was imported", app.endpoint.dbMigration())
             assertEquals(1, app.endpoint.getPostState().posts.size)
-            assertEquals(1, app.endpoint.findAllThreads().size)
+            assertEquals(1, app.endpoint.getThreadState().items.size)
         } finally {
             cleanupLegacyH2()
         }

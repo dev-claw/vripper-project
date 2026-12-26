@@ -31,8 +31,8 @@ internal class TaskRepositoryImpl : TaskRepository {
         return taskEntity.copy(id = id)
     }
 
-    override fun update(taskEntity: TaskEntity) {
-        TaskTable.update({ TaskTable.id eq taskEntity.id }) {
+    override fun update(taskEntity: TaskEntity): Int {
+        return TaskTable.update({ TaskTable.id eq taskEntity.id }) {
             it[status] = taskEntity.status.name
             it[result] = taskEntity.result
             it[updatedAt] = taskEntity.updatedAt

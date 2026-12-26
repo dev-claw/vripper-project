@@ -3,6 +3,7 @@ package me.vripper.web.wsendpoints
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import kotlinx.coroutines.*
+import me.vripper.model.StateStreamEvent
 import me.vripper.services.IAppEndpointService
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -73,59 +74,21 @@ class DataBroadcast(
         }
 
         coroutineScope.launch {
-            appEndpointService.onNewThread()
-                .collect {
-                    template.convertAndSend("/topic/threads", listOf(it))
+            appEndpointService.onThreadChanges().collect { event ->
+                when (event) {
+                    is StateStreamEvent.Snapshot -> template.convertAndSend("/topic/threads", event.snapshot)
+                    is StateStreamEvent.Change -> template.convertAndSend("/topic/threads", event.change)
                 }
+            }
         }
 
         coroutineScope.launch {
-            appEndpointService.onUpdateThread()
-                .collect {
-                    template.convertAndSend("/topic/threads", listOf(it))
+            appEndpointService.onSubscriptionChanges().collect { event ->
+                when (event) {
+                    is StateStreamEvent.Snapshot -> template.convertAndSend("/topic/subscriptions", event.snapshot)
+                    is StateStreamEvent.Change -> template.convertAndSend("/topic/subscriptions", event.change)
                 }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onDeleteThread()
-                .collect {
-                    template.convertAndSend("/topic/threads/deleted", it)
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onClearThreads()
-                .collect {
-                    template.convertAndSend("/topic/threads/deletedAll", true)
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onNewSubscription()
-                .collect {
-                    template.convertAndSend("/topic/subscriptions", listOf(it))
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onUpdateSubscription()
-                .collect {
-                    template.convertAndSend("/topic/subscriptions", listOf(it))
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onDeleteSubscription()
-                .collect {
-                    template.convertAndSend("/topic/subscriptions/deleted", it)
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onClearSubscriptions()
-                .collect {
-                    template.convertAndSend("/topic/subscriptions/deletedAll", true)
-                }
+            }
         }
 
         coroutineScope.launch {
@@ -143,33 +106,13 @@ class DataBroadcast(
         }
 
         coroutineScope.launch {
-            appEndpointService.onNewTask()
-                .collect {
-                    template.convertAndSend("/topic/tasks", listOf(it))
+            appEndpointService.onTaskChanges().collect { event ->
+                when (event) {
+                    is StateStreamEvent.Snapshot -> template.convertAndSend("/topic/tasks", event.snapshot)
+                    is StateStreamEvent.Change -> template.convertAndSend("/topic/tasks", event.change)
                 }
+            }
         }
-
-        coroutineScope.launch {
-            appEndpointService.onUpdateTask()
-                .collect {
-                    template.convertAndSend("/topic/tasks", listOf(it))
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onDismissTask()
-                .collect {
-                    template.convertAndSend("/topic/tasks/deleted", it)
-                }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onClearTasks()
-                .collect {
-                    template.convertAndSend("/topic/tasks/cleared", true)
-                }
-        }
-
     }
 
     @PreDestroy

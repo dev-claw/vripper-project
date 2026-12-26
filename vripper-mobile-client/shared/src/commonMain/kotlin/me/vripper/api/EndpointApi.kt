@@ -15,6 +15,8 @@ import me.vripper.data.QueueRanks
 import me.vripper.data.QueueState
 import me.vripper.data.RemoteImageChunk
 import me.vripper.data.Settings
+import me.vripper.data.StateSnapshot
+import me.vripper.data.StateStreamEvent
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
 
@@ -54,28 +56,20 @@ interface EndpointApi {
     fun onUpdateImages(): Flow<Image>
     fun downloadImage(imageId: Long): Flow<RemoteImageChunk>
 
-    suspend fun findAllThreads(): List<ForumThread>
-    fun onNewThread(): Flow<ForumThread>
-    fun onUpdateThread(): Flow<ForumThread>
-    fun onDeleteThread(): Flow<Long>
-    fun onClearThreads(): Flow<Unit>
+    suspend fun getThreadState(): StateSnapshot<ForumThread>
+    fun onThreadChanges(): Flow<StateStreamEvent<ForumThread>>
     suspend fun removeThreads(ids: List<Long>)
     suspend fun clearThreads()
     suspend fun grabThread(threadId: Long): List<ThreadSelection>
     suspend fun downloadThreadPosts(posts: List<ThreadPostRef>)
 
-    suspend fun findAllSubscriptions(): List<ForumThread>
-    fun onNewSubscription(): Flow<ForumThread>
-    fun onUpdateSubscription(): Flow<ForumThread>
-    fun onDeleteSubscription(): Flow<Long>
-    fun onClearSubscriptions(): Flow<Unit>
+    suspend fun getSubscriptionState(): StateSnapshot<ForumThread>
+    fun onSubscriptionChanges(): Flow<StateStreamEvent<ForumThread>>
     suspend fun removeSubscriptions(ids: List<Long>)
     suspend fun clearSubscriptions()
 
-    suspend fun findAllTasks(): List<DownloadTask>
-    fun onNewTask(): Flow<DownloadTask>
-    fun onUpdateTask(): Flow<DownloadTask>
-    fun onClearTasks(): Flow<Unit>
+    suspend fun getTaskState(): StateSnapshot<DownloadTask>
+    fun onTaskChanges(): Flow<StateStreamEvent<DownloadTask>>
     suspend fun clearTasks()
 
     fun onNewLog(): Flow<LogEntry>

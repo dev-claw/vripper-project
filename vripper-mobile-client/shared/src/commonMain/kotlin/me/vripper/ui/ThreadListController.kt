@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.vripper.api.EndpointApi
 import me.vripper.data.ForumThread
+import me.vripper.data.StateChangeType
+import me.vripper.data.StateSnapshot
+import me.vripper.data.StateStreamEvent
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
 
@@ -22,6 +25,7 @@ abstract class ThreadListController(
 ) {
     private val _threads = MutableStateFlow<List<ForumThread>>(emptyList())
     val threads: StateFlow<List<ForumThread>> = _threads.asStateFlow()
+    private var revision = 0L
 
     var isLoading by mutableStateOf(true)
         private set
@@ -36,10 +40,7 @@ abstract class ThreadListController(
         private set
 
     init {
-        scope.launch {
-            load(initial = true)
-            startObservers()
-        }
+        startObservers()
     }
 
     fun onQueryChange(value: String) {
@@ -51,7 +52,7 @@ abstract class ThreadListController(
     }
 
     fun refresh() {
-        scope.launch { load(initial = false) }
+        scope.launch { loadState() }
     }
 
     fun remove(ids: List<Long>) = action(removeErrorMessage) { removeThreads(ids) }
@@ -64,11 +65,8 @@ abstract class ThreadListController(
 
     suspend fun download(posts: List<ThreadPostRef>) = api.downloadThreadPosts(posts)
 
-    protected abstract suspend fun loadThreads(): List<ForumThread>
-    protected abstract fun observeNewThread(): Flow<ForumThread>
-    protected abstract fun observeUpdateThread(): Flow<ForumThread>
-    protected abstract fun observeDeleteThread(): Flow<Long>
-    protected abstract fun observeClearThreads(): Flow<Unit>
+    protected abstract fun observeThreadChanges(): Flow<StateStreamEvent<ForumThread>>
+    protected abstract suspend fun loadThreadState(): StateSnapshot<ForumThread>
     protected abstract suspend fun removeThreads(ids: List<Long>)
     protected abstract suspend fun clearThreads()
     protected abstract val loadErrorMessage: String
@@ -90,10 +88,13 @@ abstract class ThreadListController(
         }
     }
 
-    private suspend fun load(initial: Boolean) {
-        if (initial) isLoading = true
+    private suspend fun loadState() {
         try {
-            _threads.value = loadThreads()
+            val snapshot = loadThreadState()
+            if (snapshot.revision >= revision) {
+                revision = snapshot.revision
+                _threads.value = snapshot.items
+            }
             error = null
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -104,26 +105,42 @@ abstract class ThreadListController(
     }
 
     private fun startObservers() {
-        scope.observeStream(::observeNewThread, ::upsert, ::streamError)
-        scope.observeStream(::observeUpdateThread, ::upsert, ::streamError)
-        scope.observeStream(
-            ::observeDeleteThread,
-            onValue = { id -> _threads.update { current -> current.filterNot { it.id == id } } },
-        )
-        scope.observeStream(
-            ::observeClearThreads,
-            onValue = { _threads.value = emptyList() },
-        )
+        scope.observeStream(::observeThreadChanges, ::applyStateEvent, ::streamError)
+    }
+
+    private fun applyStateEvent(event: StateStreamEvent<ForumThread>) {
+        when (event) {
+            is StateStreamEvent.Snapshot -> {
+                revision = event.snapshot.revision
+                _threads.value = event.snapshot.items
+                isLoading = false
+                error = null
+            }
+
+            is StateStreamEvent.Change -> {
+                error = null
+                val change = event.change
+                if (change.revision <= revision) return
+                revision = change.revision
+                when (change.type) {
+                    StateChangeType.UPSERT -> change.item?.let(::upsert)
+                    StateChangeType.DELETED ->
+                        _threads.update { current -> current.filterNot { it.threadId == change.id } }
+
+                    StateChangeType.CLEARED -> _threads.value = emptyList()
+                }
+            }
+        }
     }
 
     private fun streamError(t: Throwable) {
+        isLoading = false
         error = t.userMessage("Connection to the server was lost")
     }
 
     private fun upsert(thread: ForumThread) {
-        error = null
         _threads.update { current ->
-            val index = current.indexOfFirst { it.id == thread.id }
+            val index = current.indexOfFirst { it.threadId == thread.threadId }
             if (index == -1) {
                 current + thread
             } else {

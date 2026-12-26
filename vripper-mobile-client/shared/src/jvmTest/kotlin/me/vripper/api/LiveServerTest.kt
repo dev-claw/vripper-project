@@ -25,8 +25,8 @@ class LiveServerTest {
             val user = withTimeout(15_000) { api.loggedInUser() }
             val posts = withTimeout(15_000) { api.getPostState().posts }
             val queue = withTimeout(15_000) { api.getQueueState() }
-            val threads = withTimeout(15_000) { api.findAllThreads() }
-            val tasks = withTimeout(15_000) { api.findAllTasks() }
+            val threads = withTimeout(15_000) { api.getThreadState().items }
+            val tasks = withTimeout(15_000) { api.getTaskState().items }
             val proxies = withTimeout(15_000) { api.getProxies() }
             val settings = withTimeout(15_000) { api.getSettings() }
             println(
@@ -55,13 +55,9 @@ class LiveServerTest {
                     launch { api.onQueueProgress().collect { println("onQueueProgress: $it") } },
                     launch { api.onQueueRanks().collect { println("onQueueRanks: $it") } },
                     launch { api.onUpdateImages().collect { println("onUpdateImages: ${it.id}") } },
-                    launch { api.onNewThread().collect { println("onNewThread: ${it.threadId}") } },
-                    launch { api.onUpdateThread().collect { println("onUpdateThread: ${it.threadId}") } },
-                    launch { api.onDeleteThread().collect { println("onDeleteThread: $it") } },
-                    launch { api.onClearThreads().collect { println("onClearThreads") } },
-                    launch { api.onNewTask().collect { println("onNewTask: ${it.name}") } },
-                    launch { api.onUpdateTask().collect { println("onUpdateTask: ${it.name}") } },
-                    launch { api.onClearTasks().collect { println("onClearTasks") } },
+                    launch { api.onThreadChanges().collect { println("onThreadChanges: $it") } },
+                    launch { api.onSubscriptionChanges().collect { println("onSubscriptionChanges: $it") } },
+                    launch { api.onTaskChanges().collect { println("onTaskChanges: $it") } },
                     launch { api.onNewLog().collect { println("onNewLog: ${it.level} ${it.message}") } },
                     launch { api.onUpdateSettings().collect { println("onUpdateSettings") } },
                     launch { api.onDownloadSpeed().collect { println("onDownloadSpeed: $it") } },

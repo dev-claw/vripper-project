@@ -63,17 +63,11 @@ export class TasksComponent {
   }
 
   clear() {
-    this.endpoint.clearTasks().subscribe(() => this.endpoint.tasks.set([]));
+    this.endpoint.clearTasks().subscribe();
   }
 
   dismiss(task: Task) {
-    this.endpoint
-      .dismissTask(task.id)
-      .subscribe(() =>
-        this.endpoint.tasks.update((tasks) =>
-          tasks.filter((candidate) => candidate.id !== task.id)
-        )
-      );
+    this.endpoint.dismissTask(task.id).subscribe();
   }
 
   private matchesQuery(task: Task, query: string): boolean {

@@ -39,11 +39,11 @@ sequenceDiagram
         TF->>T: construct with explicit collaborators
         TF->>TS: submit(task)
         TS->>DA: register task row via DatabaseExecutor
-        TS->>EB: publish TaskCreateEvent
+        TS->>EB: publish TaskChangeEvent(UPSERT, revision r)
         TS->>TS: mark RUNNING · execute task.run()
         T-->>TS: immutable TaskResult(status, result)
         TS->>DA: complete task row
-        TS->>EB: publish TaskUpdateEvent
+        TS->>EB: publish TaskChangeEvent(UPSERT, revision r+1)
         TS->>EB: LoadingTasks(true / false)
     end
 

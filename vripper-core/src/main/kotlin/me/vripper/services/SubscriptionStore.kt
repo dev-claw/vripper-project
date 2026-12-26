@@ -1,12 +1,14 @@
 package me.vripper.services
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.vripper.data.repositories.SubscriptionRepository
 import me.vripper.entities.SubscriptionEntity
 import me.vripper.event.EventBus
-import me.vripper.event.SubscriptionClearEvent
-import me.vripper.event.SubscriptionCreateEvent
-import me.vripper.event.SubscriptionDeleteEvent
-import me.vripper.event.SubscriptionUpdateEvent
+import me.vripper.event.SubscriptionChangeEvent
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateSnapshot
 import me.vripper.utilities.LoggerDelegate
 import java.util.Optional
 
@@ -16,46 +18,57 @@ internal class SubscriptionStore(
     private val eventBus: EventBus,
 ) {
     private val log by LoggerDelegate()
+    private val stream = StateStream<SubscriptionEntity>(eventBus) { SubscriptionChangeEvent(it) }
 
     fun saveSubscription(subscriptionEntity: SubscriptionEntity) {
-        val saved = database.writeTransaction { subscriptionRepository.save(subscriptionEntity) }
-        log.debug("[{}] Publishing event: SubscriptionCreateEvent for thread {}", System.currentTimeMillis(), saved.threadId)
-        eventBus.publishEvent(SubscriptionCreateEvent(saved))
+        stream.mutate {
+            val saved = database.writeTransaction { subscriptionRepository.save(subscriptionEntity) }
+            log.debug("[{}] Publishing subscription upsert for thread {}", System.currentTimeMillis(), saved.threadId)
+            StateChange(0, saved.threadId, StateChangeType.UPSERT, saved)
+        }
     }
 
-    suspend fun saveSubscriptionAsync(subscriptionEntity: SubscriptionEntity) {
-        val saved = database.writeTransactionAsync { subscriptionRepository.save(subscriptionEntity) }
-        log.debug("[{}] Publishing event: SubscriptionCreateEvent for thread {}", System.currentTimeMillis(), saved.threadId)
-        eventBus.publishEvent(SubscriptionCreateEvent(saved))
-    }
+    suspend fun saveSubscriptionAsync(subscriptionEntity: SubscriptionEntity) =
+        withContext(Dispatchers.IO) { saveSubscription(subscriptionEntity) }
 
     fun updateSubscription(subscriptionEntity: SubscriptionEntity) {
-        database.writeTransaction { subscriptionRepository.update(subscriptionEntity) }
-        log.debug("[{}] Publishing event: SubscriptionUpdateEvent for thread {}", System.currentTimeMillis(), subscriptionEntity.threadId)
-        eventBus.publishEvent(SubscriptionUpdateEvent(subscriptionEntity))
+        stream.mutate {
+            val affected = database.writeTransaction { subscriptionRepository.update(subscriptionEntity) }
+            if (affected == 0) return@mutate null
+            log.debug("[{}] Publishing subscription upsert for thread {}", System.currentTimeMillis(), subscriptionEntity.threadId)
+            StateChange(0, subscriptionEntity.threadId, StateChangeType.UPSERT, subscriptionEntity)
+        }
     }
 
-    suspend fun updateSubscriptionAsync(subscriptionEntity: SubscriptionEntity) {
-        database.writeTransactionAsync { subscriptionRepository.update(subscriptionEntity) }
-        log.debug("[{}] Publishing event: SubscriptionUpdateEvent for thread {}", System.currentTimeMillis(), subscriptionEntity.threadId)
-        eventBus.publishEvent(SubscriptionUpdateEvent(subscriptionEntity))
-    }
+    suspend fun updateSubscriptionAsync(subscriptionEntity: SubscriptionEntity) =
+        withContext(Dispatchers.IO) { updateSubscription(subscriptionEntity) }
 
     suspend fun removeSubscriptionAsync(threadId: Long) {
-        database.writeTransactionAsync { subscriptionRepository.deleteByThreadId(threadId) }
-        log.debug("[{}] Publishing event: SubscriptionDeleteEvent for thread {}", System.currentTimeMillis(), threadId)
-        eventBus.publishEvent(SubscriptionDeleteEvent(threadId))
+        withContext(Dispatchers.IO) {
+            stream.mutate {
+                val affected = database.writeTransaction { subscriptionRepository.deleteByThreadId(threadId) }
+                if (affected == 0) return@mutate null
+                log.debug("[{}] Publishing subscription delete for thread {}", System.currentTimeMillis(), threadId)
+                StateChange<SubscriptionEntity>(0, threadId, StateChangeType.DELETED)
+            }
+        }
     }
 
     suspend fun clearSubscriptionsAsync() {
-        database.writeTransactionAsync { subscriptionRepository.deleteAll() }
-        log.debug("[{}] Publishing event: SubscriptionClearEvent", System.currentTimeMillis())
-        eventBus.publishEvent(SubscriptionClearEvent())
+        withContext(Dispatchers.IO) {
+            stream.mutate {
+                database.writeTransaction { subscriptionRepository.deleteAll() }
+                log.debug("[{}] Publishing subscription clear", System.currentTimeMillis())
+                StateChange<SubscriptionEntity>(0, 0, StateChangeType.CLEARED)
+            }
+        }
     }
 
-    suspend fun findAllSubscriptionsAsync(): List<SubscriptionEntity> {
-        return database.dbQuery { subscriptionRepository.findAll() }
+    suspend fun createSnapshotAsync(): StateSnapshot<SubscriptionEntity> = withContext(Dispatchers.IO) {
+        stream.snapshot { database.readTransaction { subscriptionRepository.findAll() } }
     }
+
+    suspend fun findAllSubscriptionsAsync(): List<SubscriptionEntity> = createSnapshotAsync().items
 
     suspend fun findSubscriptionByThreadIdAsync(threadId: Long): Optional<SubscriptionEntity> {
         return database.dbQuery { subscriptionRepository.findByThreadId(threadId) }

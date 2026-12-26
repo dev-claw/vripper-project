@@ -9,10 +9,8 @@ import kotlinx.coroutines.runBlocking
 import me.vripper.data.repositories.TaskRepository
 import me.vripper.entities.TaskEntity
 import me.vripper.event.EventBus
-import me.vripper.event.TaskClearEvent
-import me.vripper.event.TaskCreateEvent
-import me.vripper.event.TaskDismissEvent
-import me.vripper.event.TaskUpdateEvent
+import me.vripper.event.TaskChangeEvent
+import me.vripper.model.StateChangeType
 import me.vripper.tasks.ITask
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskPostRef
@@ -161,7 +159,7 @@ class TaskServiceTest {
     fun `runs task even when registration fails`() = runBlocking {
         val failingRepository = object : TaskRepository {
             override fun save(taskEntity: TaskEntity): TaskEntity = error("repository unavailable")
-            override fun update(taskEntity: TaskEntity) = Unit
+            override fun update(taskEntity: TaskEntity): Int = 0
             override fun findById(id: Long): TaskEntity? = null
             override fun findAll(): List<TaskEntity> = emptyList()
             override fun deleteById(id: Long): Int = 0
@@ -239,25 +237,30 @@ class TaskServiceTest {
     @Test
     fun `updates task lifecycle and emits events`() = runBlocking {
         val created = async(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.subscribe<TaskCreateEvent>().first()
+            EventBus.subscribe<TaskChangeEvent>().first()
         }
         val saved = service.register(
             testTask(name = "Lifecycle", category = TaskCategory.QUEUE, description = "Lifecycle")
         )
-        assertEquals(saved.id, created.await().taskEntity.id)
+        val createdChange = created.await().change
+        assertEquals(StateChangeType.UPSERT, createdChange.type)
+        assertEquals(saved.id, createdChange.id)
+        assertEquals(saved.id, createdChange.item?.id)
 
         val runningEvent = async(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.subscribe<TaskUpdateEvent>().first()
+            EventBus.subscribe<TaskChangeEvent>().first()
         }
         service.markRunning(saved.id)
-        assertEquals(TaskStatus.RUNNING, runningEvent.await().taskEntity.status)
+        val runningChange = runningEvent.await().change
+        assertEquals(StateChangeType.UPSERT, runningChange.type)
+        assertEquals(TaskStatus.RUNNING, runningChange.item?.status)
         assertEquals(TaskStatus.RUNNING, service.findAll().single().status)
 
         val completedEvent = async(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.subscribe<TaskUpdateEvent>().first()
+            EventBus.subscribe<TaskChangeEvent>().first()
         }
         service.complete(saved.id, TaskStatus.WARNING, "partial")
-        val completed = completedEvent.await().taskEntity
+        val completed = completedEvent.await().change.item!!
         assertEquals(TaskStatus.WARNING, completed.status)
         assertEquals("partial", completed.result)
         assertEquals(TaskStatus.WARNING, service.findAll().single().status)
@@ -282,17 +285,19 @@ class TaskServiceTest {
         assertEquals(listOf(third.id), service.findByPostEntityIdAsync(13).map { it.id })
 
         val dismissed = async(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.subscribe<TaskDismissEvent>().first()
+            EventBus.subscribe<TaskChangeEvent>().first()
         }
         service.dismissAsync(first.id)
-        assertEquals(first.id, dismissed.await().taskId)
+        val dismissedChange = dismissed.await().change
+        assertEquals(StateChangeType.DELETED, dismissedChange.type)
+        assertEquals(first.id, dismissedChange.id)
         assertFalse(service.findAll().any { it.id == first.id })
 
         val cleared = async(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.subscribe<TaskClearEvent>().first()
+            EventBus.subscribe<TaskChangeEvent>().first()
         }
         service.clearAsync()
-        cleared.await()
+        assertEquals(StateChangeType.CLEARED, cleared.await().change.type)
         assertTrue(service.findAll().isEmpty())
 
         service.register(testTask(name = "Again", category = TaskCategory.QUEUE, description = "again"))

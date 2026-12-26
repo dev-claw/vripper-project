@@ -4,20 +4,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import me.vripper.api.EndpointApi
 import me.vripper.data.ForumThread
+import me.vripper.data.StateSnapshot
+import me.vripper.data.StateStreamEvent
 
 class ThreadsController(
     api: EndpointApi,
     scope: CoroutineScope,
 ) : ThreadListController(api, scope) {
-    override suspend fun loadThreads(): List<ForumThread> = api.findAllThreads()
+    override fun observeThreadChanges(): Flow<StateStreamEvent<ForumThread>> = api.onThreadChanges()
 
-    override fun observeNewThread(): Flow<ForumThread> = api.onNewThread()
-
-    override fun observeUpdateThread(): Flow<ForumThread> = api.onUpdateThread()
-
-    override fun observeDeleteThread(): Flow<Long> = api.onDeleteThread()
-
-    override fun observeClearThreads(): Flow<Unit> = api.onClearThreads()
+    override suspend fun loadThreadState(): StateSnapshot<ForumThread> = api.getThreadState()
 
     override suspend fun removeThreads(ids: List<Long>) = api.removeThreads(ids)
 

@@ -167,6 +167,60 @@ message ImageChunk {
   bool isLast = 5;
 }
 
+enum StateChangeType {
+  UPSERT = 0;
+  DELETED = 1;
+  CLEARED = 2;
+}
+message ThreadChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Thread thread = 4;
+}
+message ThreadState {
+  int64 revision = 1;
+  repeated Thread threads = 2;
+}
+message ThreadStreamEvent {
+  oneof event {
+    ThreadState snapshot = 1;
+    ThreadChange change = 2;
+  }
+}
+message SubscriptionChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Thread subscription = 4;
+}
+message SubscriptionState {
+  int64 revision = 1;
+  repeated Thread subscriptions = 2;
+}
+message SubscriptionStreamEvent {
+  oneof event {
+    SubscriptionState snapshot = 1;
+    SubscriptionChange change = 2;
+  }
+}
+message TaskChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Task task = 4;
+}
+message TaskState {
+  int64 revision = 1;
+  repeated Task tasks = 2;
+}
+message TaskStreamEvent {
+  oneof event {
+    TaskState snapshot = 1;
+    TaskChange change = 2;
+  }
+}
+
 service EndpointService {
   rpc scanLinks (Links) returns (EmptyResponse) {}
   rpc onPostChanges (EmptyRequest) returns (stream PostChange) {}
@@ -185,11 +239,9 @@ service EndpointService {
   rpc getQueueState (EmptyRequest) returns (QueueState) {}
   rpc onErrorCountUpdate (EmptyRequest) returns (stream ErrorCount) {}
   rpc onTasksRunning (EmptyRequest) returns (stream TasksRunning) {}
-  rpc findAllTasks (EmptyRequest) returns (Tasks) {}
-  rpc onNewTask (EmptyRequest) returns (stream Task) {}
-  rpc onUpdateTask (EmptyRequest) returns (stream Task) {}
+  rpc getTaskState (EmptyRequest) returns (TaskState) {}
+  rpc onTaskChanges (EmptyRequest) returns (stream TaskStreamEvent) {}
   rpc clearTasks (EmptyRequest) returns (EmptyResponse) {}
-  rpc onClearTasks (EmptyRequest) returns (stream EmptyResponse) {}
   rpc onUpdateMetadata (EmptyRequest) returns (stream Metadata) {}
   rpc remove (IdList) returns (EmptyResponse) {}
   rpc clearCompleted (EmptyRequest) returns (IdList) {}
@@ -197,18 +249,12 @@ service EndpointService {
   rpc renameToFirst (RenameToFirst) returns (EmptyResponse) {}
   rpc onStopped (EmptyRequest) returns (stream Id) {}
   rpc onNewLog (EmptyRequest) returns (stream Log) {}
-  rpc onNewThread (EmptyRequest) returns (stream Thread) {}
-  rpc onUpdateThread (EmptyRequest) returns (stream Thread) {}
-  rpc onDeleteThread (EmptyRequest) returns (stream Id) {}
-  rpc onClearThreads (EmptyRequest) returns (stream EmptyResponse) {}
-  rpc findAllThreads (EmptyRequest) returns (Threads) {}
+  rpc onThreadChanges (EmptyRequest) returns (stream ThreadStreamEvent) {}
+  rpc getThreadState (EmptyRequest) returns (ThreadState) {}
   rpc threadRemove (IdList) returns (EmptyResponse) {}
   rpc threadClear (EmptyRequest) returns (EmptyResponse) {}
-  rpc onNewSubscription (EmptyRequest) returns (stream Thread) {}
-  rpc onUpdateSubscription (EmptyRequest) returns (stream Thread) {}
-  rpc onDeleteSubscription (EmptyRequest) returns (stream Id) {}
-  rpc onClearSubscriptions (EmptyRequest) returns (stream EmptyResponse) {}
-  rpc findAllSubscriptions (EmptyRequest) returns (Threads) {}
+  rpc onSubscriptionChanges (EmptyRequest) returns (stream SubscriptionStreamEvent) {}
+  rpc getSubscriptionState (EmptyRequest) returns (SubscriptionState) {}
   rpc subscriptionRemove (IdList) returns (EmptyResponse) {}
   rpc subscriptionClear (EmptyRequest) returns (EmptyResponse) {}
   rpc refreshSubscriptions (EmptyRequest) returns (EmptyResponse) {}

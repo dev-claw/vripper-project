@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { Inject, Injectable, signal } from '@angular/core';
 import { RxStomp, RxStompConfig, RxStompState } from '@stomp/rx-stomp';
 import { Observable } from 'rxjs';
 import { map, share } from 'rxjs/operators';
@@ -24,9 +24,29 @@ import {
   PostMessage,
   PostStateModel,
 } from './post-state-reducer';
+import {
+  applyStateChange,
+  applyStateSnapshot,
+  createStateModel,
+  isStateRevisionGap,
+  isStateSnapshotMessage,
+  StateChangeMessage,
+  StateModel,
+  StateStreamMessage,
+} from './state-reducer';
 
 const asArray = <T>(value: unknown): T[] =>
   Array.isArray(value) ? (value as T[]) : value == null ? [] : [value as T];
+
+interface StateTracker<T> {
+  model: StateModel<T>;
+  resyncInFlight: boolean;
+  pending: StateChangeMessage<T>[];
+  keyOf: (item: T) => number;
+  resyncPath: string;
+  publish: (items: T[]) => void;
+  epoch: number;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -59,11 +79,26 @@ export class ApplicationEndpointService {
   readonly logs = signal<Log[]>([]);
   readonly tasks = signal<Task[]>([]);
 
+  private readonly threadState = this.createStateTracker<Thread>(
+    (thread) => thread.threadId,
+    '/api/thread/state',
+    (items) => this.threads.set(items)
+  );
+  private readonly subscriptionState = this.createStateTracker<Thread>(
+    (subscription) => subscription.threadId,
+    '/api/subscription/state',
+    (items) => this.subscriptions.set(items)
+  );
+  private readonly taskState = this.createStateTracker<Task>(
+    (task) => task.id,
+    '/api/task/state',
+    (items) => this.tasks.set(items)
+  );
+
   init() {
     this.connect();
     this.prepareTopics();
     this.loadSettings();
-    this.loadTasks();
   }
 
   destroy() {
@@ -81,9 +116,12 @@ export class ApplicationEndpointService {
   }
 
   private prepareTopics() {
-    this.rxStomp.connectionState$.subscribe((state) =>
-      this.connectionState.set(state)
-    );
+    this.rxStomp.connectionState$.subscribe((state) => {
+      this.connectionState.set(state);
+      if (state === RxStompState.OPEN) {
+        this.resetStateTrackers();
+      }
+    });
 
     this.rxStomp
       .watch('/topic/download-speed')
@@ -121,37 +159,8 @@ export class ApplicationEndpointService {
       }
     });
 
-    this.rxStomp
-      .watch('/topic/threads')
-      .subscribe((e) => this.upsertThreads(this.threads, asArray(JSON.parse(e.body))));
-    this.rxStomp
-      .watch('/topic/threads/deleted')
-      .subscribe((e) => {
-        const threadId = parseInt(e.body, 10);
-        this.threads.update((threads) =>
-          threads.filter((thread) => thread.threadId !== threadId)
-        );
-      });
-    this.rxStomp
-      .watch('/topic/threads/deletedAll')
-      .subscribe(() => this.threads.set([]));
-
-    this.rxStomp
-      .watch('/topic/subscriptions')
-      .subscribe((e) =>
-        this.upsertThreads(this.subscriptions, asArray(JSON.parse(e.body)))
-      );
-    this.rxStomp
-      .watch('/topic/subscriptions/deleted')
-      .subscribe((e) => {
-        const threadId = parseInt(e.body, 10);
-        this.subscriptions.update((threads) =>
-          threads.filter((thread) => thread.threadId !== threadId)
-        );
-      });
-    this.rxStomp
-      .watch('/topic/subscriptions/deletedAll')
-      .subscribe(() => this.subscriptions.set([]));
+    this.watchState('/topic/threads', this.threadState);
+    this.watchState('/topic/subscriptions', this.subscriptionState);
 
     this.rxStomp.watch('/topic/logs/new').subscribe((e) => {
       const log: Log = JSON.parse(e.body);
@@ -162,16 +171,118 @@ export class ApplicationEndpointService {
       });
     });
 
-    this.rxStomp
-      .watch('/topic/tasks')
-      .subscribe((e) => this.upsertTasks(asArray(JSON.parse(e.body))));
-    this.rxStomp.watch('/topic/tasks/deleted').subscribe((e) => {
-      const id = parseInt(e.body, 10);
-      this.tasks.update((tasks) => tasks.filter((task) => task.id !== id));
+    this.watchState('/topic/tasks', this.taskState);
+  }
+
+  private createStateTracker<T>(
+    keyOf: (item: T) => number,
+    resyncPath: string,
+    publish: (items: T[]) => void
+  ): StateTracker<T> {
+    return {
+      model: createStateModel<T>(),
+      resyncInFlight: false,
+      pending: [],
+      keyOf,
+      resyncPath,
+      publish,
+      epoch: 0,
+    };
+  }
+
+  private resetStateTrackers() {
+    this.resetStateTracker(this.threadState);
+    this.resetStateTracker(this.subscriptionState);
+    this.resetStateTracker(this.taskState);
+  }
+
+  private resetStateTracker<T>(tracker: StateTracker<T>) {
+    tracker.epoch += 1;
+    tracker.model = createStateModel<T>();
+    tracker.resyncInFlight = false;
+    tracker.pending = [];
+  }
+
+  private watchState<T>(topic: string, tracker: StateTracker<T>) {
+    this.rxStomp.watch(topic).subscribe((e) => {
+      const message = JSON.parse(e.body) as StateStreamMessage<T>;
+      if (isStateSnapshotMessage(message)) {
+        this.applyStateStreamSnapshot(
+          tracker,
+          message.revision ?? 0,
+          asArray<T>(message.items)
+        );
+      } else {
+        this.handleStateChange(tracker, message);
+      }
     });
-    this.rxStomp
-      .watch('/topic/tasks/cleared')
-      .subscribe(() => this.tasks.set([]));
+  }
+
+  private applyStateStreamSnapshot<T>(
+    tracker: StateTracker<T>,
+    revision: number,
+    items: readonly T[]
+  ) {
+    const next = applyStateSnapshot(tracker.model, revision, items);
+    if (next === tracker.model) {
+      return;
+    }
+    tracker.model = next;
+    tracker.publish([...next.items]);
+  }
+
+  private handleStateChange<T>(
+    tracker: StateTracker<T>,
+    change: StateChangeMessage<T>
+  ) {
+    if (tracker.resyncInFlight) {
+      tracker.pending.push(change);
+      return;
+    }
+    if (change.revision <= tracker.model.lastSeenRevision) {
+      return;
+    }
+    if (isStateRevisionGap(tracker.model, change)) {
+      tracker.pending.push(change);
+      this.resyncState(tracker);
+      return;
+    }
+    tracker.model = applyStateChange(tracker.model, change, tracker.keyOf);
+    tracker.publish([...tracker.model.items]);
+  }
+
+  private resyncState<T>(tracker: StateTracker<T>) {
+    if (tracker.resyncInFlight) {
+      return;
+    }
+    tracker.resyncInFlight = true;
+    const epoch = tracker.epoch;
+    this.httpClient
+      .get<{ revision: number; items: T[] }>(
+        this.baseUrl + tracker.resyncPath
+      )
+      .subscribe({
+        next: (state) => {
+          if (epoch !== tracker.epoch) {
+            return;
+          }
+          this.applyStateStreamSnapshot(
+            tracker,
+            state.revision ?? 0,
+            asArray<T>(state.items)
+          );
+          tracker.resyncInFlight = false;
+          const pending = tracker.pending.splice(0);
+          pending.forEach((change) => this.handleStateChange(tracker, change));
+        },
+        error: () => {
+          if (epoch !== tracker.epoch) {
+            return;
+          }
+          tracker.resyncInFlight = false;
+          tracker.pending = [];
+        },
+      });
   }
 
   private publishPostState() {
@@ -228,21 +339,6 @@ export class ApplicationEndpointService {
       });
   }
 
-  private upsertThreads(target: WritableSignal<Thread[]>, updated: Thread[]) {
-    target.update((threads) => {
-      const byId = new Map(threads.map((thread) => [thread.id, thread]));
-      updated.forEach((thread) => byId.set(thread.id, thread));
-      return [...byId.values()];
-    });
-  }
-
-  private upsertTasks(updated: Task[]) {
-    this.tasks.update((tasks) => {
-      const byId = new Map(tasks.map((task) => [task.id, task]));
-      updated.forEach((task) => byId.set(task.id, task));
-      return [...byId.values()];
-    });
-  }
 
   queueRank(postId: number): number | null {
     const index = this.queueRanks().indexOf(postId);
@@ -401,12 +497,6 @@ export class ApplicationEndpointService {
       this.baseUrl + '/api/post/custom-fields',
       { postId, customFields }
     );
-  }
-
-  loadTasks() {
-    this.httpClient
-      .get<Task[]>(this.baseUrl + '/api/tasks')
-      .subscribe((tasks) => this.tasks.set(tasks));
   }
 
   clearTasks() {

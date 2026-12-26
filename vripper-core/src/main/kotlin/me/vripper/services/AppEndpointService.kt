@@ -332,43 +332,26 @@ internal class AppEndpointService(
 
     override suspend fun initLogger() = logService.init()
 
-    override fun onNewThread(): Flow<Thread> =
-        EventBus.subscribe<ThreadCreateEvent>().map { it.threadEntity }
+    override fun onThreadChanges(): Flow<StateStreamEvent<Thread>> =
+        stateEventStream(
+            EventBus.subscribe<ThreadChangeEvent>().map { it.change },
+            { dataAccessService.createThreadSnapshotAsync() },
+        )
 
-
-    override fun onUpdateThread(): Flow<Thread> =
-        EventBus.subscribe<ThreadUpdateEvent>().map { it.threadEntity }
-
-
-    override fun onDeleteThread(): Flow<Long> =
-        EventBus.subscribe<ThreadDeleteEvent>().map { it.threadId }
-
-
-    override fun onClearThreads(): Flow<Unit> = EventBus.subscribe<ThreadClearEvent>().map { }
-
+    override suspend fun getThreadState(): StateSnapshot<Thread> =
+        dataAccessService.createThreadSnapshotAsync()
 
     override fun onThreadNewPosts(): Flow<ThreadNewPostsEvent> =
         EventBus.subscribe<ThreadNewPostsEvent>()
 
+    override fun onSubscriptionChanges(): Flow<StateStreamEvent<Subscription>> =
+        stateEventStream(
+            EventBus.subscribe<SubscriptionChangeEvent>().map { it.change },
+            { dataAccessService.createSubscriptionSnapshotAsync() },
+        )
 
-    override suspend fun findAllThreads(): List<Thread> {
-        return dataAccessService.findAllThreadsAsync()
-    }
-
-    override fun onNewSubscription(): Flow<Subscription> =
-        EventBus.subscribe<SubscriptionCreateEvent>().map { it.subscriptionEntity }
-
-    override fun onUpdateSubscription(): Flow<Subscription> =
-        EventBus.subscribe<SubscriptionUpdateEvent>().map { it.subscriptionEntity }
-
-    override fun onDeleteSubscription(): Flow<Long> =
-        EventBus.subscribe<SubscriptionDeleteEvent>().map { it.threadId }
-
-    override fun onClearSubscriptions(): Flow<Unit> =
-        EventBus.subscribe<SubscriptionClearEvent>().map { }
-
-    override suspend fun findAllSubscriptions(): List<Subscription> =
-        dataAccessService.findAllSubscriptionsAsync()
+    override suspend fun getSubscriptionState(): StateSnapshot<Subscription> =
+        dataAccessService.createSubscriptionSnapshotAsync()
 
     override suspend fun subscriptionRemove(threadIdList: List<Long>) {
         threadIdList.forEach { dataAccessService.removeSubscriptionAsync(it) }
@@ -400,26 +383,20 @@ internal class AppEndpointService(
     override fun onTasksRunning(): Flow<Boolean> =
         EventBus.subscribe<LoadingTasks>().sample(Duration.ofMillis(500)).map { it.loading }
 
-    override suspend fun findAllTasks(): List<TaskEntity> = taskService.findAllAsync()
+    override fun onTaskChanges(): Flow<StateStreamEvent<TaskEntity>> =
+        stateEventStream(
+            EventBus.subscribe<TaskChangeEvent>().map { it.change },
+            { taskService.createSnapshotAsync() },
+        )
+
+    override suspend fun getTaskState(): StateSnapshot<TaskEntity> = taskService.createSnapshotAsync()
 
     override suspend fun findTasksByPostEntityId(postEntityId: Long): List<TaskEntity> =
         taskService.findByPostEntityIdAsync(postEntityId)
 
-    override fun onNewTask(): Flow<TaskEntity> =
-        EventBus.subscribe<TaskCreateEvent>().map { it.taskEntity }
-
-    override fun onUpdateTask(): Flow<TaskEntity> =
-        EventBus.subscribe<TaskUpdateEvent>().map { it.taskEntity }
-
     override suspend fun dismissTask(taskId: Long) = taskService.dismissAsync(taskId)
 
-    override fun onDismissTask(): Flow<Long> =
-        EventBus.subscribe<TaskDismissEvent>().map { it.taskId }
-
     override suspend fun clearTasks() = taskService.clearAsync()
-
-    override fun onClearTasks(): Flow<Unit> =
-        EventBus.subscribe<TaskClearEvent>().map { }
 
     override suspend fun getSettings(): Settings = settingsService.settings
 

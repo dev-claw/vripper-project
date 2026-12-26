@@ -33,8 +33,8 @@ internal class ThreadRepositoryImpl : ThreadRepository {
         return threadEntity.copy(id = id)
     }
 
-    override fun update(threadEntity: ThreadEntity) {
-        ThreadTable.update({ ThreadTable.id eq threadEntity.id }) {
+    override fun update(threadEntity: ThreadEntity): Int {
+        return ThreadTable.update({ ThreadTable.id eq threadEntity.id }) {
             it[title] = threadEntity.title
             it[total] = threadEntity.total
             it[url] = threadEntity.link

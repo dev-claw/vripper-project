@@ -163,18 +163,11 @@ private class WireEndpointApi(
     override fun downloadImage(imageId: Long): Flow<RemoteImageChunk> =
         stream(DownloadRequest(imageId = imageId), client::downloadImage) { it.toDomain() }
 
-    override suspend fun findAllThreads(): List<ForumThread> =
-        client.findAllThreads().execute(EmptyRequest()).threads.map { it.toDomain() }
+    override suspend fun getThreadState() =
+        client.getThreadState().execute(EmptyRequest()).toDomain()
 
-    override fun onNewThread(): Flow<ForumThread> =
-        stream(client::onNewThread) { it.toDomain() }
-
-    override fun onUpdateThread(): Flow<ForumThread> =
-        stream(client::onUpdateThread) { it.toDomain() }
-
-    override fun onDeleteThread(): Flow<Long> = stream(client::onDeleteThread) { it.id }
-
-    override fun onClearThreads(): Flow<Unit> = stream(client::onClearThreads) { }
+    override fun onThreadChanges() =
+        stream(client::onThreadChanges) { it.toDomain() }
 
     override suspend fun removeThreads(ids: List<Long>) {
         client.threadRemove().execute(IdList(ids = ids))
@@ -195,18 +188,11 @@ private class WireEndpointApi(
         )
     }
 
-    override suspend fun findAllSubscriptions(): List<ForumThread> =
-        client.findAllSubscriptions().execute(EmptyRequest()).threads.map { it.toDomain() }
+    override suspend fun getSubscriptionState() =
+        client.getSubscriptionState().execute(EmptyRequest()).toDomain()
 
-    override fun onNewSubscription(): Flow<ForumThread> =
-        stream(client::onNewSubscription) { it.toDomain() }
-
-    override fun onUpdateSubscription(): Flow<ForumThread> =
-        stream(client::onUpdateSubscription) { it.toDomain() }
-
-    override fun onDeleteSubscription(): Flow<Long> = stream(client::onDeleteSubscription) { it.id }
-
-    override fun onClearSubscriptions(): Flow<Unit> = stream(client::onClearSubscriptions) { }
+    override fun onSubscriptionChanges() =
+        stream(client::onSubscriptionChanges) { it.toDomain() }
 
     override suspend fun removeSubscriptions(ids: List<Long>) {
         client.subscriptionRemove().execute(IdList(ids = ids))
@@ -216,16 +202,11 @@ private class WireEndpointApi(
         client.subscriptionClear().execute(EmptyRequest())
     }
 
-    override suspend fun findAllTasks(): List<DownloadTask> =
-        client.findAllTasks().execute(EmptyRequest()).tasks.map { it.toDomain() }
+    override suspend fun getTaskState() =
+        client.getTaskState().execute(EmptyRequest()).toDomain()
 
-    override fun onNewTask(): Flow<DownloadTask> =
-        stream(client::onNewTask) { it.toDomain() }
-
-    override fun onUpdateTask(): Flow<DownloadTask> =
-        stream(client::onUpdateTask) { it.toDomain() }
-
-    override fun onClearTasks(): Flow<Unit> = stream(client::onClearTasks) { }
+    override fun onTaskChanges() =
+        stream(client::onTaskChanges) { it.toDomain() }
 
     override suspend fun clearTasks() {
         client.clearTasks().execute(EmptyRequest())

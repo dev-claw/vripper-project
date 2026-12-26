@@ -8,6 +8,7 @@ import me.vripper.data.repositories.SubscriptionRepository
 import me.vripper.data.repositories.ThreadRepository
 import me.vripper.entities.*
 import me.vripper.event.*
+import me.vripper.model.StateSnapshot
 import me.vripper.vgapi.PostItem
 import java.util.*
 
@@ -153,6 +154,9 @@ internal class DataAccessService(
         subscriptionStore.removeSubscriptionAsync(threadId)
 
     suspend fun clearSubscriptionsAsync() = subscriptionStore.clearSubscriptionsAsync()
+
+    suspend fun createSubscriptionSnapshotAsync(): StateSnapshot<SubscriptionEntity> =
+        subscriptionStore.createSnapshotAsync()
 
     suspend fun findAllSubscriptionsAsync(): List<SubscriptionEntity> =
         subscriptionStore.findAllSubscriptionsAsync()
@@ -411,6 +415,10 @@ internal class DataAccessService(
     suspend fun findImageByIdAsync(id: Long): Optional<ImageEntity> {
         return db.io { Optional.ofNullable(persistenceWriter.findImage(id)) }
     }
+
+    fun createThreadSnapshot(): StateSnapshot<ThreadEntity> = threadStore.createSnapshot()
+
+    suspend fun createThreadSnapshotAsync(): StateSnapshot<ThreadEntity> = threadStore.createSnapshotAsync()
 
     fun findAllThreads(): List<ThreadEntity> = threadStore.findAllThreads()
 

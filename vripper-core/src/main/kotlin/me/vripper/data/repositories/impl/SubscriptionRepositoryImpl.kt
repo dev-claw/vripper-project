@@ -33,8 +33,8 @@ internal class SubscriptionRepositoryImpl : SubscriptionRepository {
         return subscriptionEntity.copy(id = id)
     }
 
-    override fun update(subscriptionEntity: SubscriptionEntity) {
-        SubscriptionTable.update({ SubscriptionTable.id eq subscriptionEntity.id }) {
+    override fun update(subscriptionEntity: SubscriptionEntity): Int {
+        return SubscriptionTable.update({ SubscriptionTable.id eq subscriptionEntity.id }) {
             it[title] = subscriptionEntity.title
             it[total] = subscriptionEntity.total
             it[url] = subscriptionEntity.link

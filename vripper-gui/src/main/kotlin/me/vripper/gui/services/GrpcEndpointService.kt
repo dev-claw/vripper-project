@@ -184,17 +184,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         stub.initLogger(EmptyRequest.getDefaultInstance())
     }
 
-    override fun onNewThread() =
-        stub.onNewThread(EmptyRequest.getDefaultInstance()).map { mapper(it) }
+    override fun onThreadChanges(): Flow<StateStreamEvent<Thread>> =
+        stub.onThreadChanges(EmptyRequest.getDefaultInstance()).map(::mapperThreadEvent)
 
-    override fun onUpdateThread() =
-        stub.onUpdateThread(EmptyRequest.getDefaultInstance()).map { mapper(it) }
-
-    override fun onDeleteThread() =
-        stub.onDeleteThread(EmptyRequest.getDefaultInstance()).map { it.id }
-
-    override fun onClearThreads() =
-        stub.onClearThreads(EmptyRequest.getDefaultInstance()).map { }
+    override suspend fun getThreadState(): StateSnapshot<Thread> =
+        mapperThreadState(stub.getThreadState(EmptyRequest.getDefaultInstance()))
 
     override fun onThreadNewPosts(): Flow<ThreadNewPostsEvent> =
         stub.onThreadNewPosts(EmptyRequest.getDefaultInstance())
@@ -205,10 +199,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
                 }
                 throw throwable
             }
-
-    override suspend fun findAllThreads(): List<Thread> =
-        stub.findAllThreads(EmptyRequest.getDefaultInstance()).threadsList.map(::mapper)
-
 
     override suspend fun threadRemove(threadIdList: List<Long>) {
         stub.threadRemove(IdList.newBuilder().addAllIds(threadIdList).build())
@@ -225,20 +215,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         stub.threadClear(EmptyRequest.getDefaultInstance())
     }
 
-    override fun onNewSubscription() =
-        stub.onNewSubscription(EmptyRequest.getDefaultInstance()).map { mapperSubscription(it) }
+    override fun onSubscriptionChanges(): Flow<StateStreamEvent<Subscription>> =
+        stub.onSubscriptionChanges(EmptyRequest.getDefaultInstance()).map(::mapperSubscriptionEvent)
 
-    override fun onUpdateSubscription() =
-        stub.onUpdateSubscription(EmptyRequest.getDefaultInstance()).map { mapperSubscription(it) }
-
-    override fun onDeleteSubscription() =
-        stub.onDeleteSubscription(EmptyRequest.getDefaultInstance()).map { it.id }
-
-    override fun onClearSubscriptions() =
-        stub.onClearSubscriptions(EmptyRequest.getDefaultInstance()).map { }
-
-    override suspend fun findAllSubscriptions(): List<Subscription> =
-        stub.findAllSubscriptions(EmptyRequest.getDefaultInstance()).threadsList.map(::mapperSubscription)
+    override suspend fun getSubscriptionState(): StateSnapshot<Subscription> =
+        mapperSubscriptionState(stub.getSubscriptionState(EmptyRequest.getDefaultInstance()))
 
     override suspend fun subscriptionRemove(threadIdList: List<Long>) {
         stub.subscriptionRemove(IdList.newBuilder().addAllIds(threadIdList).build())
@@ -293,31 +274,22 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     override fun onTasksRunning(): Flow<Boolean> =
         stub.onTasksRunning(EmptyRequest.getDefaultInstance()).map { it.running }
 
-    override suspend fun findAllTasks(): List<TaskEntity> =
-        stub.findAllTasks(EmptyRequest.getDefaultInstance()).tasksList.map(::mapper)
+    override suspend fun getTaskState(): StateSnapshot<TaskEntity> =
+        mapperTaskState(stub.getTaskState(EmptyRequest.getDefaultInstance()))
+
+    override fun onTaskChanges(): Flow<StateStreamEvent<TaskEntity>> =
+        stub.onTaskChanges(EmptyRequest.getDefaultInstance()).map(::mapperTaskEvent)
 
     override suspend fun findTasksByPostEntityId(postEntityId: Long): List<TaskEntity> =
         stub.findTasksByPostId(Id.newBuilder().setId(postEntityId).build()).tasksList.map(::mapper)
-
-    override fun onNewTask(): Flow<TaskEntity> =
-        stub.onNewTask(EmptyRequest.getDefaultInstance()).map(::mapper)
-
-    override fun onUpdateTask(): Flow<TaskEntity> =
-        stub.onUpdateTask(EmptyRequest.getDefaultInstance()).map(::mapper)
 
     override suspend fun dismissTask(taskId: Long) {
         stub.dismissTask(Id.newBuilder().setId(taskId).build())
     }
 
-    override fun onDismissTask(): Flow<Long> =
-        stub.onDismissTask(EmptyRequest.getDefaultInstance()).map { it.id }
-
     override suspend fun clearTasks() {
         stub.clearTasks(EmptyRequest.getDefaultInstance())
     }
-
-    override fun onClearTasks(): Flow<Unit> =
-        stub.onClearTasks(EmptyRequest.getDefaultInstance()).map { }
 
     override suspend fun getSettings(): Settings =
         mapper(stub.getSettings(EmptyRequest.getDefaultInstance()))
@@ -666,6 +638,66 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             logEntry.postId.takeIf { it > 0 },
         )
     }
+
+    private fun mapperThreadState(state: ThreadState): StateSnapshot<Thread> =
+        StateSnapshot(state.revision, state.threadsList.map(::mapper))
+
+    private fun mapperThreadEvent(event: ThreadStreamEvent): StateStreamEvent<Thread> =
+        when {
+            event.hasSnapshot() -> StateStreamEvent.Snapshot(mapperThreadState(event.snapshot))
+            event.hasChange() -> {
+                val change = event.change
+                StateStreamEvent.Change(
+                    StateChange(
+                        revision = change.revision,
+                        id = change.id,
+                        type = me.vripper.model.StateChangeType.valueOf(change.type.name),
+                        item = if (change.hasThread()) mapper(change.thread) else null,
+                    )
+                )
+            }
+            else -> error("Empty thread stream event")
+        }
+
+    private fun mapperSubscriptionState(state: SubscriptionState): StateSnapshot<Subscription> =
+        StateSnapshot(state.revision, state.subscriptionsList.map(::mapperSubscription))
+
+    private fun mapperSubscriptionEvent(event: SubscriptionStreamEvent): StateStreamEvent<Subscription> =
+        when {
+            event.hasSnapshot() -> StateStreamEvent.Snapshot(mapperSubscriptionState(event.snapshot))
+            event.hasChange() -> {
+                val change = event.change
+                StateStreamEvent.Change(
+                    StateChange(
+                        revision = change.revision,
+                        id = change.id,
+                        type = me.vripper.model.StateChangeType.valueOf(change.type.name),
+                        item = if (change.hasSubscription()) mapperSubscription(change.subscription) else null,
+                    )
+                )
+            }
+            else -> error("Empty subscription stream event")
+        }
+
+    private fun mapperTaskState(state: TaskState): StateSnapshot<TaskEntity> =
+        StateSnapshot(state.revision, state.tasksList.map(::mapper))
+
+    private fun mapperTaskEvent(event: TaskStreamEvent): StateStreamEvent<TaskEntity> =
+        when {
+            event.hasSnapshot() -> StateStreamEvent.Snapshot(mapperTaskState(event.snapshot))
+            event.hasChange() -> {
+                val change = event.change
+                StateStreamEvent.Change(
+                    StateChange(
+                        revision = change.revision,
+                        id = change.id,
+                        type = me.vripper.model.StateChangeType.valueOf(change.type.name),
+                        item = if (change.hasTask()) mapper(change.task) else null,
+                    )
+                )
+            }
+            else -> error("Empty task stream event")
+        }
 
     private fun mapper(task: Task): TaskEntity {
         return TaskEntity(

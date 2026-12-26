@@ -9,24 +9,19 @@ import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
 import me.vripper.gui.utils.GuiErrorReporter
+import me.vripper.model.StateChange
+import me.vripper.model.StateSnapshot
+import me.vripper.model.StateStreamEvent
 import me.vripper.model.ThreadPostId
 import org.koin.core.component.KoinComponent
 import me.vripper.gui.fx.Controller
 
 class ThreadController : KoinComponent, Controller() {
 
-    val newThread = ChannelFlowBuilder.build(
-        {
-            localAppEndpointService.onNewThread().map(::threadModelMapper)
-        },
-        {
-            remoteAppEndpointService.onNewThread().map(::threadModelMapper)
-        },
-    )
-
-    val updateThread = ChannelFlowBuilder.build(
-        localAppEndpointService::onUpdateThread,
-        remoteAppEndpointService::onUpdateThread,
+    val threadChanges = ChannelFlowBuilder.build(
+        { localAppEndpointService.onThreadChanges().map(::stateEventMapper) },
+        { remoteAppEndpointService.onThreadChanges().map(::stateEventMapper) },
+        "thread-state",
     )
 
     val newThreadPosts = ChannelFlowBuilder.build(
@@ -34,21 +29,23 @@ class ThreadController : KoinComponent, Controller() {
         remoteAppEndpointService::onThreadNewPosts,
     )
 
-    val deleteThread = ChannelFlowBuilder.build(
-        localAppEndpointService::onDeleteThread,
-        remoteAppEndpointService::onDeleteThread,
-    )
-
-    val clearThreads = ChannelFlowBuilder.build(
-        localAppEndpointService::onClearThreads,
-        remoteAppEndpointService::onClearThreads,
-    )
-
-    suspend fun findAll(): List<ThreadModel> {
-        return GuiErrorReporter.call("threads.findAll") {
-            currentAppEndpointService().findAllThreads().map(::threadModelMapper)
-        }.getOrDefault(emptyList())
-    }
+    private fun stateEventMapper(event: StateStreamEvent<ThreadEntity>): StateStreamEvent<ThreadModel> =
+        when (event) {
+            is StateStreamEvent.Snapshot -> StateStreamEvent.Snapshot(
+                StateSnapshot(
+                    event.snapshot.revision,
+                    event.snapshot.items.map(::threadModelMapper),
+                )
+            )
+            is StateStreamEvent.Change -> StateStreamEvent.Change(
+                StateChange(
+                    event.change.revision,
+                    event.change.id,
+                    event.change.type,
+                    event.change.item?.let(::threadModelMapper),
+                )
+            )
+        }
 
     private fun threadModelMapper(it: ThreadEntity): ThreadModel {
         return ThreadModel(

@@ -50,17 +50,17 @@ class DataController : KoinComponent {
     }
 
     @SubscribeMapping("/threads")
-    fun queued(): List<Thread> {
-        return runBlocking { appEndpointService.findAllThreads() }
+    fun threads(): StateSnapshot<Thread> {
+        return runBlocking { appEndpointService.getThreadState() }
     }
 
     @SubscribeMapping("/subscriptions")
-    fun subscriptions(): List<Subscription> {
-        return runBlocking { appEndpointService.findAllSubscriptions() }
+    fun subscriptions(): StateSnapshot<Subscription> {
+        return runBlocking { appEndpointService.getSubscriptionState() }
     }
 
     @SubscribeMapping("/tasks")
-    fun tasks(): List<me.vripper.entities.TaskEntity> {
-        return runBlocking { appEndpointService.findAllTasks() }
+    fun tasks(): StateSnapshot<me.vripper.entities.TaskEntity> {
+        return runBlocking { appEndpointService.getTaskState() }
     }
 }

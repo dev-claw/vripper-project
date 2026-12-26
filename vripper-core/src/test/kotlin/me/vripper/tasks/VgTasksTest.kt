@@ -354,7 +354,7 @@ class VgTasksTest {
         assertTrue(result.result.contains("New subscriptions:\n  - #7"))
         assertTrue(result.result.contains("Removed subscriptions:\n  - #9"))
 
-        val saved = app.endpoint.findAllSubscriptions().associateBy { it.threadId }
+        val saved = app.endpoint.getSubscriptionState().items.associateBy { it.threadId }
         assertEquals(setOf(7L, 8L), saved.keys)
         assertEquals(existing.id, saved.getValue(8).id)
         assertEquals("Two", saved.getValue(8).title)
@@ -405,7 +405,7 @@ class VgTasksTest {
         assertEquals(TaskStatus.SUCCESS, result.status)
         assertTrue(result.result.startsWith("Imported 12, refreshed 0, removed 0, failed 0"))
         assertTrue(result.result.contains("... and 2 more"))
-        assertEquals(12, app.endpoint.findAllSubscriptions().size)
+        assertEquals(12, app.endpoint.getSubscriptionState().items.size)
     }
 
     @Test
@@ -439,7 +439,7 @@ class VgTasksTest {
         }
         val noEvent = app.taskFactory.subscriptions().run()
         assertEquals(TaskStatus.SUCCESS, noEvent.status)
-        val updated = app.endpoint.findAllSubscriptions().single()
+        val updated = app.endpoint.getSubscriptionState().items.single()
         assertEquals(existing.id, updated.id)
         assertEquals("", updated.title)
         assertEquals(80, updated.newestPostId)
@@ -507,7 +507,7 @@ class VgTasksTest {
 
         assertEquals(TaskStatus.SUCCESS, result.status)
         assertTrue(result.result.startsWith("Refreshed 1 thread(s), failed 0"))
-        val thread = app.endpoint.findAllThreads().single()
+        val thread = app.endpoint.getThreadState().items.single()
         assertEquals("Updated Title", thread.title)
         assertEquals(999, thread.newestPostId)
         assertEquals(2, thread.total)
@@ -539,7 +539,7 @@ class VgTasksTest {
         val result = app.taskFactory.threadRefresh().run()
 
         assertEquals(TaskStatus.SUCCESS, result.status)
-        val thread = app.endpoint.findAllThreads().single()
+        val thread = app.endpoint.getThreadState().items.single()
         assertEquals(999, thread.newestPostId)
     }
 
@@ -586,7 +586,7 @@ class VgTasksTest {
         assertEquals(TaskStatus.SUCCESS, result.status)
         assertTrue(result.result.startsWith("Processed 1 thread(s) - Queued: 0, Saved: 1, Already queued: 0, Failed: 0"))
         assertTrue(result.result.contains("Saved for later:\n  - thread #100 (1 post(s))"))
-        val thread = app.endpoint.findAllThreads().single()
+        val thread = app.endpoint.getThreadState().items.single()
         assertEquals(100, thread.threadId)
         assertEquals("Thread", thread.title)
         assertEquals(999, thread.newestPostId)
@@ -657,7 +657,7 @@ class VgTasksTest {
         assertTrue(feedQueries.any { it.contains("since=50") })
         awaitTask { it.taskCategory == TaskCategory.QUEUE }
         assertTrue(app.data.existsPostId(55))
-        assertEquals(999, app.endpoint.findAllThreads().single().newestPostId)
+        assertEquals(999, app.endpoint.getThreadState().items.single().newestPostId)
     }
 
     @Test
