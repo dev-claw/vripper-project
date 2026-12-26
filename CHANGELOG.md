@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.6.0](https://github.com/dev-claw/vripper-project/compare/7.5.0...7.6.0) (2026-12-26)
+
+
+### Features
+
+* **post:** add revision tracking and refactor queue state management ([2262365](https://github.com/dev-claw/vripper-project/commit/22623659bce86b1577390f6cedd90526f23cbf7b))
+* **state:** unify thread, subscription, and task change streams ([463769b](https://github.com/dev-claw/vripper-project/commit/463769b3383ecd29fa817f5855cb492b996c91ec))
+
 ## [7.5.0](https://github.com/dev-claw/vripper-project/compare/7.4.0...7.5.0) (2026-12-24)
 
 
