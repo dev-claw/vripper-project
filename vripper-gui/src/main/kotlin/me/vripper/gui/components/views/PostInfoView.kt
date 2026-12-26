@@ -160,7 +160,7 @@ class PostInfoView : View() {
                     this.total = model.total
                     this.hosts = model.hosts
                     this.addedOn = model.addedOn
-                    this.order = model.order
+                    this.order = postController.queueRanks.value.rankOf(id) ?: -1L
                     this.path = model.path
                     this.folderName = model.folderName
                     this.progressCount = model.progressCount
@@ -174,7 +174,8 @@ class PostInfoView : View() {
         }
 
         postUpdatesJob = coroutineScope.launch {
-            postController.updatePostsFlow.filter { it.id == id }.collect { post ->
+            postController.postStateUpdates.collect { update ->
+                val post = update.upserts.firstOrNull { it.id == id } ?: return@collect
                 runLater {
                     if (token != selectionToken) return@runLater
                     postModel.status = post.status.stringValue.lowercase().replaceFirstChar { it.uppercase() }
@@ -201,9 +202,8 @@ class PostInfoView : View() {
         }
 
         queueUpdatesJob = coroutineScope.launch {
-            postController.queueStateUpdate.collect { state ->
-                if (state.rank.isEmpty()) return@collect
-                val rank = state.rank.find { it.postEntityId == id }?.rank ?: -1L
+            postController.queueRanks.collect { ranks ->
+                val rank = ranks.rankOf(id) ?: -1L
                 runLater {
                     if (token != selectionToken) return@runLater
                     postModel.order = rank

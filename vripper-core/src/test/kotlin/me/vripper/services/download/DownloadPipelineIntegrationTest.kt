@@ -3,12 +3,14 @@ package me.vripper.services.download
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.ErrorCountEvent
 import me.vripper.event.EventBus
+import me.vripper.event.QueueRanksEvent
 import me.vripper.event.StoppedAllEvent
 import me.vripper.event.StoppedEvent
 import me.vripper.host.DownloadedImage
@@ -19,7 +21,6 @@ import me.vripper.model.ConnectionSettings
 import me.vripper.model.QueueState
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -122,8 +123,8 @@ class DownloadPipelineIntegrationTest {
             val finished = awaitPost(fixture, post.id) { it.status == Status.FINISHED && it.done == 2 }
             assertEquals(127L, finished.size)
             assertEquals(128L, finished.downloaded)
-            assertEquals(0, fixture.downloadService.getQueueState().remaining)
-            assertEquals(0, fixture.downloadService.getQueueState().running)
+            assertEquals(0, fixture.downloadService.getQueueState().progress.remaining)
+            assertEquals(0, fixture.downloadService.getQueueState().progress.running)
 
             val images = fixture.dataAccessService.findImagesByPostEntityId(post.id)
             assertEquals(2, images.size)
@@ -140,7 +141,7 @@ class DownloadPipelineIntegrationTest {
             }
             fixture.downloadService.awaitPostStatusReconciliation()
             fixture.downloadService.halt()
-            assertEquals(0, fixture.downloadService.getQueueState(includeRanks = false).remaining)
+            assertEquals(0, fixture.downloadService.getQueueState().progress.remaining)
         } finally {
             collector.cancel()
         }
@@ -164,7 +165,7 @@ class DownloadPipelineIntegrationTest {
             assertEquals(0, finished.done)
             val image = fixture.dataAccessService.findImagesByPostEntityId(post.id).single()
             assertEquals(Status.ERROR, image.status)
-            awaitQueueState(fixture) { it.remaining == 0 && it.running == 0 }
+            awaitQueueState(fixture) { it.progress.remaining == 0 && it.progress.running == 0 }
             awaitCondition(message = { "Expected a deferred error count event with count 1, got $errorEvents" }) {
                 errorEvents.any { it.errorCount.count == 1 }
             }
@@ -231,7 +232,7 @@ class DownloadPipelineIntegrationTest {
             fixture.downloadService.init()
             fixture.downloadService.restartAll(listOf(running, queued))
             assertTrue(started.await(5, TimeUnit.SECONDS))
-            awaitQueueState(fixture) { it.running == 1 && it.remaining >= 1 }
+            awaitQueueState(fixture) { it.progress.running == 1 && it.progress.remaining >= 1 }
 
             fixture.downloadService.stopAll()
 
@@ -244,9 +245,9 @@ class DownloadPipelineIntegrationTest {
                 fixture.dataAccessService.findImagesByPostEntityId(queued.id).all { it.status == Status.STOPPED }
             )
             val state = fixture.downloadService.getQueueState()
-            assertEquals(0, state.running)
-            assertEquals(0, state.remaining)
-            assertTrue(state.rank.isEmpty())
+            assertEquals(0, state.progress.running)
+            assertEquals(0, state.progress.remaining)
+            assertTrue(state.ranks.postEntityIds.isEmpty())
             assertEquals(1, stoppedAll.size)
         } finally {
             collector.cancel()
@@ -274,7 +275,7 @@ class DownloadPipelineIntegrationTest {
             fixture.downloadService.init()
             fixture.downloadService.restartAll(listOf(post))
             assertTrue(started.await(5, TimeUnit.SECONDS))
-            awaitQueueState(fixture) { it.running == 1 }
+            awaitQueueState(fixture) { it.progress.running == 1 }
 
             fixture.downloadService.stop(listOf(post.id))
 
@@ -300,7 +301,7 @@ class DownloadPipelineIntegrationTest {
         val third = fixture.savePost(vgPostId = 13, host = 1)
         fixture.downloadService.restartAll(listOf(first, second, third))
 
-        fun ranks() = fixture.downloadService.getQueueState().rank.map { it.postEntityId }
+        fun ranks() = fixture.downloadService.getQueueState().ranks.postEntityIds
 
         assertEquals(listOf(first.id, second.id, third.id), ranks())
         fixture.downloadService.move(second.id, MovePosition.UP)
@@ -320,18 +321,80 @@ class DownloadPipelineIntegrationTest {
     }
 
     @Test
+    fun `rank updates are published as posts leave the queue`() {
+        val firstStarted = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val secondStarted = CountDownLatch(1)
+        val releaseSecond = CountDownLatch(1)
+        val host = FakeHost { context, invocation ->
+            when (invocation) {
+                1 -> {
+                    firstStarted.countDown()
+                    assertTrue(releaseFirst.await(5, TimeUnit.SECONDS))
+                }
+                2 -> {
+                    secondStarted.countDown()
+                    assertTrue(releaseSecond.await(5, TimeUnit.SECONDS))
+                }
+            }
+            writeSuccessfulImage(context)
+        }
+        val fixture = fixtureWithHost(host)
+        fixture.settingsService.settings = fixture.settingsService.settings.copy(
+            connectionSettings = ConnectionSettings(maxGlobalConcurrent = 1, maxConcurrentPerHost = 1),
+        )
+        val first = fixture.savePost(vgPostId = 30, host = 1)
+        val second = fixture.savePost(vgPostId = 31, host = 1)
+        val rankEvents = CopyOnWriteArrayList<List<Long>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<QueueRanksEvent>().collect { rankEvents.add(it.ranks.postEntityIds) }
+        }
+        try {
+            fixture.downloadService.init()
+            fixture.downloadService.restartAll(listOf(first, second))
+            assertTrue(firstStarted.await(5, TimeUnit.SECONDS))
+            assertEquals(
+                listOf(first.id, second.id),
+                fixture.downloadService.getQueueState().ranks.postEntityIds,
+            )
+
+            releaseFirst.countDown()
+            assertTrue(secondStarted.await(5, TimeUnit.SECONDS))
+            awaitCondition(
+                message = {
+                    "Expected ranks to drop the finished post, got " +
+                        fixture.downloadService.getQueueState().ranks.postEntityIds
+                },
+            ) {
+                fixture.downloadService.getQueueState().ranks.postEntityIds == listOf(second.id)
+            }
+            assertTrue(rankEvents.any { it == listOf(second.id) })
+
+            releaseSecond.countDown()
+            awaitQueueState(fixture) {
+                it.progress.remaining == 0 && it.ranks.postEntityIds.isEmpty()
+            }
+            assertTrue(rankEvents.any { it.isEmpty() })
+        } finally {
+            releaseFirst.countDown()
+            releaseSecond.countDown()
+            collector.cancel()
+        }
+    }
+
+    @Test
     fun `restart helpers handle completed posts, missing images and missing post rows`() {
         val host = FakeHost { context, _ -> writeSuccessfulImage(context) }
         val fixture = fixtureWithHost(host)
         val completed = fixture.savePost(vgPostId = 21, host = 1, done = 1)
         fixture.downloadService.restartAll(listOf(completed))
-        assertTrue(fixture.downloadService.getQueueState().rank.isEmpty())
+        assertTrue(fixture.downloadService.getQueueState().ranks.postEntityIds.isEmpty())
 
         val missingImages = fixture.savePost(vgPostId = 22, host = 1, imageCount = 0, total = 1)
         fixture.downloadService.init()
         fixture.downloadService.restartAll(listOf(missingImages))
         awaitPost(fixture, missingImages.id) { it.status == Status.STOPPED }
-        awaitQueueState(fixture) { it.remaining == 0 }
+        awaitQueueState(fixture) { it.progress.remaining == 0 }
 
         val ghost = PostEntity(
             id = 99_999L,
@@ -348,17 +411,17 @@ class DownloadPipelineIntegrationTest {
             folderName = "ghost",
         )
         fixture.downloadService.restartAll(listOf(ghost))
-        awaitQueueState(fixture) { it.remaining == 0 && it.rank.isEmpty() }
+        awaitQueueState(fixture) { it.progress.remaining == 0 && it.ranks.postEntityIds.isEmpty() }
 
         val queued = fixture.savePost(vgPostId = 23, host = 1)
         fixture.downloadService.halt()
         fixture.downloadService.restartAll()
-        assertEquals(listOf(queued.id), fixture.downloadService.getQueueState().rank.map { it.postEntityId })
+        assertEquals(listOf(queued.id), fixture.downloadService.getQueueState().ranks.postEntityIds)
 
         assertThrows(IllegalArgumentException::class.java) {
             fixture.downloadService.stop(emptyList())
         }
-        assertFalse(fixture.downloadService.getQueueState(includeRanks = false).rank.isNotEmpty())
+        assertEquals(listOf(queued.id), fixture.downloadService.getQueueState().ranks.postEntityIds)
     }
 
     private class FakeHost(

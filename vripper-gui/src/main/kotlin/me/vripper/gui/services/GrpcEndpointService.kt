@@ -6,7 +6,6 @@ import io.grpc.ManagedChannelBuilder
 import io.grpc.Status as GrpcStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.ActionState
 import me.vripper.entities.ArtifactType
@@ -25,8 +24,9 @@ import me.vripper.model.DownloadSpeed
 import me.vripper.model.ErrorCount
 import me.vripper.model.ImageChunk
 import me.vripper.model.PostSelection
+import me.vripper.model.QueueProgress
+import me.vripper.model.QueueRanks
 import me.vripper.model.QueueState
-import me.vripper.model.Rank
 import me.vripper.model.ThreadPostId
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.*
@@ -88,8 +88,13 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     override suspend fun findPost(postEntityId: Long): Post =
         mapper(stub.findPost(Id.newBuilder().setId(postEntityId).build()))
 
-    override suspend fun findAllPosts(): List<Post> =
-        stub.findAllPosts(EmptyRequest.getDefaultInstance()).postsList.map(::mapper)
+    override suspend fun getPostState(): PostState {
+        val state = stub.getPostState(EmptyRequest.getDefaultInstance())
+        return PostState(
+            revision = state.revision,
+            posts = state.postsList.map(::mapper),
+        )
+    }
 
     override suspend fun rename(postEntityId: Long, newName: String) {
         stub.rename(
@@ -132,30 +137,15 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         )
     }
 
-    override fun onNewPosts(): Flow<Post> =
-        stub.onNewPosts(EmptyRequest.getDefaultInstance()).map { mapper(it) }
-
-
-    override fun onUpdatePosts(): Flow<Post> =
-        stub.onUpdatePosts(EmptyRequest.getDefaultInstance()).map {
-            mapper(it)
+    override fun onPostChanges(): Flow<PostChange> =
+        stub.onPostChanges(EmptyRequest.getDefaultInstance()).map { change ->
+            PostChange(
+                revision = change.revision,
+                postEntityId = change.postEntityId,
+                deleted = change.deleted,
+                post = if (change.hasPost()) mapper(change.post) else null,
+            )
         }
-
-
-    override fun onDeletePosts() = stub.onDeletePosts(EmptyRequest.getDefaultInstance()).map {
-        it.id
-    }
-
-    override fun onDeletePostBatches(): Flow<List<Long>> =
-        stub.onDeletePostBatches(EmptyRequest.getDefaultInstance())
-            .map { it.idsList }
-            .catch { throwable ->
-                if (GrpcStatus.fromThrowable(throwable).code == GrpcStatus.Code.UNIMPLEMENTED) {
-                    emitAll(stub.onDeletePosts(EmptyRequest.getDefaultInstance()).map { listOf(it.id) })
-                } else {
-                    throw throwable
-                }
-            }
 
 
     override fun onUpdateMetadata(): Flow<Metadata> =
@@ -286,8 +276,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     override fun onVGUserUpdate(): Flow<String> =
         stub.onVGUserUpdate(EmptyRequest.getDefaultInstance()).map { it.user }
 
-    override fun onQueueStateUpdate(): Flow<QueueState> =
-        stub.onQueueStateUpdate(EmptyRequest.getDefaultInstance()).map(::mapper)
+    override fun onQueueProgress(): Flow<QueueProgress> =
+        stub.onQueueProgress(EmptyRequest.getDefaultInstance()).map(::mapper)
+
+    override fun onQueueRanks(): Flow<QueueRanks> =
+        stub.onQueueRanks(EmptyRequest.getDefaultInstance()).map(::mapper)
 
     override suspend fun getQueueState(): QueueState =
         mapper(stub.getQueueState(EmptyRequest.getDefaultInstance()))
@@ -396,10 +389,14 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             subscription = notification.subscription,
         )
 
+    private fun mapper(progress: EndpointServiceOuterClass.QueueProgress) =
+        QueueProgress(progress.running, progress.remaining)
+
+    private fun mapper(ranks: EndpointServiceOuterClass.QueueRanks) =
+        QueueRanks(ranks.postEntityIdsList)
+
     private fun mapper(queueState: EndpointServiceOuterClass.QueueState) =
-        QueueState(queueState.running, queueState.remaining, queueState.rankList.map {
-            Rank(it.postEntityId, it.rank)
-        })
+        QueueState(mapper(queueState.progress), mapper(queueState.ranks))
 
     private fun mapper(settings: SettingsOuterClass.Settings): Settings = Settings(
         viperSettings = ViperSettings(
@@ -586,6 +583,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             userId = postEntity.userId,
             postDate = postEntity.postDate,
             edited = postEntity.edited,
+            revision = postEntity.revision,
         )
     }
 

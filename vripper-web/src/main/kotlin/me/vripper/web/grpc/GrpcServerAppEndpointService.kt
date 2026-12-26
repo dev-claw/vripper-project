@@ -10,6 +10,9 @@ import me.vripper.entities.SubscriptionEntity
 import me.vripper.entities.TaskEntity
 import me.vripper.event.ThreadNewPostsEvent
 import me.vripper.model.*
+import me.vripper.model.QueueProgress
+import me.vripper.model.QueueRanks
+import me.vripper.model.QueueState
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.DownloadSpeed
 import me.vripper.proto.EndpointServiceOuterClass.ErrorCount
@@ -36,27 +39,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override fun onNewPosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.Post> =
-        appEndpointService.onNewPosts().map(::mapper)
+    override fun onPostChanges(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.PostChange> =
+        appEndpointService.onPostChanges().map(::mapper)
 
-
-    override fun onUpdatePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.Post> =
-        appEndpointService.onUpdatePosts().map(::mapper)
-
-
-    override fun onDeletePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDeletePosts().map { id ->
-            EndpointServiceOuterClass.Id.newBuilder().setId(id).build()
-        }
-
-    override fun onDeletePostBatches(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.PostIdList> =
-        appEndpointService.onDeletePostBatches().map {
-            EndpointServiceOuterClass.PostIdList.newBuilder().addAllIds(it).build()
-        }
-
-
-    override suspend fun findAllPosts(request: EndpointServiceOuterClass.EmptyRequest): PostsOuterClass.Posts =
-        PostsOuterClass.Posts.newBuilder().addAllPosts(appEndpointService.findAllPosts().map(::mapper)).build()
+    override suspend fun getPostState(request: EndpointServiceOuterClass.EmptyRequest): PostOuterClass.PostState =
+        mapper(appEndpointService.getPostState())
 
 
     override suspend fun restartAll(request: EndpointServiceOuterClass.IdList): EndpointServiceOuterClass.EmptyResponse {
@@ -94,8 +81,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     override fun onVGUserUpdate(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.VGUser> =
         appEndpointService.onVGUserUpdate().map { EndpointServiceOuterClass.VGUser.newBuilder().setUser(it).build() }
 
-    override fun onQueueStateUpdate(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueState> =
-        appEndpointService.onQueueStateUpdate().map(::mapper)
+    override fun onQueueProgress(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueProgress> =
+        appEndpointService.onQueueProgress().map(::mapper)
+
+    override fun onQueueRanks(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueRanks> =
+        appEndpointService.onQueueRanks().map(::mapper)
 
     override suspend fun getQueueState(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.QueueState {
         return mapper(appEndpointService.getQueueState())
@@ -440,18 +430,22 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         }
     }
 
-    private fun mapper(queueState: QueueState): EndpointServiceOuterClass.QueueState {
-        return with(
-            EndpointServiceOuterClass.QueueState.newBuilder()
-        ) {
-            setRunning(queueState.running)
-            setRemaining(queueState.remaining)
-            addAllRank(queueState.rank.map { rank ->
-                EndpointServiceOuterClass.Rank.newBuilder().setPostEntityId(rank.postEntityId).setRank(rank.rank)
-                    .build()
-            }).build()
-        }
-    }
+    private fun mapper(progress: QueueProgress): EndpointServiceOuterClass.QueueProgress =
+        EndpointServiceOuterClass.QueueProgress.newBuilder()
+            .setRunning(progress.running)
+            .setRemaining(progress.remaining)
+            .build()
+
+    private fun mapper(ranks: QueueRanks): EndpointServiceOuterClass.QueueRanks =
+        EndpointServiceOuterClass.QueueRanks.newBuilder()
+            .addAllPostEntityIds(ranks.postEntityIds)
+            .build()
+
+    private fun mapper(queueState: QueueState): EndpointServiceOuterClass.QueueState =
+        EndpointServiceOuterClass.QueueState.newBuilder()
+            .setProgress(mapper(queueState.progress))
+            .setRanks(mapper(queueState.ranks))
+            .build()
 
     private fun mapper(settings: Settings): SettingsOuterClass.Settings {
         val viperSettings = with(SettingsOuterClass.ViperSettings.newBuilder()) {
@@ -567,7 +561,26 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             userId = post.userId
             postDate = post.postDate
             edited = post.edited
+            revision = post.revision
 
+            build()
+        }
+    }
+
+    private fun mapper(change: PostChange): PostOuterClass.PostChange {
+        return with(PostOuterClass.PostChange.newBuilder()) {
+            revision = change.revision
+            postEntityId = change.postEntityId
+            deleted = change.deleted
+            change.post?.let { post = mapper(it) }
+            build()
+        }
+    }
+
+    private fun mapper(state: PostState): PostOuterClass.PostState {
+        return with(PostOuterClass.PostState.newBuilder()) {
+            revision = state.revision
+            addAllPosts(state.posts.map(::mapper))
             build()
         }
     }

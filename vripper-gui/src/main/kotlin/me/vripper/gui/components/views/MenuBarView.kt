@@ -236,7 +236,7 @@ class MenuBarView : View() {
             }
         }
         downloadActiveProperty.bind(running.greaterThan(0))
-        actionBarController.onQueueStateUpdate.let { flow ->
+        actionBarController.queueProgress.let { flow ->
             coroutineScope.launch {
                 flow.collect {
                     runLater {

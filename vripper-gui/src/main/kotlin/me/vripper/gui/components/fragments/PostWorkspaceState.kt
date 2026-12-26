@@ -88,6 +88,7 @@ class PostWorkspaceState(
             runLater {
                 // A live update may have installed a fresher model already.
                 if (model != null && postModel.get() == null) {
+                    model.order = postController.queueRanks.value.rankOf(postEntityId) ?: -1L
                     postModel.set(model)
                     pendingPostUpdate?.let { post ->
                         applyPostUpdate(model, post)
@@ -98,7 +99,8 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            postController.updatePostsFlow.filter { it.id == postEntityId }.collect { post ->
+            postController.postStateUpdates.collect { update ->
+                val post = update.upserts.firstOrNull { it.id == postEntityId } ?: return@collect
                 runLater {
                     val model = postModel.get()
                     if (model == null) {
@@ -128,9 +130,8 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            postController.queueStateUpdate.collect { state ->
-                if (state.rank.isEmpty()) return@collect
-                val rank = state.rank.find { it.postEntityId == postEntityId }?.rank ?: -1L
+            postController.queueRanks.collect { ranks ->
+                val rank = ranks.rankOf(postEntityId) ?: -1L
                 runLater { postModel.get()?.order = rank }
             }
         }

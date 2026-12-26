@@ -38,14 +38,16 @@ message DownloadSpeed {
 message VGUser {
   string user = 1;
 }
-message Rank {
-  int64 postEntityId = 1;
-  int64 rank = 2;
-}
-message QueueState {
+message QueueProgress {
   int32 running = 1;
   int32 remaining = 2;
-  repeated Rank rank = 3;
+}
+message QueueRanks {
+  repeated int64 postEntityIds = 1;
+}
+message QueueState {
+  QueueProgress progress = 1;
+  QueueRanks ranks = 2;
 }
 message ErrorCount {
   int32 count = 1;
@@ -201,11 +203,8 @@ message ImageChunk {
 
 service EndpointService {
   rpc scanLinks (Links) returns (EmptyResponse) {}
-  rpc onNewPosts (EmptyRequest) returns (stream Post) {}
-  rpc onUpdatePosts (EmptyRequest) returns (stream Post) {}
-  rpc onDeletePosts (EmptyRequest) returns (stream Id) {}
-  rpc onDeletePostBatches (EmptyRequest) returns (stream PostIdList) {}
-  rpc findAllPosts (EmptyRequest) returns (Posts) {}
+  rpc onPostChanges (EmptyRequest) returns (stream PostChange) {}
+  rpc getPostState (EmptyRequest) returns (PostState) {}
   rpc restartAll (IdList) returns (EmptyResponse) {}
   rpc stopAll (IdList) returns (EmptyResponse) {}
   rpc findPost (Id) returns (Post) {}
@@ -215,7 +214,8 @@ service EndpointService {
   rpc onUpdateImages (EmptyRequest) returns (stream Image) {}
   rpc onDownloadSpeed (EmptyRequest) returns (stream DownloadSpeed) {}
   rpc onVGUserUpdate (EmptyRequest) returns (stream VGUser) {}
-  rpc onQueueStateUpdate (EmptyRequest) returns (stream QueueState) {}
+  rpc onQueueProgress (EmptyRequest) returns (stream QueueProgress) {}
+  rpc onQueueRanks (EmptyRequest) returns (stream QueueRanks) {}
   rpc getQueueState (EmptyRequest) returns (QueueState) {}
   rpc onErrorCountUpdate (EmptyRequest) returns (stream ErrorCount) {}
   rpc onTasksRunning (EmptyRequest) returns (stream TasksRunning) {}

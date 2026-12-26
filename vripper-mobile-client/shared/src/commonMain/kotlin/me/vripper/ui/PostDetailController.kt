@@ -14,6 +14,7 @@ import me.vripper.api.EndpointApi
 import me.vripper.data.Image
 import me.vripper.data.MovePosition
 import me.vripper.data.Post
+import me.vripper.data.PostMetadata
 
 class PostDetailController(
     private val api: EndpointApi,
@@ -30,6 +31,8 @@ class PostDetailController(
     private val _queueRank = MutableStateFlow<Long?>(null)
     val queueRank: StateFlow<Long?> = _queueRank.asStateFlow()
 
+    private val reducer = PostStateReducer()
+
     var isLoading by mutableStateOf(true)
         private set
 
@@ -41,8 +44,8 @@ class PostDetailController(
 
     init {
         scope.launch {
-            load()
             startObservers()
+            load()
         }
     }
 
@@ -101,9 +104,9 @@ class PostDetailController(
     private suspend fun load() {
         isLoading = true
         try {
-            _post.value = api.findPost(postId)
+            applyPost(api.findPost(postId))
             _images.value = api.findImages(postId).sortedBy { it.index }
-            _queueRank.value = api.getQueueState().ranks[postId]
+            _queueRank.value = api.getQueueState().ranks.rankOf(postId)
             error = null
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -125,33 +128,44 @@ class PostDetailController(
             onError = ::streamError,
         )
         scope.observeStream(
-            api::onUpdatePosts,
-            onValue = { post ->
-                if (post.id == postId) {
-                    val existing = _post.value
-                    _post.value = if (existing != null && existing.id == post.id) {
-                        post.copy(
-                            resolvedNames = existing.resolvedNames,
-                        )
-                    } else {
-                        post
-                    }
-                }
+            { api.postStateUpdates(reducer) },
+            onValue = { update ->
+                update.upserts.firstOrNull { it.id == postId }?.let(::applyPost)
             },
             onError = ::streamError,
         )
         scope.observeStream(
-            api::onQueueStateUpdate,
-            onValue = { state ->
-                // Progress-only updates omit the rank list; only structural changes carry
-                // it. Keep the post's rank while work remains; accept empty ranks once the
-                // queue is drained so the rank is cleared.
-                if (state.ranks.isNotEmpty() || state.remaining == 0) {
-                    _queueRank.value = state.ranks[postId]
-                }
-            },
+            api::onUpdateMetadata,
+            onValue = { metadata -> if (metadata.postId == postId) applyMetadata(metadata) },
             onError = ::streamError,
         )
+        scope.observeStream(
+            api::onQueueRanks,
+            onValue = { ranks -> _queueRank.value = ranks.rankOf(postId) },
+            onError = ::streamError,
+        )
+    }
+
+    private fun applyPost(post: Post) {
+        val existing = _post.value
+        if (existing != null && existing.id == post.id) {
+            if (post.revision < existing.revision) {
+                return
+            }
+            _post.value = if (post.resolvedNames.isEmpty()) {
+                post.copy(resolvedNames = existing.resolvedNames)
+            } else {
+                post
+            }
+        } else {
+            _post.value = post
+        }
+    }
+
+    private fun applyMetadata(metadata: PostMetadata) {
+        _post.update { current ->
+            current?.takeIf { it.id == postId }?.copy(resolvedNames = metadata.resolvedNames) ?: current
+        }
     }
 
     private fun streamError(t: Throwable) {

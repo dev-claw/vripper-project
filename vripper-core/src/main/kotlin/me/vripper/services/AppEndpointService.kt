@@ -216,48 +216,49 @@ internal class AppEndpointService(
         postActionService.updateCustomFields(postEntityId, customFields)
     }
 
-    override fun onNewPosts(): Flow<Post> =
-        EventBus.subscribe<PostCreateEvent>()
-            .map { it.postEntities.map { post -> mapper(post) } }
-            .flatMapConcat { it.asFlow() }
-
-
-    override fun onUpdatePosts(): Flow<Post> =
-        EventBus.subscribe<PostUpdateEvent>()
-            .flatMapConcat { it.postEntities.asFlow() }
-            .map { postEntity -> mapper(postEntity, null, null) }
-
-
-    override fun onDeletePosts(): Flow<Long> =
-        EventBus.subscribe<PostDeleteEvent>()
-            .flatMapConcat { it.postEntityIds.asFlow() }
-
-    override fun onDeletePostBatches(): Flow<List<Long>> =
-        EventBus.subscribe<PostDeleteEvent>().map { it.postEntityIds }
+    override fun onPostChanges(): Flow<PostChange> =
+        EventBus.subscribe<PostChangeEvent>()
+            .flatMapConcat { event -> event.changes.asFlow() }
+            .map { change ->
+                if (change.deleted) {
+                    PostChange(
+                        revision = change.revision,
+                        postEntityId = change.postEntityId,
+                        deleted = true,
+                        post = null,
+                    )
+                } else {
+                    val postEntity = change.postEntity
+                        ?: throw IllegalStateException("Upsert post change without post entity")
+                    PostChange(
+                        revision = change.revision,
+                        postEntityId = change.postEntityId,
+                        deleted = false,
+                        post = mapper(postEntity, null, null),
+                    )
+                }
+            }
 
 
     override fun onUpdateMetadata(): Flow<Metadata> =
         EventBus.subscribe<MetadataUpdateEvent>().map { it.metadataEntity }
 
 
-    override suspend fun findAllPosts(): List<Post> {
+    override suspend fun getPostState(): PostState {
         val snapshot = dataAccessService.findAllPostsSnapshotAsync()
         val metadataByPost = snapshot.metadata.associateBy { it.postIdRef }
         val actionsByPost = withContext(Dispatchers.IO) { dataAccessService.findAllPostActions() }
             .associateBy { it.postIdRef }
-        return snapshot.posts.map { postEntity ->
-            mapper(
-                postEntity,
-                metadataByPost[postEntity.id],
-                actionsByPost[postEntity.id]
-            )
-        }
-    }
-
-    private suspend fun mapper(postEntity: PostEntity): Post {
-        val metadata = dataAccessService.findMetadataByPostEntityIdAsync(postEntity.id).orElse(null)
-        val action = dataAccessService.findPostActionAsync(postEntity.id)
-        return mapper(postEntity, metadata, action)
+        return PostState(
+            revision = snapshot.revision,
+            posts = snapshot.posts.map { postEntity ->
+                mapper(
+                    postEntity,
+                    metadataByPost[postEntity.id],
+                    actionsByPost[postEntity.id]
+                )
+            },
+        )
     }
 
     private fun mapper(
@@ -293,6 +294,7 @@ internal class AppEndpointService(
             postEntity.userId,
             postEntity.postDate,
             postEntity.edited,
+            postEntity.revision,
         )
     }
 
@@ -382,8 +384,11 @@ internal class AppEndpointService(
     override fun onVGUserUpdate(): Flow<String> =
         EventBus.subscribe<VGUserLoginEvent>().map { it.username }
 
-    override fun onQueueStateUpdate(): Flow<QueueState> =
-        EventBus.subscribe<QueueStateEvent>().map { it.queueState }
+    override fun onQueueProgress(): Flow<QueueProgress> =
+        EventBus.subscribe<QueueProgressEvent>().map { it.progress }
+
+    override fun onQueueRanks(): Flow<QueueRanks> =
+        EventBus.subscribe<QueueRanksEvent>().map { it.ranks }
 
     override suspend fun getQueueState(): QueueState {
         return downloadService.getQueueState()

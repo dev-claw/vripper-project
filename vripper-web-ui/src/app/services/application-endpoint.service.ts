@@ -10,11 +10,20 @@ import { Image } from '../domain/image.model';
 import { Log } from '../domain/log.model';
 import { PostItem } from '../domain/post-item.model';
 import { CustomField, Post } from '../domain/post.model';
-import { QueueState } from '../domain/queue-state.model';
+import { QueueProgress, QueueRanks } from '../domain/queue-state.model';
 import { ServerInfo } from '../domain/server-info.model';
 import { Settings } from '../domain/settings.model';
 import { Task } from '../domain/task.model';
 import { Thread } from '../domain/thread.model';
+import {
+  applyPostChange,
+  applyPostSnapshot,
+  createPostStateModel,
+  isPostRevisionGap,
+  PostChangeMessage,
+  PostMessage,
+  PostStateModel,
+} from './post-state-reducer';
 
 const asArray = <T>(value: unknown): T[] =>
   Array.isArray(value) ? (value as T[]) : value == null ? [] : [value as T];
@@ -35,12 +44,16 @@ export class ApplicationEndpointService {
 
   readonly connectionState = signal(RxStompState.CLOSED);
   readonly tasksRunning = signal(false);
-  readonly queueState = signal<QueueState>(new QueueState(0, 0));
+  readonly queueProgress = signal<QueueProgress>({ running: 0, remaining: 0 });
+  readonly queueRanks = signal<number[]>([]);
   readonly downloadSpeed = signal<DownloadSpeed>(new DownloadSpeed(0));
   readonly vgUsername = signal('');
   readonly errorCount = signal<ErrorCount>(new ErrorCount(0));
   readonly settings = signal<Settings | null>(null);
   readonly posts = signal<Post[]>([]);
+  private postStateModel: PostStateModel = createPostStateModel();
+  private postResyncInFlight = false;
+  private pendingPostChanges: PostChangeMessage[] = [];
   readonly threads = signal<Thread[]>([]);
   readonly subscriptions = signal<Thread[]>([]);
   readonly logs = signal<Log[]>([]);
@@ -82,20 +95,15 @@ export class ApplicationEndpointService {
       .watch('/topic/error-count')
       .subscribe((e) => this.errorCount.set(JSON.parse(e.body)));
     this.rxStomp
-      .watch('/topic/queue-state')
+      .watch('/topic/queue-progress')
+      .subscribe((e) =>
+        this.queueProgress.set(JSON.parse(e.body) as QueueProgress)
+      );
+    this.rxStomp
+      .watch('/topic/queue-ranks')
       .subscribe((e) => {
-        const state = JSON.parse(e.body) as QueueState;
-        // Progress-only updates omit the rank list; only structural changes (start,
-        // stop, move, clear) carry it. While work is still remaining, keep the last
-        // known ranks so queue positions do not disappear during downloads. When the
-        // queue is drained (remaining === 0) the empty rank list is accepted so stale
-        // positions are cleared.
-        this.queueState.update((current) =>
-          (!state.rank || state.rank.length === 0) &&
-          state.remaining > 0
-            ? new QueueState(state.running, state.remaining, current.rank)
-            : state
-        );
+        const ranks = JSON.parse(e.body) as QueueRanks;
+        this.queueRanks.set(ranks.postEntityIds ?? []);
       });
     this.rxStomp
       .watch('/topic/loading')
@@ -104,18 +112,14 @@ export class ApplicationEndpointService {
       .watch('/topic/settings/update')
       .subscribe((e) => this.settings.set(JSON.parse(e.body)));
 
-    this.rxStomp
-      .watch('/topic/posts/new')
-      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body))));
-    this.rxStomp
-      .watch('/topic/posts/updated')
-      .subscribe((e) => this.upsertPosts(asArray(JSON.parse(e.body)), true));
-    this.rxStomp
-      .watch('/topic/posts/deleted')
-      .subscribe((e) => {
-        const ids = new Set<number>(asArray<number>(JSON.parse(e.body)));
-        this.posts.update((posts) => posts.filter((post) => !ids.has(post.id)));
-      });
+    this.rxStomp.watch('/topic/posts').subscribe((e) => {
+      const message = JSON.parse(e.body) as PostMessage;
+      if ('posts' in message) {
+        this.applyPostSnapshot(message.revision, asArray<Post>(message.posts));
+      } else {
+        this.handlePostChange(message);
+      }
+    });
 
     this.rxStomp
       .watch('/topic/threads')
@@ -170,27 +174,58 @@ export class ApplicationEndpointService {
       .subscribe(() => this.tasks.set([]));
   }
 
-  private upsertPosts(updated: Post[], mergeExisting = false) {
-    this.posts.update((posts) => {
-      const byId = new Map(posts.map((post) => [post.id, post]));
-      updated.forEach((post) => {
-        const existing = byId.get(post.id);
-        byId.set(post.id, existing && mergeExisting ? this.mergePost(existing, post) : post);
-      });
-      return [...byId.values()];
-    });
+  private publishPostState() {
+    this.posts.set([...this.postStateModel.posts]);
   }
 
-  private mergePost(existing: Post, updated: Post): Post {
-    return {
-      ...existing,
-      ...updated,
-      resolvedNames: existing.resolvedNames,
-      customFields: existing.customFields,
-      actionState: existing.actionState,
-      actionError: existing.actionError,
-      missingFields: existing.missingFields,
-    };
+  private applyPostSnapshot(revision: number, snapshot: Post[]) {
+    this.postStateModel = applyPostSnapshot(
+      this.postStateModel,
+      revision,
+      snapshot
+    );
+    this.publishPostState();
+  }
+
+  private handlePostChange(change: PostChangeMessage) {
+    if (this.postResyncInFlight) {
+      this.pendingPostChanges.push(change);
+      return;
+    }
+    if (isPostRevisionGap(this.postStateModel, change)) {
+      this.pendingPostChanges.push(change);
+      this.resyncPostState();
+      return;
+    }
+    this.postStateModel = applyPostChange(this.postStateModel, change);
+    this.publishPostState();
+  }
+
+  private resyncPostState() {
+    if (this.postResyncInFlight) {
+      return;
+    }
+    this.postResyncInFlight = true;
+    this.httpClient
+      .get<{ revision: number; posts: Post[] }>(
+        this.baseUrl + '/api/post/state'
+      )
+      .subscribe({
+        next: (state) => {
+          this.applyPostSnapshot(
+            state.revision ?? 0,
+            asArray<Post>(state.posts)
+          );
+          this.postResyncInFlight = false;
+          const pending = this.pendingPostChanges.splice(0);
+          pending.forEach((change) => this.handlePostChange(change));
+        },
+        error: () => {
+          // Keep the last coherent state; the next live revision gap retries.
+          this.postResyncInFlight = false;
+          this.pendingPostChanges = [];
+        },
+      });
   }
 
   private upsertThreads(target: WritableSignal<Thread[]>, updated: Thread[]) {
@@ -207,6 +242,11 @@ export class ApplicationEndpointService {
       updated.forEach((task) => byId.set(task.id, task));
       return [...byId.values()];
     });
+  }
+
+  queueRank(postId: number): number | null {
+    const index = this.queueRanks().indexOf(postId);
+    return index < 0 ? null : index + 1;
   }
 
   imageUrl(postId: number, imageId: number): string {

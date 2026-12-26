@@ -7,8 +7,8 @@ import me.vripper.gui.fx.Controller
 
 class ActionBarController : Controller() {
 
-    val onQueueStateUpdate = ChannelFlowBuilder.build(
-        localAppEndpointService::onQueueStateUpdate,
-        remoteAppEndpointService::onQueueStateUpdate
+    val queueProgress = ChannelFlowBuilder.build(
+        localAppEndpointService::onQueueProgress,
+        remoteAppEndpointService::onQueueProgress
     )
 }

@@ -7,12 +7,14 @@ import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.ErrorCountEvent
 import me.vripper.event.EventBus
-import me.vripper.event.QueueStateEvent
+import me.vripper.event.QueueProgressEvent
+import me.vripper.event.QueueRanksEvent
 import me.vripper.event.StoppedAllEvent
 import me.vripper.event.StoppedEvent
 import me.vripper.model.ErrorCount
+import me.vripper.model.QueueProgress
+import me.vripper.model.QueueRanks
 import me.vripper.model.QueueState
-import me.vripper.model.Rank
 import me.vripper.model.Settings
 import me.vripper.services.DownloadPersistence
 import me.vripper.host.HostRegistry
@@ -66,7 +68,10 @@ private class PostEntry(
     var runningImageCount: Int = 0
 
     fun isVisibleInQueue(): Boolean =
-        phase == PostPhase.QUEUED || phase == PostPhase.LOADING || pendingImageCount > 0
+        phase == PostPhase.QUEUED ||
+            phase == PostPhase.LOADING ||
+            phase == PostPhase.RUNNING ||
+            pendingImageCount > 0
 }
 
 /**
@@ -390,8 +395,8 @@ internal class DownloadCoordinator(
         call { moveInternal(postEntityId, position) }
     }
 
-    fun getQueueState(includeRanks: Boolean = true): QueueState {
-        return call { queueStateInternal(includeRanks) }
+    fun getQueueState(): QueueState {
+        return call { QueueState(queueProgressInternal(), queueRanksInternal()) }
     }
 
     internal fun awaitPostStatusReconciliation(timeoutMs: Long) {
@@ -564,9 +569,8 @@ internal class DownloadCoordinator(
                 command.future.complete(Unit)
                 return
             }
-            selected.forEach { it.status = Status.PENDING }
             selected.chunked(POST_UPDATE_CHUNK_SIZE).forEach { chunk ->
-                downloadPersistence.updatePosts(chunk)
+                downloadPersistence.updatePosts(chunk.map { it.copy(status = Status.PENDING) })
             }
             selected.forEach { post ->
                 val imageCount = (post.total - post.done).coerceAtLeast(0)
@@ -586,7 +590,7 @@ internal class DownloadCoordinator(
             if (!schedulingEnabled) {
                 materializeInitialBacklogInternal()
             }
-            reportQueueStateInternal(includeRanks = true)
+            publishQueueStateInternal()
             if (schedulingEnabled) {
                 materializationRetryAtNanos = 0L
                 scheduleDownloadsInternal()
@@ -648,6 +652,7 @@ internal class DownloadCoordinator(
 
             val pending = PendingStop(targetIds, command.future, stoppingIds, stoppedEntries)
             pendingStop = pending
+            publishQueueStateInternal()
             if (stoppingIds.isEmpty()) {
                 finalizeStop(pending)
             } else {
@@ -685,7 +690,6 @@ internal class DownloadCoordinator(
                 downloadPersistence.stopImagesByPostEntityIdsAndIsNotCompleted(postEntityIds)
             }
             downloadPersistence.finishPosts(postEntityIds)
-            reportQueueStateInternal(includeRanks = true)
             if (pending.postEntityIds == null) {
                 log.debug("[{}] Publishing event: StoppedAllEvent", System.currentTimeMillis())
                 eventBus.publishEvent(StoppedAllEvent())
@@ -770,24 +774,14 @@ internal class DownloadCoordinator(
                 if (lastVisibleIndex < 0) entries.add(entry) else entries.add(lastVisibleIndex + 1, entry)
             }
         }
-        reportQueueStateInternal(includeRanks = true)
+        publishQueueStateInternal()
     }
 
-    private fun queueStateInternal(includeRanks: Boolean): QueueState {
-        val ranks = if (includeRanks) {
-            val result = ArrayList<Rank>()
-            var rank = 1L
-            entries.forEach { entry ->
-                if (entry.isVisibleInQueue()) {
-                    result.add(Rank(entry.postEntityId, rank++))
-                }
-            }
-            result
-        } else {
-            emptyList()
-        }
-        return QueueState(runningTaskCount, pendingImages + deferredImages, ranks)
-    }
+    private fun queueProgressInternal(): QueueProgress =
+        QueueProgress(runningTaskCount, pendingImages + deferredImages)
+
+    private fun queueRanksInternal(): QueueRanks =
+        QueueRanks(entries.filter { it.isVisibleInQueue() }.map { it.postEntityId })
 
     // ---------------------------------------------------------------------------------
     // Materialization
@@ -891,6 +885,7 @@ internal class DownloadCoordinator(
             entry.phase = PostPhase.QUEUED
             entries.remove(entry)
             entries.add(entry)
+            publishQueueStateInternal()
             materializationPassActive = false
             scheduleMaterializationRetryInternal()
             return
@@ -901,6 +896,7 @@ internal class DownloadCoordinator(
                 log.warn("Materialization of post {} found no post row", result.postEntityId)
             }
             finishEmptyMaterialization(entry)
+            publishQueueStateInternal()
             continueMaterializationInternal()
             return
         }
@@ -1068,12 +1064,16 @@ internal class DownloadCoordinator(
             }
             entry.runningImageCount++
             entry.phase = PostPhase.RUNNING
-            post.status = Status.DOWNLOADING
+            val downloadingPost = post.copy(status = Status.DOWNLOADING)
+            entry.post = downloadingPost
             // Queue the DOWNLOADING state before launching the worker. The persistence
             // writer's FIFO mailbox keeps this ahead of the worker's size/progress/final
             // facts, which are also forwarded by the coordinator thread.
-            downloadPersistence.queuePostAndImage(post.copy(), taskImage.copy(status = Status.DOWNLOADING, downloaded = 0))
-            val task = DownloadTask(taskImage.copy(), post.copy(), settingsSnapshot, entry.generation)
+            downloadPersistence.queuePostAndImage(
+                downloadingPost,
+                taskImage.copy(status = Status.DOWNLOADING, downloaded = 0),
+            )
+            val task = DownloadTask(taskImage.copy(), downloadingPost.copy(), settingsSnapshot, entry.generation)
             val runnable = ImageDownloadRunnable(task, reporterFor(task), hostRegistry, vgAuthService)
             task.attach(runnable)
             activeTasks[taskImage.id] = task
@@ -1166,9 +1166,10 @@ internal class DownloadCoordinator(
 
     private fun handleWorkerSize(task: DownloadTask, snapshot: ImageEntity) {
         val context = runningImageFor(task) ?: return
-        val post = context.entry.post ?: return
+        val currentPost = context.entry.post ?: return
         val imageState = context.imageState
-        addSizeIfUnknown(post, imageState.image.size, snapshot.size)
+        val post = addSizeIfUnknown(currentPost, imageState.image.size, snapshot.size)
+        context.entry.post = post
         imageState.image.size = snapshot.size
         if (snapshot.downloaded > imageState.image.downloaded) {
             imageState.image.downloaded = snapshot.downloaded
@@ -1176,11 +1177,8 @@ internal class DownloadCoordinator(
         downloadPersistence.queuePostAndImage(post.copy(), imageState.image.copy())
     }
 
-    private fun addSizeIfUnknown(post: PostEntity, previousSize: Long, reportedSize: Long) {
-        if (previousSize < 0 && reportedSize > 0) {
-            post.size += reportedSize
-        }
-    }
+    private fun addSizeIfUnknown(post: PostEntity, previousSize: Long, reportedSize: Long): PostEntity =
+        if (previousSize < 0 && reportedSize > 0) post.copy(size = post.size + reportedSize) else post
 
     private fun handleWorkerProgress(task: DownloadTask, snapshot: ImageEntity) {
         val imageState = runningImageFor(task)?.imageState ?: return
@@ -1222,10 +1220,11 @@ internal class DownloadCoordinator(
                     // Preserve FINISHED even if a stop/restart raced the completion. The
                     // update is queued before finishPost(), so the writer's FIFO mailbox
                     // commits both together when this was the last image.
-                    val finished = markImageFinished(post, imageState, finalImage)
-                    downloadPersistence.queuePostAndImage(post.copy(), finished)
+                    val (updatedPost, finished) = markImageFinished(post, imageState, finalImage)
+                    entry.post = updatedPost
+                    downloadPersistence.queuePostAndImage(updatedPost.copy(), finished)
                 } else {
-                    addSizeIfUnknown(post, imageState.image.size, finalImage.size)
+                    entry.post = addSizeIfUnknown(post, imageState.image.size, finalImage.size)
                     val failed = markImageFailed(imageState, finalImage, Status.ERROR)
                     downloadPersistence.queueImage(failed)
                 }
@@ -1236,6 +1235,11 @@ internal class DownloadCoordinator(
                     } catch (e: Exception) {
                         log.error("Error while finalizing post {}", post.id, e)
                     }
+                    scheduleErrorCountUpdateInternal()
+                    scheduleDownloadsInternal()
+                    requestMaterializationInternal()
+                    publishQueueStateInternal()
+                    return
                 } else if (entry.runningImageCount == 0) {
                     entry.phase = PostPhase.READY
                 }
@@ -1259,18 +1263,21 @@ internal class DownloadCoordinator(
         post: PostEntity,
         imageState: ImageState?,
         finalImage: ImageEntity,
-    ): ImageEntity {
+    ): Pair<PostEntity, ImageEntity> {
+        var updatedPost = post
         if (imageState != null) {
-            addSizeIfUnknown(post, imageState.image.size, finalImage.size)
+            updatedPost = addSizeIfUnknown(updatedPost, imageState.image.size, finalImage.size)
         }
         val finished = finalImage.copy(status = Status.FINISHED)
-        post.done += 1
-        post.downloaded += finished.size
+        updatedPost = updatedPost.copy(
+            done = updatedPost.done + 1,
+            downloaded = updatedPost.downloaded + finished.size,
+        )
         if (imageState != null) {
             imageState.image = finished
             imageState.phase = ImagePhase.DONE
         }
-        return finished
+        return updatedPost to finished
     }
 
     private fun markImageFailed(
@@ -1300,8 +1307,9 @@ internal class DownloadCoordinator(
             val post = entry?.post
             if (entry != null && post != null) {
                 val imageState = entry.images[active.image.id]
-                val finished = markImageFinished(post, imageState, finalImage)
-                downloadPersistence.queuePostAndImage(post.copy(), finished)
+                val (updatedPost, finished) = markImageFinished(post, imageState, finalImage)
+                entry.post = updatedPost
+                downloadPersistence.queuePostAndImage(updatedPost.copy(), finished)
             } else {
                 runCatching { downloadPersistence.updateImage(finalImage.copy(status = Status.FINISHED)) }
             }
@@ -1322,15 +1330,20 @@ internal class DownloadCoordinator(
     // Events, reconciliation and timers
     // ---------------------------------------------------------------------------------
 
-    private fun reportQueueStateInternal(includeRanks: Boolean) {
-        val state = queueStateInternal(includeRanks)
+    private fun publishQueueStateInternal() {
+        publishQueueProgressInternal()
+        eventBus.publishEvent(QueueRanksEvent(queueRanksInternal()))
+    }
+
+    private fun publishQueueProgressInternal() {
+        val progress = queueProgressInternal()
         log.debug(
-            "[{}] Publishing event: QueueStateEvent(running={}, remaining={})",
+            "[{}] Publishing event: QueueProgressEvent(running={}, remaining={})",
             System.currentTimeMillis(),
-            state.running,
-            state.remaining,
+            progress.running,
+            progress.remaining,
         )
-        eventBus.publishEvent(QueueStateEvent(state))
+        eventBus.publishEvent(QueueProgressEvent(progress))
         scheduleReconciliationInternal()
     }
 
@@ -1400,7 +1413,7 @@ internal class DownloadCoordinator(
 
     private fun runDueTimers(now: Long) {
         if (progressReport.takeIfDue(now)) {
-            reportQueueStateInternal(includeRanks = false)
+            publishQueueProgressInternal()
         }
         if (reconciliation.isDue(now)) {
             if (reconciliation.requested) {

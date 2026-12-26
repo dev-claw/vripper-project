@@ -120,8 +120,8 @@ internal class DownloadService(
         coordinator.move(postEntityId, position)
     }
 
-    fun getQueueState(includeRanks: Boolean = true): QueueState {
-        return coordinator.getQueueState(includeRanks)
+    fun getQueueState(): QueueState {
+        return coordinator.getQueueState()
     }
 
     /** Test/diagnostic hook: waits until the delayed status reconciliation pass ran. */

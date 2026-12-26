@@ -286,7 +286,7 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
 
             else -> "Not initialized"
         }
-        val queueText = queue?.let { "${it.running} running • ${it.remaining} remaining" }
+        val queueText = queue?.let { "${it.progress.running} running • ${it.progress.remaining} remaining" }
             ?: "Unavailable"
 
         val disk = ImageCacheManager.stats()

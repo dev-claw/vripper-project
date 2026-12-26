@@ -25,26 +25,20 @@ class DataBroadcast(
             appEndpointService.initLogger()
         }
         coroutineScope.launch {
-            appEndpointService.onNewPosts().collect {
-                template.convertAndSend("/topic/posts/new", listOf(it))
+            appEndpointService.onPostChanges().collect {
+                template.convertAndSend("/topic/posts", it)
             }
         }
 
         coroutineScope.launch {
-            appEndpointService.onUpdatePosts().collect {
-                template.convertAndSend("/topic/posts/updated", listOf(it))
+            appEndpointService.onQueueProgress().collect {
+                template.convertAndSend("/topic/queue-progress", it)
             }
         }
 
         coroutineScope.launch {
-            appEndpointService.onDeletePosts().collect {
-                template.convertAndSend("/topic/posts/deleted", listOf(it))
-            }
-        }
-
-        coroutineScope.launch {
-            appEndpointService.onQueueStateUpdate().collect {
-                template.convertAndSend("/topic/queue-state", it)
+            appEndpointService.onQueueRanks().collect {
+                template.convertAndSend("/topic/queue-ranks", it)
             }
         }
 

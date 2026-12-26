@@ -3,6 +3,7 @@ package me.vripper.web.restendpoints
 import kotlinx.coroutines.runBlocking
 import me.vripper.entities.PostActionEntity
 import me.vripper.model.PostSelection
+import me.vripper.model.PostState
 import me.vripper.model.ThreadPostId
 import me.vripper.services.IAppEndpointService
 import me.vripper.utilities.LoggerDelegate
@@ -143,6 +144,12 @@ class PostRestEndpoint : KoinComponent {
     @ResponseStatus(value = HttpStatus.OK)
     fun findPreviews(@PathVariable("postId") postId: Long): List<String> {
         return runBlocking { appEndpointService.findPreviewsByPostEntityId(postId) }
+    }
+
+    @GetMapping("/post/state")
+    @ResponseStatus(value = HttpStatus.OK)
+    fun getPostState(): PostState {
+        return runBlocking { appEndpointService.getPostState() }
     }
 
     @GetMapping("/post/actions")

@@ -24,14 +24,12 @@ import me.vripper.gui.utils.matchesStatus
 import me.vripper.gui.utils.openFileDirectory
 import me.vripper.gui.utils.openLink
 import me.vripper.model.Post
-import me.vripper.model.QueueState
+import me.vripper.model.QueueRanks
 import me.vripper.services.download.MovePosition
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import me.vripper.gui.fx.*
 
 enum class PostQuickFilter(val label: String) {
@@ -65,11 +63,7 @@ class PostsTabController : Controller() {
     var quickFilter: PostQuickFilter by quickFilterProperty
 
     private var sortRequest: (() -> Unit)? = null
-    private val latestQueueState = AtomicReference<QueueState?>()
-    private val queueStateUpdateScheduled = AtomicBoolean()
     private val postsById = HashMap<Long, PostModel>()
-    private val pendingPostUpdates = ConcurrentHashMap<Long, Post>()
-    private val postUpdateScheduled = AtomicBoolean()
     private val previewCache = ConcurrentHashMap<Long, List<String>>()
     private val previewRequests = ConcurrentHashMap<Long, Deferred<List<String>>>()
     private val previewGeneration = AtomicLong()
@@ -402,16 +396,6 @@ class PostsTabController : Controller() {
             }
         }
 
-        postController.deletedPostsFlow.let { flow ->
-            coroutineScope.launch {
-                flow.collect { ids ->
-                    runLater {
-                        removePostsByIds(ids)
-                    }
-                }
-            }
-        }
-
         postController.updatePostActionsFlow.let { flow ->
             coroutineScope.launch {
                 flow.collect { action ->
@@ -428,30 +412,25 @@ class PostsTabController : Controller() {
             }
         }
 
-        postController.updatePostsFlow.let { flow ->
+        postController.queueRanks.let { flow ->
             coroutineScope.launch {
-                flow.collect { post ->
-                    pendingPostUpdates[post.id] = post
-                    schedulePostUpdate()
+                flow.collect { ranks ->
+                    runLater { updateQueueRanks(ranks) }
                 }
             }
         }
 
-        postController.queueStateUpdate.let { flow ->
+        postController.postStateUpdates.let { flow ->
             coroutineScope.launch {
-                flow.collect { queueState ->
-                    latestQueueState.set(queueState)
-                    scheduleQueueStateUpdate()
-                }
-            }
-        }
-
-        postController.newPostsFlow.let { flow ->
-            coroutineScope.launch {
-                flow.collect { posts ->
+                flow.collect { update ->
                     runLater {
-                        items.items.addAll(posts)
-                        postsById[posts.id] = posts
+                        if (update.removedIds.isNotEmpty()) {
+                            removePostsByIds(update.removedIds)
+                        }
+                        update.upserts.forEach(::upsertPostModel)
+                        if (update.snapshot && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
+                            placeholderState = PostsPlaceholderState.EMPTY
+                        }
                         requestSort()
                     }
                 }
@@ -462,22 +441,14 @@ class PostsTabController : Controller() {
             GuiEventBus.events.collect {
                 when (it) {
                     GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> {
-                        val postModelList = postController.findAllPosts()
-                        val queueState = postController.getQueueState()
-                        runLater {
-                            items.items.addAll(postModelList)
-                            postModelList.forEach { postsById[it.id] = it }
-                            requestSort()
-                            placeholderState = PostsPlaceholderState.EMPTY
-                            updateQueueState(queueState)
-                        }
+                        // Seed the shared rank state; the state flow applies it to rows.
+                        postController.getQueueState()
                     }
 
                     GuiEventBus.ChangingSession -> runLater {
                         placeholderState = PostsPlaceholderState.LOADING
                         items.items.clear()
                         postsById.clear()
-                        pendingPostUpdates.clear()
                         clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
@@ -486,7 +457,6 @@ class PostsTabController : Controller() {
                     is GuiEventBus.RemoteError -> runLater {
                         items.items.clear()
                         postsById.clear()
-                        pendingPostUpdates.clear()
                         clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
@@ -499,80 +469,50 @@ class PostsTabController : Controller() {
         }
     }
 
-    private fun scheduleQueueStateUpdate() {
-        if (queueStateUpdateScheduled.compareAndSet(false, true)) {
-            runLater(::applyLatestQueueState)
-        }
-    }
-
-    private fun applyLatestQueueState() {
-        try {
-            latestQueueState.getAndSet(null)?.let(::updateQueueState)
-        } finally {
-            queueStateUpdateScheduled.set(false)
-            if (latestQueueState.get() != null && queueStateUpdateScheduled.compareAndSet(false, true)) {
-                runLater(::applyLatestQueueState)
+    private fun upsertPostModel(post: Post) {
+        val existing = postsById[post.id]
+        if (existing == null) {
+            val model = postController.toModel(post).also {
+                it.order = postController.queueRanks.value.rankOf(post.id) ?: -1L
             }
-        }
-    }
-
-    private fun schedulePostUpdate() {
-        if (postUpdateScheduled.compareAndSet(false, true)) {
-            runLater(::applyPendingPostUpdates)
-        }
-    }
-
-    private fun applyPendingPostUpdates() {
-        try {
-            if (pendingPostUpdates.isEmpty()) {
-                return
-            }
-            val updates = ArrayList<Post>(pendingPostUpdates.size)
-            for (key in pendingPostUpdates.keys) {
-                pendingPostUpdates.remove(key)?.let(updates::add)
-            }
-            updates.forEach { post ->
-                val postModel = postsById[post.id] ?: return@forEach
-                postModel.status = post.status.name
-                postModel.progressCount = postController.progressCount(
-                    post.total, post.done, post.downloaded
-                )
-                postModel.done = post.done
-                postModel.progress = postController.progress(post.total, post.done)
-                postModel.path = post.getDownloadFolder()
-                postModel.folderName = post.folderName
-                if (post.status != Status.PENDING && post.status != Status.DOWNLOADING) {
-                    postModel.order = -1
-                }
-            }
-            // SortedList only re-sorts on structural changes or an explicit
-            // sort request. The properties above (progress, status, total...)
-            // can be the active sort key, so re-sort after applying updates.
-            requestSort()
-        } finally {
-            postUpdateScheduled.set(false)
-            if (pendingPostUpdates.isNotEmpty() && postUpdateScheduled.compareAndSet(false, true)) {
-                runLater(::applyPendingPostUpdates)
-            }
-        }
-    }
-
-    private fun updateQueueState(queueState: QueueState) {
-        // Progress-only queue events omit the rank list. Queue rank changes only
-        // arrive on explicit queue operations (start/stop/move) and session load.
-        if (queueState.rank.isEmpty()) {
+            postsById[post.id] = model
+            items.items.add(model)
             return
         }
-        val ranksByPostId = queueState.rank.associate { it.postEntityId to it.rank }
-        var orderChanged = false
-        items.items.forEach { post ->
-            val newOrder = ranksByPostId[post.id] ?: -1L
-            if (post.order != newOrder) {
-                post.order = newOrder
-                orderChanged = true
+        existing.vgPostId = post.postId
+        existing.vgThreadId = post.threadId
+        existing.title = post.postTitle
+        existing.status = post.status.name
+        existing.progressCount = postController.progressCount(
+            post.total, post.done, post.downloaded
+        )
+        existing.done = post.done
+        existing.total = post.total
+        existing.progress = postController.progress(post.total, post.done)
+        existing.path = post.getDownloadFolder()
+        existing.folderName = post.folderName
+    }
+
+    private fun updateQueueRanks(ranks: QueueRanks) {
+        if (applyQueueRanks(items.items, ranks)) {
+            requestSort()
+        }
+    }
+
+    private fun applyQueueRanks(
+        posts: Iterable<PostModel>,
+        ranks: QueueRanks = postController.queueRanks.value,
+    ): Boolean {
+        val ranksByPostId = ranks.ranksByPostId()
+        var changed = false
+        posts.forEach { post ->
+            val rank = ranksByPostId[post.id] ?: -1L
+            if (post.order != rank) {
+                post.order = rank
+                changed = true
             }
         }
-        if (orderChanged) requestSort()
+        return changed
     }
 }
 

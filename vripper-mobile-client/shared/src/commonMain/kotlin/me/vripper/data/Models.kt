@@ -8,7 +8,11 @@ import me.vripper.proto.ImageChunk as ProtoImageChunk
 import me.vripper.proto.Log as ProtoLog
 import me.vripper.proto.Metadata as ProtoMetadata
 import me.vripper.proto.Post as ProtoPost
+import me.vripper.proto.PostChange as ProtoPostChange
+import me.vripper.proto.PostState as ProtoPostState
 import me.vripper.proto.PostSelection as ProtoPostSelection
+import me.vripper.proto.QueueProgress as ProtoQueueProgress
+import me.vripper.proto.QueueRanks as ProtoQueueRanks
 import me.vripper.proto.QueueState as ProtoQueueState
 import me.vripper.proto.Settings as ProtoSettings
 import me.vripper.proto.SystemSettings as ProtoSystemSettings
@@ -36,6 +40,7 @@ data class Post(
     val downloadDirectory: String,
     val author: String,
     val resolvedNames: List<String>,
+    val revision: Long = 0,
 ) {
     val progress: Float
         get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
@@ -52,13 +57,38 @@ data class PostMetadata(
     val resolvedNames: List<String>,
 )
 
-data class QueueState(
+data class PostChange(
+    val revision: Long = 0,
+    val postEntityId: Long = 0,
+    val deleted: Boolean = false,
+    val post: Post? = null,
+)
+
+data class PostState(
+    val revision: Long = 0,
+    val posts: List<Post> = emptyList(),
+)
+
+data class QueueProgress(
     val running: Int = 0,
     val remaining: Int = 0,
-    val ranks: Map<Long, Long> = emptyMap(),
+)
+
+data class QueueRanks(
+    val postEntityIds: List<Long> = emptyList(),
+) {
+    fun rankOf(postId: Long): Long? {
+        val index = postEntityIds.indexOf(postId)
+        return if (index < 0) null else (index + 1).toLong()
+    }
+}
+
+data class QueueState(
+    val progress: QueueProgress = QueueProgress(),
+    val ranks: QueueRanks = QueueRanks(),
 ) {
     val isEmpty: Boolean
-        get() = running == 0 && remaining == 0
+        get() = progress.running == 0 && progress.remaining == 0
 }
 
 data class Image(
@@ -233,12 +263,31 @@ fun ProtoPost.toDomain(): Post = Post(
     downloadDirectory = downloadDirectory,
     author = author,
     resolvedNames = resolvedNames,
+    revision = revision,
 )
 
-fun ProtoQueueState.toDomain(): QueueState = QueueState(
+fun ProtoPostChange.toDomain(): PostChange = PostChange(
+    revision = revision,
+    postEntityId = postEntityId,
+    deleted = deleted,
+    post = post?.toDomain(),
+)
+
+fun ProtoPostState.toDomain(): PostState = PostState(
+    revision = revision,
+    posts = posts.map { it.toDomain() },
+)
+
+fun ProtoQueueProgress.toDomain(): QueueProgress = QueueProgress(
     running = running,
     remaining = remaining,
-    ranks = rank.associate { it.postEntityId to it.rank },
+)
+
+fun ProtoQueueRanks.toDomain(): QueueRanks = QueueRanks(postEntityIds = postEntityIds)
+
+fun ProtoQueueState.toDomain(): QueueState = QueueState(
+    progress = progress?.toDomain() ?: QueueProgress(),
+    ranks = ranks?.toDomain() ?: QueueRanks(),
 )
 
 fun ProtoMetadata.toDomain(): PostMetadata = PostMetadata(

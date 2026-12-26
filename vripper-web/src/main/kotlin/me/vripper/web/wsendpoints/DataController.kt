@@ -14,9 +14,14 @@ import org.springframework.stereotype.Controller
 class DataController : KoinComponent {
     private val appEndpointService: IAppEndpointService by inject(named("localAppEndpointService"))
 
-    @SubscribeMapping("/queue-state")
-    fun queueState(): QueueState {
-        return QueueState(0, 0)
+    @SubscribeMapping("/queue-progress")
+    fun queueProgress(): QueueProgress {
+        return runBlocking { appEndpointService.getQueueState().progress }
+    }
+
+    @SubscribeMapping("/queue-ranks")
+    fun queueRanks(): QueueRanks {
+        return runBlocking { appEndpointService.getQueueState().ranks }
     }
 
     @SubscribeMapping("/download-speed")
@@ -34,9 +39,9 @@ class DataController : KoinComponent {
         return ErrorCount(0)
     }
 
-    @SubscribeMapping("/posts/new")
-    fun posts(): List<Post> {
-        return runBlocking { appEndpointService.findAllPosts() }
+    @SubscribeMapping("/posts")
+    fun posts(): PostState {
+        return runBlocking { appEndpointService.getPostState() }
     }
 
     @SubscribeMapping("/images/{postId}")

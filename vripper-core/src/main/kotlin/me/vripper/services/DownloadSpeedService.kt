@@ -3,7 +3,7 @@ package me.vripper.services
 import kotlinx.coroutines.*
 import me.vripper.event.DownloadSpeedEvent
 import me.vripper.event.EventBus
-import me.vripper.event.QueueStateEvent
+import me.vripper.event.QueueProgressEvent
 import me.vripper.model.DownloadSpeed
 import me.vripper.utilities.LoggerDelegate
 import java.util.concurrent.atomic.AtomicLong
@@ -28,8 +28,8 @@ internal class DownloadSpeedService(
     fun init() {
         queueStateUpdateJob?.cancel()
         queueStateUpdateJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            eventBus.subscribe<QueueStateEvent>().collect {
-                if (it.queueState.running + it.queueState.remaining > 0) {
+            eventBus.subscribe<QueueProgressEvent>().collect {
+                if (it.progress.running + it.progress.remaining > 0) {
                     idleResetJob?.cancel()
                     idleResetJob = null
                     if (job == null || job?.isActive == false) {

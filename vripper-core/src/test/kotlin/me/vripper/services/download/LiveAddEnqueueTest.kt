@@ -12,8 +12,9 @@ import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
-import me.vripper.event.PostUpdateEvent
-import me.vripper.event.QueueStateEvent
+import me.vripper.event.PostChangeEvent
+import me.vripper.event.QueueProgressEvent
+import me.vripper.event.QueueRanksEvent
 import me.vripper.event.StoppedEvent
 import me.vripper.services.DataAccessService
 import me.vripper.utilities.DatabaseManager
@@ -49,12 +50,12 @@ class LiveAddEnqueueTest {
         val second = fixture.savePost(vgPostId = 2, host = 2)
 
         downloadService.restartAll(listOf(first))
-        assertEquals(listOf(first.id), downloadService.getQueueState().rank.map { it.postEntityId })
+        assertEquals(listOf(first.id), downloadService.getQueueState().ranks.postEntityIds)
 
         downloadService.restartAll(listOf(second))
         val state = downloadService.getQueueState()
-        assertEquals(listOf(first.id, second.id), state.rank.map { it.postEntityId })
-        assertEquals(2, state.remaining)
+        assertEquals(listOf(first.id, second.id), state.ranks.postEntityIds)
+        assertEquals(2, state.progress.remaining)
     }
 
     @Test
@@ -65,8 +66,7 @@ class LiveAddEnqueueTest {
         downloadService.restartAll(listOf(running, queued))
 
         val stale = dataAccessService.findPostByEntityId(queued.id)
-        stale.status = Status.DOWNLOADING
-        dataAccessService.updatePost(stale)
+        dataAccessService.updatePost(stale.copy(status = Status.DOWNLOADING))
 
         downloadService.move(queued.id, MovePosition.TOP)
         downloadService.reconcilePostStatuses()
@@ -79,7 +79,9 @@ class LiveAddEnqueueTest {
         val post = fixture.savePost(vgPostId = 1, host = 1)
         val postUpdates = mutableListOf<PostEntity>()
         val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+            EventBus.events.filterIsInstance<PostChangeEvent>().collect { event ->
+                postUpdates.addAll(event.changes.mapNotNull { it.postEntity })
+            }
         }
         try {
             dataAccessService.updatePost(post.copy(status = Status.DOWNLOADING))
@@ -102,7 +104,9 @@ class LiveAddEnqueueTest {
         val image = transaction { imageRepository.findByPostEntityId(post.id).first() }
         val postUpdates = mutableListOf<PostEntity>()
         val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+            EventBus.events.filterIsInstance<PostChangeEvent>().collect { event ->
+                postUpdates.addAll(event.changes.mapNotNull { it.postEntity })
+            }
         }
         try {
             dataAccessService.queuePostAndImage(
@@ -131,7 +135,9 @@ class LiveAddEnqueueTest {
 
         val postUpdates = mutableListOf<PostEntity>()
         val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.events.filterIsInstance<PostUpdateEvent>().collect { postUpdates.addAll(it.postEntities) }
+            EventBus.events.filterIsInstance<PostChangeEvent>().collect { event ->
+                postUpdates.addAll(event.changes.mapNotNull { it.postEntity })
+            }
         }
         try {
             // Completion is queued in the writer mailbox first; reconciliation is a
@@ -187,18 +193,16 @@ class LiveAddEnqueueTest {
         val post = fixture.savePost(vgPostId = 1, host = 1, imageCount = 2)
         val images = transaction { imageRepository.findByPostEntityId(post.id) }
 
-        post.done = 1
         dataAccessService.queuePostAndImage(
-            post,
+            post.copy(done = 1),
             images[0].copy(status = Status.FINISHED, size = 64, downloaded = 64),
         )
 
         val reloaded = dataAccessService.findPostByEntityId(post.id)
         assertEquals(1, reloaded.done)
 
-        reloaded.done = 2
         dataAccessService.queuePostAndImage(
-            reloaded,
+            reloaded.copy(done = 2),
             images[1].copy(status = Status.FINISHED, size = 64, downloaded = 64),
         )
         dataAccessService.finishPost(post.id)
@@ -214,9 +218,8 @@ class LiveAddEnqueueTest {
         // snapshot endpoint.
         val post = fixture.savePost(vgPostId = 1, host = 1, imageCount = 2)
         val images = transaction { imageRepository.findByPostEntityId(post.id) }
-        post.done = 1
         dataAccessService.queuePostAndImage(
-            post,
+            post.copy(done = 1),
             images[0].copy(status = Status.FINISHED, size = 64, downloaded = 64),
         )
 
@@ -241,9 +244,9 @@ class LiveAddEnqueueTest {
 
         assertTrue(stoppedEvents.any { post.id in it.postIds })
         val state = downloadService.getQueueState()
-        assertEquals(0, state.running)
-        assertEquals(0, state.remaining)
-        assertTrue(state.rank.isEmpty())
+        assertEquals(0, state.progress.running)
+        assertEquals(0, state.progress.remaining)
+        assertTrue(state.ranks.postEntityIds.isEmpty())
         assertEquals(Status.STOPPED, dataAccessService.findPostByEntityId(post.id).status)
         assertTrue(dataAccessService.findByPostEntityIdAndIsNotCompleted(post.id).all { it.status == Status.STOPPED })
 
@@ -252,7 +255,7 @@ class LiveAddEnqueueTest {
         val restartedImages = dataAccessService.findByPostEntityIdAndIsNotCompleted(post.id)
         assertEquals(2, restartedImages.size)
         assertTrue(restartedImages.all { it.status == Status.PENDING && it.downloaded == 0L })
-        assertEquals(2, downloadService.getQueueState().remaining)
+        assertEquals(2, downloadService.getQueueState().progress.remaining)
     }
 
     @Test
@@ -288,7 +291,7 @@ class LiveAddEnqueueTest {
 
         assertEquals(
             listOf(oldest.id, middle.id, newest.id),
-            downloadService.getQueueState().rank.map { it.postEntityId },
+            downloadService.getQueueState().ranks.postEntityIds,
         )
     }
 
@@ -326,20 +329,27 @@ class LiveAddEnqueueTest {
             }
         }
 
-        val queueEvents = mutableListOf<QueueStateEvent>()
+        val progressEvents = mutableListOf<QueueProgressEvent>()
+        val rankEvents = mutableListOf<QueueRanksEvent>()
         val collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
-            EventBus.events.filterIsInstance<QueueStateEvent>().collect { queueEvents.add(it) }
+            EventBus.events.filterIsInstance<QueueProgressEvent>().collect { progressEvents.add(it) }
+        }
+        val rankCollector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            EventBus.events.filterIsInstance<QueueRanksEvent>().collect { rankEvents.add(it) }
         }
         try {
             downloadService.restartAll(savedPosts)
         } finally {
             collector.cancel()
+            rankCollector.cancel()
         }
 
         val queueState = downloadService.getQueueState()
-        assertEquals(postCount * imagesPerPost, queueState.remaining)
-        assertEquals(postCount, queueState.rank.size)
-        assertEquals(1, queueEvents.size)
+        assertEquals(postCount * imagesPerPost, queueState.progress.remaining)
+        assertEquals(postCount, queueState.ranks.postEntityIds.size)
+        assertEquals(1, progressEvents.size)
+        assertEquals(1, rankEvents.size)
+        assertEquals(postCount, rankEvents.single().ranks.postEntityIds.size)
         assertEquals(Status.PENDING, dataAccessService.findPostByEntityId(savedPosts.first().id).status)
     }
 }

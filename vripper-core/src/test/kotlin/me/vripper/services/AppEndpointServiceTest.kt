@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -12,6 +13,7 @@ import kotlinx.coroutines.withTimeout
 import me.vripper.entities.CustomField
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.LogEntryEntity
+import me.vripper.entities.PostEntity
 import me.vripper.entities.MetadataEntity
 import me.vripper.entities.PostActionEntity
 import me.vripper.entities.PostActionType
@@ -27,10 +29,10 @@ import me.vripper.event.LoadingTasks
 import me.vripper.event.LogCreateEvent
 import me.vripper.event.MetadataUpdateEvent
 import me.vripper.event.PostActionUpdateEvent
-import me.vripper.event.PostCreateEvent
-import me.vripper.event.PostDeleteEvent
-import me.vripper.event.PostUpdateEvent
-import me.vripper.event.QueueStateEvent
+import me.vripper.event.PostChangeEvent
+import me.vripper.event.PostStateChange
+import me.vripper.event.QueueProgressEvent
+import me.vripper.event.QueueRanksEvent
 import me.vripper.event.SettingsUpdateEvent
 import me.vripper.event.StoppedAllEvent
 import me.vripper.event.StoppedEvent
@@ -52,6 +54,8 @@ import me.vripper.event.VripperEvent
 import me.vripper.model.DownloadRequest
 import me.vripper.model.DownloadSpeed
 import me.vripper.model.ErrorCount
+import me.vripper.model.QueueProgress
+import me.vripper.model.QueueRanks
 import me.vripper.model.QueueState
 import me.vripper.model.Settings
 import me.vripper.model.ViperSettings
@@ -168,8 +172,8 @@ class AppEndpointServiceTest {
         assertEquals("Author", loaded.author)
         assertEquals(7, loaded.userId)
 
-        val all = app.endpoint.findAllPosts()
-        assertEquals(listOf(post.id), all.map { it.id })
+        val all = app.endpoint.getPostState()
+        assertEquals(listOf(post.id), all.posts.map { it.id })
 
         val images = app.endpoint.findImagesByPostEntityId(post.id)
         assertEquals(2, images.size)
@@ -191,31 +195,93 @@ class AppEndpointServiceTest {
     }
 
     @Test
-    fun `post create and update flows emit mapped posts`() = runBlocking {
+    fun `post change flow emits revisioned upserts and tombstones`() = runBlocking {
         val post = app.base.savePost(vgPostId = 8)
-        app.base.saveMetadata(post.id, resolvedNames = listOf("Name"))
+        val upsertEvent = PostChangeEvent(
+            listOf(PostStateChange(revision = 3, postEntityId = post.id, postEntity = post.copy(revision = 3)))
+        )
+        val upsert = expectEvent(app.endpoint.onPostChanges(), upsertEvent)
+        assertEquals(3, upsert.revision)
+        assertEquals(post.id, upsert.postEntityId)
+        assertFalse(upsert.deleted)
+        assertEquals(post.id, upsert.post!!.id)
+        assertEquals(3, upsert.post!!.revision)
+        assertTrue(upsert.post!!.resolvedNames.isEmpty())
+        assertEquals(me.vripper.entities.ActionState.NONE, upsert.post!!.actionState)
 
-        val created = expectEvent(app.endpoint.onNewPosts(), PostCreateEvent(listOf(post)))
-        assertEquals(post.id, created.id)
-        assertEquals(listOf("Name"), created.resolvedNames)
-
-        val updated = expectEvent(app.endpoint.onUpdatePosts(), PostUpdateEvent(listOf(post)))
-        assertEquals(post.id, updated.id)
-        assertTrue(updated.resolvedNames.isEmpty())
-        assertEquals(me.vripper.entities.ActionState.NONE, updated.actionState)
+        val deleteEvent = PostChangeEvent(
+            listOf(
+                PostStateChange(revision = 4, postEntityId = 11L, deleted = true),
+                PostStateChange(revision = 4, postEntityId = 12L, deleted = true),
+            )
+        )
+        val deleted = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
+            start = CoroutineStart.UNDISPATCHED
+        ) { withTimeout(2_000) { app.endpoint.onPostChanges().take(2).toList() } }
+        EventBus.publishEvent(deleteEvent)
+        assertEquals(listOf(11L, 12L), deleted.await().map { it.postEntityId })
+        assertTrue(deleted.await().all { it.deleted && it.post == null })
     }
 
     @Test
-    fun `post delete and metadata flows emit expected values`() = runBlocking {
-        val deleted = expectEvent(app.endpoint.onDeletePosts(), PostDeleteEvent(listOf(11L, 12L)))
-        assertEquals(11L, deleted)
-
-        val batches = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
+    fun `live post changes and snapshots share durable revisions`() = runBlocking {
+        val upsertDeferred = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
             start = CoroutineStart.UNDISPATCHED
-        ) { withTimeout(2_000) { app.endpoint.onDeletePostBatches().first() } }
-        EventBus.publishEvent(PostDeleteEvent(listOf(13L, 14L)))
-        assertEquals(listOf(13L, 14L), batches.await())
+        ) { withTimeout(2_000) { app.endpoint.onPostChanges().first() } }
+        val saved = app.data.saveAndNotify(
+            PostEntity(
+                postTitle = "Live post",
+                threadTitle = "Thread",
+                forum = "Forum",
+                url = "https://example.com/live",
+                token = "token",
+                vgPostId = 99,
+                vgThreadId = 100,
+                total = 1,
+                hosts = setOf("1"),
+                downloadDirectory = app.base.workDir.toString(),
+                folderName = "live",
+                status = Status.PENDING,
+            ),
+            listOf(ImageEntity(url = "https://cdn.example/live.jpg", thumbUrl = "t", host = 1, index = 0)),
+        )
+        val upsert = upsertDeferred.await()
+        assertEquals(saved.revision, upsert.revision)
+        assertEquals(saved.id, upsert.postEntityId)
+        assertFalse(upsert.deleted)
+        assertEquals(saved.id, upsert.post!!.id)
+        assertEquals(Status.PENDING, upsert.post!!.status)
+        assertEquals(upsert.revision, upsert.post!!.revision)
+        val stateAfterCreate = app.endpoint.getPostState()
+        assertTrue(stateAfterCreate.revision >= saved.revision)
+        assertEquals(listOf(saved.id), stateAfterCreate.posts.map { it.id })
 
+        val tombstoneDeferred = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).async(
+            start = CoroutineStart.UNDISPATCHED
+        ) { withTimeout(2_000) { app.endpoint.onPostChanges().filter { it.deleted }.first() } }
+        app.endpoint.remove(listOf(saved.id))
+        val tombstone = tombstoneDeferred.await()
+        assertTrue(tombstone.revision > upsert.revision)
+        assertEquals(saved.id, tombstone.postEntityId)
+        assertTrue(tombstone.deleted)
+        assertNull(tombstone.post)
+        val stateAfterDelete = app.endpoint.getPostState()
+        assertEquals(tombstone.revision, stateAfterDelete.revision)
+        assertTrue(stateAfterDelete.posts.isEmpty())
+    }
+
+    @Test
+    fun `post state snapshot carries watermark and metadata`() = runBlocking {
+        val post = app.base.savePost(vgPostId = 9)
+        app.base.saveMetadata(post.id, resolvedNames = listOf("Name"))
+        val state = app.endpoint.getPostState()
+        assertEquals(post.id, state.posts.single().id)
+        assertEquals(listOf("Name"), state.posts.single().resolvedNames)
+        assertEquals(0L, state.revision)
+    }
+
+    @Test
+    fun `metadata flow emits expected values`() = runBlocking {
         val metadata = MetadataEntity(5, MetadataEntity.Data(listOf("a")))
         assertEquals(metadata, expectEvent(app.endpoint.onUpdateMetadata(), MetadataUpdateEvent(metadata)))
     }
@@ -290,8 +356,10 @@ class AppEndpointServiceTest {
         val user = expectEvent(app.endpoint.onVGUserUpdate(), VGUserLoginEvent("alice"))
         assertEquals("alice", user)
 
-        val queue = QueueState(1, 2)
-        assertEquals(queue, expectEvent(app.endpoint.onQueueStateUpdate(), QueueStateEvent(queue)))
+        val progress = QueueProgress(1, 2)
+        assertEquals(progress, expectEvent(app.endpoint.onQueueProgress(), QueueProgressEvent(progress)))
+        val ranks = QueueRanks(listOf(4L, 5L))
+        assertEquals(ranks, expectEvent(app.endpoint.onQueueRanks(), QueueRanksEvent(ranks)))
 
         val error = ErrorCount(3)
         assertEquals(error, expectEvent(app.endpoint.onErrorCountUpdate(), ErrorCountEvent(error)))
@@ -431,12 +499,12 @@ class AppEndpointServiceTest {
         app.endpoint.stopAll(emptyList())
         app.endpoint.stopAll(listOf(post.id))
         app.endpoint.remove(listOf(post.id), deleteImages = true)
-        assertTrue(app.endpoint.findAllPosts().isEmpty())
+        assertTrue(app.endpoint.getPostState().posts.isEmpty())
 
         val post2 = app.base.savePost(vgPostId = 31, status = Status.FINISHED, done = 1)
         val removed = app.endpoint.clearCompleted(deleteImages = false)
         assertTrue(removed.contains(post2.id))
-        assertTrue(app.endpoint.findAllPosts().isEmpty())
+        assertTrue(app.endpoint.getPostState().posts.isEmpty())
     }
 
     @Test
@@ -585,8 +653,9 @@ class AppEndpointServiceTest {
     @Test
     fun `queue state is exposed from download service`() = runBlocking {
         val state = app.endpoint.getQueueState()
-        assertEquals(0, state.running)
-        assertEquals(0, state.remaining)
+        assertEquals(0, state.progress.running)
+        assertEquals(0, state.progress.remaining)
+        assertTrue(state.ranks.postEntityIds.isEmpty())
     }
 
     @Test
@@ -613,7 +682,7 @@ class AppEndpointServiceTest {
             val first = app.endpoint.dbMigration()
             assertEquals("Successfully imported 1 posts and 1 threads", first)
 
-            val imported = app.endpoint.findAllPosts().single()
+            val imported = app.endpoint.getPostState().posts.single()
             assertEquals(1001L, imported.postId)
             assertEquals(501L, imported.threadId)
             assertEquals("Legacy Post", imported.postTitle)
@@ -651,7 +720,7 @@ class AppEndpointServiceTest {
             assertEquals(7, thread.total)
 
             assertEquals("Nothing to do, everything was imported", app.endpoint.dbMigration())
-            assertEquals(1, app.endpoint.findAllPosts().size)
+            assertEquals(1, app.endpoint.getPostState().posts.size)
             assertEquals(1, app.endpoint.findAllThreads().size)
         } finally {
             cleanupLegacyH2()

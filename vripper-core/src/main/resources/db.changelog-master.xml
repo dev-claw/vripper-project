@@ -408,4 +408,25 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="vripper" id="0022">
+        <addColumn tableName="POST">
+            <column name="REVISION" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <createTable tableName="POST_REVISION">
+            <column name="ID" type="INTEGER">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="POST_REVISION_PK"/>
+            </column>
+            <column name="REVISION" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>INSERT INTO POST_REVISION (ID, REVISION) VALUES (1, 0);</sql>
+    </changeSet>
+    <changeSet author="vripper" id="0023">
+        <sql>
+            UPDATE POST SET REVISION = 0 WHERE REVISION IS NULL;
+        </sql>
+    </changeSet>
 </databaseChangeLog>

@@ -8,6 +8,12 @@ import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
+import me.vripper.event.PostChangeEvent
+import me.vripper.utilities.DatabaseManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -17,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class PersistenceWriterTest {
 
@@ -126,11 +133,6 @@ class PersistenceWriterTest {
         assertEquals(7, writer.findImage(image.id)!!.downloaded)
         writer.writeImages(listOf(image.copy(downloaded = 8)))
         assertEquals(8, writer.findImage(image.id)!!.downloaded)
-        writer.writePostAndImages(listOf(post.copy(postTitle = "Both")), listOf(image.copy(downloaded = 9)))
-        assertEquals("Both", writer.findPost(post.id)!!.postTitle)
-        assertEquals(9, writer.findImage(image.id)!!.downloaded)
-
-        writer.writePostAndImages(emptyList(), emptyList())
         writer.writePosts(emptyList())
         writer.writeImages(emptyList())
         writer.updatePostQueueStatuses(emptyMap())
@@ -453,6 +455,222 @@ class PersistenceWriterTest {
 
         assertEquals(listOf(post.id), finished.map { it.id })
         assertEquals(Status.FINISHED, writer.findPost(post.id)!!.status)
+    }
+
+
+    private fun revision(repository: PostRepository = fixture.postRepository): Long =
+        DatabaseManager.readTransaction { repository.findCurrentRevision() }
+
+    private fun capturePostChanges(): Pair<MutableList<PostChangeEvent>, Job> {
+        val events = CopyOnWriteArrayList<PostChangeEvent>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch {
+            EventBus.subscribe<PostChangeEvent>().collect { events.add(it) }
+        }
+        return events to job
+    }
+
+    @Test
+    fun `writeNow skips no-ops, persists buffered snapshots and allocates monotonic revisions`() {
+        val writer = newWriter()
+        val saved = fixture.savePost(vgPostId = 101, total = 2, status = Status.PENDING)
+        val post = DatabaseManager.readTransaction { fixture.postRepository.findById(saved.id) }!!
+        val (events, job) = capturePostChanges()
+        try {
+            // A write identical to the persisted row is a no-op: no revision, no event.
+            writer.writePost(post)
+            assertEquals(0L, revision())
+            assertTrue(events.isEmpty())
+
+            // Buffer newer progress without flushing it.
+            writer.queuePostAndImage(post.copy(done = 1, downloaded = 10), fixture.saveImages(post.id, 1).single())
+            writer.findPost(post.id)
+
+            // A stale no-op write based on the older persisted row must not discard dirty progress.
+            writer.writePost(post)
+            assertEquals(0L, revision())
+            assertTrue(events.isEmpty())
+            assertEquals(1, writer.findPost(post.id)!!.done)
+
+            // Writing the same snapshot that is buffered must persist it, not drop it as a no-op.
+            writer.writePost(post.copy(done = 1, downloaded = 10))
+            assertEquals(1L, revision())
+            assertEquals(1, events.size)
+            assertEquals(1L, events.single().changes.single().revision)
+            assertEquals(1, events.single().changes.single().postEntity!!.done)
+
+            // Flushing the remaining dirty image does not allocate another post revision.
+            writer.flushPersistenceAndEvents()
+            assertEquals(1L, revision())
+            assertEquals(1, events.size)
+
+            // Caller-supplied revisions are ignored; the durable counter stays monotonic.
+            writer.writePost(post.copy(postTitle = "Updated", revision = 999))
+            assertEquals(2L, revision())
+            assertEquals(2L, events.last().changes.single().revision)
+            writer.writePost(post.copy(postTitle = "Stale input revision", revision = 0))
+            assertEquals(3L, revision())
+            assertEquals(3L, events.last().changes.single().revision)
+            assertEquals(3L, writer.findPost(post.id)!!.revision)
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `snapshot watermark and stop transitions preserve buffered post progress`() {
+        val writer = newWriter()
+        val post = fixture.savePost(vgPostId = 102, total = 2, status = Status.PENDING, imageCount = 1)
+        val image = fixture.dataAccessService.findImagesByPostEntityId(post.id).single()
+        writer.queuePostAndImage(
+            post.copy(status = Status.DOWNLOADING, done = 1, downloaded = 5),
+            image.copy(status = Status.FINISHED, size = 5, downloaded = 5),
+        )
+
+        val dirtySnapshot = writer.createPostStateSnapshot()
+        assertEquals(0L, dirtySnapshot.first)
+        assertEquals(1, dirtySnapshot.second.single().done)
+        assertEquals(Status.DOWNLOADING, dirtySnapshot.second.single().status)
+
+        val (events, job) = capturePostChanges()
+        try {
+            writer.setDownloadingToStopped()
+            assertEquals(1L, revision())
+            val persisted = DatabaseManager.readTransaction { fixture.postRepository.findById(post.id) }!!
+            assertEquals(Status.STOPPED, persisted.status)
+            assertEquals(1, persisted.done)
+            assertEquals(5, persisted.downloaded)
+            assertEquals(1L, persisted.revision)
+            assertEquals(1L, events.last().changes.single().revision)
+
+            // Repeating the stop command is a no-op for posts.
+            writer.setDownloadingToStopped()
+            assertEquals(1L, revision())
+            assertEquals(1, events.size)
+
+            // Queue status reconciliation keeps buffered counters and assigns a new revision.
+            writer.queuePostAndImage(
+                post.copy(status = Status.DOWNLOADING, done = 2, downloaded = 8),
+                image.copy(status = Status.FINISHED, size = 5, downloaded = 5),
+            )
+            writer.updatePostQueueStatuses(mapOf(post.id to Status.PENDING))
+            assertEquals(2L, revision())
+            val reconciled = writer.findPost(post.id)!!
+            assertEquals(Status.PENDING, reconciled.status)
+            assertEquals(2, reconciled.done)
+            assertEquals(2L, reconciled.revision)
+
+            // Reconciling an unchanged status must not bump the revision or drop dirty counters.
+            writer.queuePostAndImage(
+                post.copy(status = Status.PENDING, done = 2, downloaded = 9),
+                image.copy(status = Status.FINISHED, size = 5, downloaded = 5),
+            )
+            writer.updatePostQueueStatuses(mapOf(post.id to Status.PENDING))
+            assertEquals(2L, revision())
+            val unchanged = writer.createPostStateSnapshot()
+            assertEquals(2L, unchanged.first)
+            assertEquals(2, unchanged.second.single().done)
+
+            writer.flushPersistence()
+            assertEquals(3L, revision())
+            assertEquals(3L, writer.findPost(post.id)!!.revision)
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `create and delete tombstones share durable revisions across writer restarts`() {
+        val writer = newWriter()
+        val (events, job) = capturePostChanges()
+        try {
+            val created = writer.createPosts(
+                listOf(
+                    PostEntity(
+                        postTitle = "Created",
+                        threadTitle = "Thread",
+                        forum = "Forum",
+                        prefixId = "",
+                        url = "https://example.com/created",
+                        token = "token",
+                        vgPostId = 201,
+                        vgThreadId = 100,
+                        total = 1,
+                        hosts = setOf("1"),
+                        downloadDirectory = fixture.workDir.toString(),
+                        folderName = "created",
+                        status = Status.PENDING,
+                    ) to listOf(
+                        ImageEntity(url = "https://cdn.example/created.jpg", thumbUrl = "t", host = 1, index = 0)
+                    )
+                )
+            ).single()
+            assertEquals(1L, created.revision)
+            assertEquals(1L, events.single().changes.single().revision)
+            assertEquals(created.id, events.single().changes.single().postEntityId)
+            assertEquals(created.id, fixture.dataAccessService.findImagesByPostEntityId(created.id).single().postEntityId)
+
+            events.clear()
+            writer.deletePosts(listOf(created.id, 99_999L))
+            assertEquals(2L, revision())
+            val tombstone = events.single().changes.single()
+            assertEquals(2L, tombstone.revision)
+            assertEquals(created.id, tombstone.postEntityId)
+            assertTrue(tombstone.deleted)
+            assertNull(tombstone.postEntity)
+            assertEquals(2L, writer.createPostStateSnapshot().first)
+            assertTrue(writer.createPostStateSnapshot().second.isEmpty())
+
+            // Deleting an already missing post is a no-op and allocates no revision.
+            events.clear()
+            writer.deletePosts(listOf(created.id))
+            assertEquals(2L, revision())
+            assertTrue(events.isEmpty())
+        } finally {
+            job.cancel()
+        }
+
+        // A fresh writer/repository instance observes the persisted watermark and continues it.
+        val restartedRepository = me.vripper.data.repositories.impl.PostRepositoryImpl()
+        val restarted = newWriter(postRepository = restartedRepository)
+        assertEquals(2L, revision(restartedRepository))
+        assertEquals(2L, restarted.createPostStateSnapshot().first)
+        val next = restarted.createPosts(
+            listOf(
+                PostEntity(
+                    postTitle = "After restart",
+                    threadTitle = "Thread",
+                    forum = "Forum",
+                    prefixId = "",
+                    url = "https://example.com/after-restart",
+                    token = "token",
+                    vgPostId = 202,
+                    vgThreadId = 100,
+                    total = 1,
+                    hosts = setOf("1"),
+                    downloadDirectory = fixture.workDir.toString(),
+                    folderName = "after-restart",
+                ) to emptyList()
+            )
+        ).single()
+        assertEquals(3L, next.revision)
+        assertEquals(3L, revision(restartedRepository))
+    }
+
+    @Test
+    fun `published post change payloads are isolated from later caller mutation`() {
+        val writer = newWriter()
+        val post = fixture.savePost(vgPostId = 103, total = 1, status = Status.PENDING)
+        val mutableHosts = mutableSetOf("host-a")
+        val (events, job) = capturePostChanges()
+        try {
+            writer.writePost(post.copy(postTitle = "Isolated", hosts = mutableHosts))
+            mutableHosts.add("host-b")
+
+            assertEquals(setOf("host-a"), events.single().changes.single().postEntity!!.hosts)
+            assertEquals(setOf("host-a"), writer.findPost(post.id)!!.hosts)
+        } finally {
+            job.cancel()
+        }
     }
 
     @Test

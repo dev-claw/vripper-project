@@ -672,8 +672,8 @@ private fun verifyStopState(
             "(statuses=${activeImages.groupingBy { it.status }.eachCount()})"
     }
     val queueState = downloadService.getQueueState()
-    if (queueState.running != 0 || queueState.remaining != 0) {
-        failures += "queue not empty after stop: running=${queueState.running}, remaining=${queueState.remaining}"
+    if (queueState.progress.running != 0 || queueState.progress.remaining != 0) {
+        failures += "queue not empty after stop: running=${queueState.progress.running}, remaining=${queueState.progress.remaining}"
     }
     return failures
 }

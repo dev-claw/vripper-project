@@ -1,18 +1,30 @@
 package me.vripper.gui.controller
 
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import me.vripper.entities.CustomField
 import me.vripper.entities.Status
 import me.vripper.gui.components.fragments.BytesImageSource
 import me.vripper.gui.components.fragments.ImageSource
+import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
+import me.vripper.gui.utils.AppEndpointManager.sessionUpdates
 import me.vripper.gui.utils.ChannelFlowBuilder
 import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.DownloadRequest
 import me.vripper.model.Post
+import me.vripper.model.QueueRanks
 import me.vripper.model.QueueState
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
@@ -24,29 +36,12 @@ class PostController : Controller() {
 
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-    val updatePostsFlow =
-        ChannelFlowBuilder.build(
-            localAppEndpointService::onUpdatePosts,
-            remoteAppEndpointService::onUpdatePosts
-        )
-
-    val newPostsFlow = ChannelFlowBuilder.build(
-        {
-            localAppEndpointService.onNewPosts().map { post ->
-                mapper(post)
-            }
-        }, {
-            remoteAppEndpointService.onNewPosts().map { post ->
-                mapper(post)
-            }
-        }
+    private val postStateReducer = PostStateReducer()
+    private val _postStateUpdates = MutableSharedFlow<PostStateUpdate>(
+        replay = 1,
+        extraBufferCapacity = 512,
     )
-
-    val deletedPostsFlow =
-        ChannelFlowBuilder.build(
-            localAppEndpointService::onDeletePostBatches,
-            remoteAppEndpointService::onDeletePostBatches
-        )
+    internal val postStateUpdates: SharedFlow<PostStateUpdate> = _postStateUpdates.asSharedFlow()
 
     val updateMetadataFlow = ChannelFlowBuilder.build(
         localAppEndpointService::onUpdateMetadata,
@@ -58,10 +53,34 @@ class PostController : Controller() {
         remoteAppEndpointService::onUpdatePostActions,
     )
 
-    val queueStateUpdate = ChannelFlowBuilder.build(
-        localAppEndpointService::onQueueStateUpdate,
-        remoteAppEndpointService::onQueueStateUpdate,
+    private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val queueRanksUpdates = ChannelFlowBuilder.build(
+        localAppEndpointService::onQueueRanks,
+        remoteAppEndpointService::onQueueRanks,
     )
+    private val _queueRanks = MutableStateFlow(QueueRanks())
+    val queueRanks: StateFlow<QueueRanks> = _queueRanks.asStateFlow()
+
+    init {
+        queueScope.launch {
+            queueRanksUpdates.collect { _queueRanks.value = it }
+        }
+        queueScope.launch {
+            ChannelFlowBuilder.build(
+                { localAppEndpointService.postStateFlow(postStateReducer) },
+                { remoteAppEndpointService.postStateFlow(postStateReducer) },
+                "post-state",
+            ).collect { update -> _postStateUpdates.emit(update) }
+        }
+        queueScope.launch {
+            sessionUpdates.collect { event ->
+                if (event != GuiEventBus.LocalSession && event != GuiEventBus.RemoteSession) {
+                    _queueRanks.value = QueueRanks()
+                    postStateReducer.reset()
+                }
+            }
+        }
+    }
 
     suspend fun scan(postLinks: String) {
         GuiErrorReporter.call("posts.scan") {
@@ -106,12 +125,6 @@ class PostController : Controller() {
         }.getOrNull()
     }
 
-    suspend fun findAllPosts(): List<PostModel> {
-        return GuiErrorReporter.call("posts.findAll") {
-            currentAppEndpointService().findAllPosts().map(::mapper)
-        }.getOrDefault(emptyList())
-    }
-
     suspend fun findPreviews(postEntityId: Long): List<String> {
         return GuiErrorReporter.call("posts.previews") {
             currentAppEndpointService().findPreviewsByPostEntityId(postEntityId)
@@ -121,7 +134,7 @@ class PostController : Controller() {
     suspend fun getQueueState(): QueueState {
         return GuiErrorReporter.call("queue.state") {
             currentAppEndpointService().getQueueState()
-        }.getOrDefault(QueueState(0, 0))
+        }.onSuccess { _queueRanks.value = it.ranks }.getOrDefault(QueueState())
     }
 
     suspend fun rename(postEntityId: Long, value: String) {

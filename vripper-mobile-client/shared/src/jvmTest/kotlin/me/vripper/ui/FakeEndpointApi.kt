@@ -8,7 +8,11 @@ import me.vripper.data.Image
 import me.vripper.data.LogEntry
 import me.vripper.data.MovePosition
 import me.vripper.data.Post
+import me.vripper.data.PostChange
 import me.vripper.data.PostMetadata
+import me.vripper.data.PostState
+import me.vripper.data.QueueProgress
+import me.vripper.data.QueueRanks
 import me.vripper.data.QueueState
 import me.vripper.data.RemoteImageChunk
 import me.vripper.data.Settings
@@ -19,14 +23,13 @@ import me.vripper.data.ThreadSelection
 open class FakeEndpointApi : EndpointApi {
     override suspend fun getVersion(): String = throw NotImplementedError()
     override suspend fun loggedInUser(): String = throw NotImplementedError()
-    override suspend fun findAllPosts(): List<Post> = throw NotImplementedError()
+    override suspend fun getPostState(): PostState = throw NotImplementedError()
     override suspend fun findPost(postId: Long): Post = throw NotImplementedError()
     override suspend fun getQueueState(): QueueState = throw NotImplementedError()
-    override fun onNewPosts(): Flow<Post> = throw NotImplementedError()
-    override fun onUpdatePosts(): Flow<Post> = throw NotImplementedError()
-    override fun onDeletePosts(): Flow<Long> = throw NotImplementedError()
+    override fun onPostChanges(): Flow<PostChange> = throw NotImplementedError()
     override fun onUpdateMetadata(): Flow<PostMetadata> = throw NotImplementedError()
-    override fun onQueueStateUpdate(): Flow<QueueState> = throw NotImplementedError()
+    override fun onQueueProgress(): Flow<QueueProgress> = throw NotImplementedError()
+    override fun onQueueRanks(): Flow<QueueRanks> = throw NotImplementedError()
     override suspend fun scanLinks(links: String): Unit = throw NotImplementedError()
     override suspend fun startAllPosts(): Unit = throw NotImplementedError()
     override suspend fun stopAllPosts(): Unit = throw NotImplementedError()

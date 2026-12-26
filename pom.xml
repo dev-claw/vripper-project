@@ -77,7 +77,6 @@
                         <exclude>me/vripper/model/PostIdentifier*</exclude>
                         <exclude>me/vripper/model/PostSelection*</exclude>
                         <exclude>me/vripper/model/QueueState*</exclude>
-                        <exclude>me/vripper/model/Rank*</exclude>
                         <exclude>me/vripper/model/ServerInfo*</exclude>
                         <exclude>me/vripper/model/ThreadIdentifier*</exclude>
                         <exclude>me/vripper/model/ThreadPostId*</exclude>

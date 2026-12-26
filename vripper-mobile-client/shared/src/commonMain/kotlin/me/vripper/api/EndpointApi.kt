@@ -7,7 +7,11 @@ import me.vripper.data.Image
 import me.vripper.data.LogEntry
 import me.vripper.data.MovePosition
 import me.vripper.data.Post
+import me.vripper.data.PostChange
 import me.vripper.data.PostMetadata
+import me.vripper.data.PostState
+import me.vripper.data.QueueProgress
+import me.vripper.data.QueueRanks
 import me.vripper.data.QueueState
 import me.vripper.data.RemoteImageChunk
 import me.vripper.data.Settings
@@ -24,15 +28,14 @@ interface EndpointApi {
     suspend fun getVersion(): String
     suspend fun loggedInUser(): String
 
-    suspend fun findAllPosts(): List<Post>
+    suspend fun getPostState(): PostState
     suspend fun findPost(postId: Long): Post
     suspend fun getQueueState(): QueueState
 
-    fun onNewPosts(): Flow<Post>
-    fun onUpdatePosts(): Flow<Post>
-    fun onDeletePosts(): Flow<Long>
+    fun onPostChanges(): Flow<PostChange>
     fun onUpdateMetadata(): Flow<PostMetadata>
-    fun onQueueStateUpdate(): Flow<QueueState>
+    fun onQueueProgress(): Flow<QueueProgress>
+    fun onQueueRanks(): Flow<QueueRanks>
 
     suspend fun scanLinks(links: String)
     suspend fun startAllPosts()

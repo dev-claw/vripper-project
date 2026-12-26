@@ -195,14 +195,21 @@ class DataAccessServiceTest {
         assertEquals(901L, syncPost.vgPostId)
         assertEquals("Created Post_901", syncPost.folderName)
         assertEquals("Author", syncPost.author)
+        assertEquals(Status.PENDING, syncPost.status)
+        assertTrue(syncPost.revision > 0)
         val syncImages = data.findImagesByPostEntityId(syncPost.id)
         assertEquals(1, syncImages.size)
         assertEquals(syncPost.id, syncImages.single().postEntityId)
 
+        fixture.settingsService.settings = fixture.settingsService.settings.copy(
+            downloadSettings = fixture.settingsService.settings.downloadSettings.copy(autoStart = false)
+        )
         val asyncPosts = data.newPostsAsync(listOf(item.copy(postId = 902, title = "Async Post")))
         val asyncPost = asyncPosts.single()
         assertEquals(902L, asyncPost.vgPostId)
         assertEquals("Async Post_902", asyncPost.folderName)
+        assertEquals(Status.STOPPED, asyncPost.status)
+        assertTrue(asyncPost.revision > syncPost.revision)
         assertEquals(1, data.findImagesByPostEntityIdAsync(asyncPost.id).size)
     }
 
@@ -251,10 +258,6 @@ class DataAccessServiceTest {
         data.updateImageAsync(updatedImage.copy(downloaded = 20))
         data.flushEventsNow()
         assertEquals(20, data.findImageByIdAsync(image.id).orElseThrow().downloaded)
-
-        data.updatePostsAndImages(listOf(updatedPost.copy(postTitle = "Bulk")), listOf(image.copy(downloaded = 30)))
-        data.flushPersistenceNow()
-        assertEquals("Bulk", data.findPostByEntityId(saved.id).postTitle)
 
         data.queueImages(listOf(image.copy(status = Status.STOPPED)))
         data.queueImage(image)

@@ -7,6 +7,7 @@ import me.vripper.data.repositories.impl.PostRepositoryImpl
 import me.vripper.data.repositories.impl.SubscriptionRepositoryImpl
 import me.vripper.data.repositories.impl.ThreadRepositoryImpl
 import me.vripper.data.tables.ImageTable
+import me.vripper.data.tables.PostRevisionTable
 import me.vripper.data.tables.PostTable
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
@@ -45,7 +46,7 @@ internal class DownloadTestFixture(
     val downloadService: DownloadService
 
     init {
-        transaction { SchemaUtils.create(PostTable, ImageTable) }
+        transaction { SchemaUtils.create(PostTable, PostRevisionTable, ImageTable) }
 
         settingsService = SettingsService(EventBus)
         settingsService.settings = Settings(

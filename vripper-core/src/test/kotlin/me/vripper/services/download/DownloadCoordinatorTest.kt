@@ -4,7 +4,7 @@ import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
-import me.vripper.event.QueueStateEvent
+import me.vripper.event.QueueProgressEvent
 import me.vripper.host.FakeHost
 import me.vripper.host.HostRegistry
 import me.vripper.model.ConnectionSettings
@@ -19,7 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -118,10 +120,10 @@ class DownloadCoordinatorTest {
             val second = newPost(2)
             persistence.posts[second.id] = second to listOf(newImage(second.id, 20))
             coordinator.restartAll(listOf(first, second))
-            assertEquals(listOf(first.id, second.id), coordinator.getQueueState().rank.map { it.postEntityId })
+            assertEquals(listOf(first.id, second.id), coordinator.getQueueState().ranks.postEntityIds)
 
             coordinator.stop(listOf(second.id))
-            assertEquals(listOf(first.id), coordinator.getQueueState().rank.map { it.postEntityId })
+            assertEquals(listOf(first.id), coordinator.getQueueState().ranks.postEntityIds)
             assertEquals(listOf(second.id), persistence.finishPostsCalls.flatten())
 
             persistence.finishPostsFailure = IllegalStateException("finish boom")
@@ -164,7 +166,7 @@ class DownloadCoordinatorTest {
 
             assertEquals(
                 setOf(first.id, second.id),
-                coordinator.getQueueState().rank.map { it.postEntityId }.toSet(),
+                coordinator.getQueueState().ranks.postEntityIds.toSet(),
             )
         } finally {
             releaseFind.countDown()
@@ -191,7 +193,7 @@ class DownloadCoordinatorTest {
             awaitTrue {
                 persistence.findCalls.get() >= 1 && persistence.finishedPosts.contains(post.id)
             }
-            assertTrue(coordinator.getQueueState().rank.isEmpty())
+            assertTrue(coordinator.getQueueState().ranks.postEntityIds.isEmpty())
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -241,7 +243,7 @@ class DownloadCoordinatorTest {
         try {
             coordinator.restartAll(listOf(post))
 
-            assertEquals(listOf(post.id), coordinator.getQueueState().rank.map { it.postEntityId })
+            assertEquals(listOf(post.id), coordinator.getQueueState().ranks.postEntityIds)
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -258,7 +260,7 @@ class DownloadCoordinatorTest {
             coordinator.restartAll(listOf(post))
 
             awaitTrue { persistence.finishedPosts.contains(post.id) }
-            assertTrue(coordinator.getQueueState().rank.isEmpty())
+            assertTrue(coordinator.getQueueState().ranks.postEntityIds.isEmpty())
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -279,7 +281,7 @@ class DownloadCoordinatorTest {
             executorField.set(coordinator, realExecutor)
 
             awaitTrue(timeoutMs = 8_000) { persistence.finishedPosts.contains(post.id) }
-            assertTrue(coordinator.getQueueState().rank.isEmpty())
+            assertTrue(coordinator.getQueueState().ranks.postEntityIds.isEmpty())
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -301,9 +303,9 @@ class DownloadCoordinatorTest {
 
             awaitTrue { persistence.findCalls.get() >= 2 }
             val state = coordinator.getQueueState()
-            assertEquals(setOf(first.id, second.id), state.rank.map { it.postEntityId }.toSet())
-            assertEquals(2, state.remaining)
-            assertEquals(0, state.running)
+            assertEquals(setOf(first.id, second.id), state.ranks.postEntityIds.toSet())
+            assertEquals(2, state.progress.remaining)
+            assertEquals(0, state.progress.running)
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -329,7 +331,7 @@ class DownloadCoordinatorTest {
             coordinator.restartAll(listOf(post))
 
             awaitTrue { persistence.finishPostAttempts.get() >= 1 }
-            assertTrue(coordinator.getQueueState().rank.isEmpty())
+            assertTrue(coordinator.getQueueState().ranks.postEntityIds.isEmpty())
         } finally {
             runCatching { coordinator.shutdown() }
         }
@@ -547,16 +549,23 @@ class DownloadCoordinatorTest {
         val timerCoordinator = newCoordinator(FakePersistence())
         val timerActorField = privateField("actorThread")
         try {
+            val timerActor = timerActorField.get(timerCoordinator) as Thread
+            awaitThreadState(timerActor, Thread.State.WAITING)
+            val subscribed = CountDownLatch(1)
+            val event = CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) {
+                EventBus.events
+                    .onSubscription { subscribed.countDown() }
+                    .filterIsInstance<QueueProgressEvent>()
+                    .first()
+            }
+            assertTrue(subscribed.await(5, TimeUnit.SECONDS))
             val progressReport = privateFieldOf(timerCoordinator, "progressReport")!!
             val request = progressReport.javaClass.getDeclaredMethod("request", Long::class.javaPrimitiveType).apply {
                 isAccessible = true
             }
             request.invoke(progressReport, System.nanoTime() - 1_000_000_000L)
-            val event = CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) {
-                withTimeout(2_000) { EventBus.subscribe<QueueStateEvent>().first() }
-            }
             timerCoordinator.getQueueState()
-            assertEquals(0, kotlinx.coroutines.runBlocking { event.await() }.queueState.running)
+            assertEquals(0, kotlinx.coroutines.runBlocking { withTimeout(5_000) { event.await() } }.progress.running)
 
             val pollCoordinator = newCoordinator(FakePersistence())
             val post = newPost(20)

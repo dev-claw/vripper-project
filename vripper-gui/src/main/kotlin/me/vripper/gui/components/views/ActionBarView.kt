@@ -156,7 +156,7 @@ class ActionBarView : View() {
         downloadActiveProperty.bind(running.greaterThan(0))
 
         coroutineScope.launch {
-            actionBarController.onQueueStateUpdate.collect {
+            actionBarController.queueProgress.collect {
                 runLater {
                     running.set(it.running)
                 }

@@ -7,14 +7,13 @@ import me.vripper.entities.PostActionType
 import me.vripper.entities.ProcessingState
 import me.vripper.event.ErrorCountEvent
 import me.vripper.event.EventBus
-import me.vripper.event.PostDeleteEvent
 import me.vripper.model.ErrorCount
 import me.vripper.utilities.LoggerDelegate
 
 /**
  * Owns post removal and automation-aware clearing: flushes buffered download state,
- * optionally deletes downloaded artifacts, removes rows through the persistence writer,
- * and publishes the standard delete/error-count events.
+ * optionally deletes downloaded artifacts, removes rows through the persistence writer
+ * (which publishes revisioned delete tombstones), and updates the error count.
  */
 internal class PostDeletionService(
     private val settingsService: SettingsService,
@@ -34,7 +33,6 @@ internal class PostDeletionService(
             postArtifactCleaner.deletePostImages(postEntityIds)
         }
         persistenceWriter.deletePosts(postEntityIds)
-        publishPostDeleteEvent(postEntityIds)
         publishErrorCountEvent(persistenceWriter.countImagesInError())
     }
 
@@ -44,13 +42,7 @@ internal class PostDeletionService(
             postArtifactCleaner.deletePostImages(postEntityIds)
         }
         database.io { persistenceWriter.deletePosts(postEntityIds) }
-        publishPostDeleteEvent(postEntityIds)
         publishErrorCountEvent(database.io { persistenceWriter.countImagesInError() })
-    }
-
-    private fun publishPostDeleteEvent(postEntityIds: List<Long>) {
-        log.debug("[{}] Publishing event: PostDeleteEvent for {} posts", System.currentTimeMillis(), postEntityIds.size)
-        eventBus.publishEvent(PostDeleteEvent(postEntityIds = postEntityIds))
     }
 
     private fun publishErrorCountEvent(errorCount: Int) {
