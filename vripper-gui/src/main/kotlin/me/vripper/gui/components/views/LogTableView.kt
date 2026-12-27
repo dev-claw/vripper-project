@@ -219,12 +219,20 @@ class LogTableView : View() {
                         }
                     }
 
-                    is GuiEventBus.RemoteError -> {
-                        sessionInitJob?.cancel()
-                        runLater {
-                            items.clear()
-                            followTail.set(true)
+                    is GuiEventBus.ConnectionFailure -> runLater {
+                        if (items.isEmpty()) {
                             listView.placeholder = connectionFailurePlaceholder
+                        }
+                    }
+
+                    is GuiEventBus.ConnectionRecovered -> {
+                        val session = AppEndpointManager.currentAppState()
+                        if (session == GuiEventBus.LocalSession || session == GuiEventBus.RemoteSession) {
+                            sessionInitJob?.cancel()
+                            sessionInitJob = coroutineScope.launch {
+                                runLater { listView.placeholder = loadingPlaceholder }
+                                initializeLogSession(session)
+                            }
                         }
                     }
 

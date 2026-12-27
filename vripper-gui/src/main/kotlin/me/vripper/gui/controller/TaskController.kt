@@ -57,7 +57,7 @@ class TaskController : Controller() {
         taskScope.launch {
             GuiEventBus.events.collect { event ->
                 when (event) {
-                    GuiEventBus.ChangingSession, is GuiEventBus.RemoteError -> taskMap.value = emptyMap()
+                    GuiEventBus.ChangingSession -> taskMap.value = emptyMap()
                     else -> {}
                 }
             }

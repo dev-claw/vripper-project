@@ -29,7 +29,8 @@ class GrpcServer(
                         grpcServerAppEndpointService.bindService(),
                         ServerRequestDecryptor(passPhrase),
                         ServerResponseEncryptor(passPhrase)
-                    )
+                    ),
+                    GrpcServerExceptionInterceptor(),
                 )
             )
             .build()

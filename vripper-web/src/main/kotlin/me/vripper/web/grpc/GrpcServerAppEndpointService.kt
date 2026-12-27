@@ -1,8 +1,6 @@
 package me.vripper.web.grpc
 
 import com.google.protobuf.ByteString
-import io.grpc.Status
-import io.grpc.StatusException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.CustomField as EntityCustomField
@@ -57,13 +55,8 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override suspend fun findPost(request: EndpointServiceOuterClass.Id): PostOuterClass.Post {
-        return try {
-            mapper(appEndpointService.findPost(request.id))
-        } catch (e: NoSuchElementException) {
-            throw e.toGrpcNotFound()
-        }
-    }
+    override suspend fun findPost(request: EndpointServiceOuterClass.Id): PostOuterClass.Post =
+        mapper(appEndpointService.findPost(request.id))
 
     override suspend fun findImagesByPostId(request: EndpointServiceOuterClass.Id): Images =
         Images.newBuilder().addAllImages(appEndpointService.findImagesByPostEntityId(request.id).map(::mapper)).build()
@@ -802,6 +795,3 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         }
     }
 }
-
-internal fun NoSuchElementException.toGrpcNotFound(): StatusException =
-    Status.NOT_FOUND.withDescription(message).withCause(this).asException()

@@ -22,7 +22,20 @@ object GuiEventBus {
     object LocalSession : GUIEvent
     object RemoteSession : GUIEvent
     object Undefined : GUIEvent
-    data class RemoteError(val source: String, val message: String) : GUIEvent
+    data class RemoteError(
+        val source: String,
+        val message: String,
+        val kind: ErrorKind = ErrorKind.UNEXPECTED,
+    ) : GUIEvent
+
+    data class ConnectionFailure(val source: String, val message: String) : GUIEvent
+    data class ConnectionRecovered(val source: String) : GUIEvent
+}
+
+enum class ErrorKind {
+    TRANSPORT,
+    DOMAIN,
+    UNEXPECTED,
 }
 
 sealed interface GUIEvent

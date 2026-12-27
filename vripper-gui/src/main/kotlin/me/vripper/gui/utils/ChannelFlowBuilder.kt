@@ -45,6 +45,7 @@ object ChannelFlowBuilder {
                 remoteFlow().cancellable().collect { value ->
                     failureReported = false
                     retryDelay = INITIAL_RETRY_DELAY_MS
+                    GuiErrorReporter.reportStreamValue(source)
                     emit(value)
                 }
                 return@flow
@@ -56,7 +57,7 @@ object ChannelFlowBuilder {
                 }
                 log.error("Remote flow '$source' failed, retrying in ${retryDelay}ms", t)
                 if (!failureReported) {
-                    GuiErrorReporter.report(source, t)
+                    GuiErrorReporter.report(source, t, streamFailure = true)
                     failureReported = true
                 }
                 delay(retryDelay)

@@ -32,6 +32,7 @@ object AppEndpointManager : KoinComponent {
 
     fun set(event: GUIEvent) {
         this.current = event
+        GuiErrorReporter.resetConnectionState()
         _sessionUpdates.tryEmit(event)
     }
 

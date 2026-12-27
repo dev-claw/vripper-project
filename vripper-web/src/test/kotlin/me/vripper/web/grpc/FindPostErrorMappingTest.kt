@@ -10,11 +10,21 @@ class FindPostErrorMappingTest {
     @Test
     fun `missing post is mapped to grpc not found`() {
         val cause = NoSuchElementException("Post with id = 3 does not exist")
+        val status = Status.UNKNOWN.withCause(cause)
 
-        val error = cause.toGrpcNotFound()
+        val mapped = mapServerStatus(status)
 
-        assertEquals(Status.Code.NOT_FOUND, error.status.code)
-        assertEquals("Post with id = 3 does not exist", error.status.description)
-        assertSame(cause, error.status.cause)
+        assertEquals(Status.Code.NOT_FOUND, mapped.code)
+        assertEquals("Post with id = 3 does not exist", mapped.description)
+        assertSame(cause, mapped.cause)
+    }
+
+    @Test
+    fun `invalid argument is mapped and existing statuses are preserved`() {
+        val invalid = Status.UNKNOWN.withCause(IllegalArgumentException("bad input"))
+        assertEquals(Status.Code.INVALID_ARGUMENT, mapServerStatus(invalid).code)
+
+        val unavailable = Status.UNAVAILABLE.withDescription("offline")
+        assertSame(unavailable, mapServerStatus(unavailable))
     }
 }

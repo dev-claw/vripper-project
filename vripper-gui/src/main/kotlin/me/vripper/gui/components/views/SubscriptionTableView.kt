@@ -142,9 +142,12 @@ class SubscriptionTableView : View("Subscriptions") {
                         items.clear()
                     }
 
-                    is GuiEventBus.RemoteError -> runLater {
-                        items.clear()
+                    is GuiEventBus.ConnectionFailure -> runLater {
                         tableView.placeholder = connectionFailurePlaceholder
+                    }
+
+                    is GuiEventBus.ConnectionRecovered -> runLater {
+                        tableView.placeholder = emptyPlaceholder
                     }
 
                     else -> {}

@@ -449,13 +449,14 @@ class PostsTabController : Controller() {
                         activePost = null
                     }
 
-                    is GuiEventBus.RemoteError -> runLater {
-                        items.items.clear()
-                        postsById.clear()
-                        clearPreviewCache()
-                        selectedPosts.clear()
-                        activePost = null
+                    is GuiEventBus.ConnectionFailure -> runLater {
                         placeholderState = PostsPlaceholderState.CONNECTION_FAILURE
+                    }
+
+                    is GuiEventBus.ConnectionRecovered -> runLater {
+                        if (placeholderState == PostsPlaceholderState.CONNECTION_FAILURE) {
+                            placeholderState = PostsPlaceholderState.EMPTY
+                        }
                     }
 
                     else -> {}
@@ -471,7 +472,7 @@ class PostsTabController : Controller() {
                 is PostUpdateOperation.Upsert -> operation.posts.forEach(::upsertPostModel)
             }
         }
-        if (updates.any { it.snapshot } && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
+        if (updates.any { it.snapshot }) {
             placeholderState = PostsPlaceholderState.EMPTY
         }
         // Sorting walks the whole list, so do it once per batch rather than once per post.
