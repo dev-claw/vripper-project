@@ -20,6 +20,7 @@ import me.vripper.gui.components.fragments.RenameFragment
 import me.vripper.entities.Status
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.PostModel
+import me.vripper.gui.utils.UpdateBatcher
 import me.vripper.gui.utils.matchesStatus
 import me.vripper.gui.utils.openFileDirectory
 import me.vripper.gui.utils.openLink
@@ -64,6 +65,7 @@ class PostsTabController : Controller() {
 
     private var sortRequest: (() -> Unit)? = null
     private val postsById = HashMap<Long, PostModel>()
+    private val postUpdates = UpdateBatcher(::runLater, ::applyPostUpdates)
     private val previewCache = ConcurrentHashMap<Long, List<String>>()
     private val previewRequests = ConcurrentHashMap<Long, Deferred<List<String>>>()
     private val previewGeneration = AtomicLong()
@@ -422,18 +424,7 @@ class PostsTabController : Controller() {
 
         postController.postStateUpdates.let { flow ->
             coroutineScope.launch {
-                flow.collect { update ->
-                    runLater {
-                        if (update.removedIds.isNotEmpty()) {
-                            removePostsByIds(update.removedIds)
-                        }
-                        update.upserts.forEach(::upsertPostModel)
-                        if (update.snapshot && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
-                            placeholderState = PostsPlaceholderState.EMPTY
-                        }
-                        requestSort()
-                    }
-                }
+                flow.collect(postUpdates::add)
             }
         }
 
@@ -467,6 +458,20 @@ class PostsTabController : Controller() {
                 }
             }
         }
+    }
+
+    private fun applyPostUpdates(updates: List<PostStateUpdate>) {
+        updates.forEach { update ->
+            if (update.removedIds.isNotEmpty()) {
+                removePostsByIds(update.removedIds)
+            }
+            update.upserts.forEach(::upsertPostModel)
+            if (update.snapshot && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
+                placeholderState = PostsPlaceholderState.EMPTY
+            }
+        }
+        // Sorting walks the whole list, so do it once per batch rather than once per post.
+        requestSort()
     }
 
     private fun upsertPostModel(post: Post) {
