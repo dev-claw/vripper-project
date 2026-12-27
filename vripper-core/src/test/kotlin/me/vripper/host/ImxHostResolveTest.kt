@@ -94,8 +94,8 @@ class ImxHostResolveTest {
         try {
             val success = context("http://imx.to/img-abc.jpg", "https://i.imx.to/t/abc.jpg", settings)
             assertEquals("Original Name" to "https://image.imx.to/u/i/abc.jpg", host.resolve(success))
-            assertEquals(listOf("GET", "POST"), requests)
-            assertEquals(listOf("GET", "POST"), success.requests.map { it.method })
+            assertEquals(listOf("POST"), requests)
+            assertEquals(listOf("POST"), success.requests.map { it.method })
 
             getBody = """<html><body><input name="imgContinue"></body></html>"""
             postBody = """<html><body><span class="img-title">No Value Name</span></body></html>"""
