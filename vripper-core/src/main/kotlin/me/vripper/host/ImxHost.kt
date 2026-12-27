@@ -47,46 +47,49 @@ internal class ImxHost(
         return if (context.settings.hostSettings[HostName.IMX]?.get(HostSettingKey.TRY_TO_FETCH_ORIGINAL_FILENAME)
                 .toBoolean()
         ) {
-            val document = fetchDocument(pageUrl, context)
-            var value: String? = null
-            log.debug("Looking for xpath expression $CONTINUE_BUTTON_XPATH in $pageUrl")
-            val contDiv = XpathUtils.getAsNode(document, CONTINUE_BUTTON_XPATH)
-                ?: throw HostException("$CONTINUE_BUTTON_XPATH cannot be found")
-            val node = contDiv.attributes.getNamedItem("value")
-            if (node != null) {
-                value = node.textContent
-            }
-            log.debug("Click button found for $pageUrl")
-            val httpPost: HttpPost = HttpPost(pageUrl).also {
-                it.entity = UrlEncodedFormEntity(listOf(BasicNameValuePair("imgContinue", value)))
-            }.also { context.requests.add(it) }
-            log.debug("Requesting {}", httpPost)
-            val stringResponse = httpService.execute(
-                httpPost, context.httpContext
-            ) { response ->
-                if(response.code / 100 != 2) {
-                    log.warn("$httpPost retured ${response.code}: ${response.reasonPhrase}")
-                    ""
-                } else {
-                    log.debug("Cleaning response for {}", httpPost)
-                    EntityUtils.toString(response.entity)
-                }
-            }
-
-            val doc = HtmlUtils.clean(stringResponse)
-
-            log.debug("Looking for xpath expression $TITLE_XPATH in $pageUrl")
-            val imgNode = XpathUtils.getAsNode(doc, TITLE_XPATH)
-
-            log.debug("Resolving name for $pageUrl")
-            val imgTitle = imgNode?.textContent?.trim() ?: ""
-            imgTitle.ifBlank {
+            fetchTitle(pageUrl, context).ifBlank {
                 log.warn("Failed to retrieve the original title for ${context.imageEntity.url}, defaulting to generic file name")
                 getDefaultImageName(context.imageEntity.thumbUrl)
             }
         } else {
             getDefaultImageName(context.imageEntity.thumbUrl)
         }
+    }
+
+    /** The page accepts the form POST without a prior GET, so one request is normally enough. */
+    internal fun fetchTitle(pageUrl: String, context: ImageDownloadRunnable.Context): String =
+        postContinue(pageUrl, CONTINUE_VALUE, context).ifBlank {
+            log.debug("Direct POST gave no title for $pageUrl, falling back to GET then POST")
+            postContinue(pageUrl, fetchContinueValue(pageUrl, context), context)
+        }
+
+    private fun fetchContinueValue(pageUrl: String, context: ImageDownloadRunnable.Context): String {
+        val document = fetchDocument(pageUrl, context)
+        log.debug("Looking for xpath expression $CONTINUE_BUTTON_XPATH in $pageUrl")
+        val button = XpathUtils.getAsNode(document, CONTINUE_BUTTON_XPATH)
+            ?: throw HostException("$CONTINUE_BUTTON_XPATH cannot be found")
+        return button.attributes.getNamedItem("value")?.textContent ?: CONTINUE_VALUE
+    }
+
+    /** Submits the continue form and returns the image title, or "" when there is none. */
+    private fun postContinue(pageUrl: String, value: String, context: ImageDownloadRunnable.Context): String {
+        val httpPost = HttpPost(pageUrl).also {
+            it.entity = UrlEncodedFormEntity(listOf(BasicNameValuePair("imgContinue", value)))
+        }.also { context.requests.add(it) }
+        log.debug("Requesting {}", httpPost)
+        val response = httpService.execute(httpPost, context.httpContext) { response ->
+            if (response.code / 100 != 2) {
+                log.warn("$httpPost returned ${response.code}: ${response.reasonPhrase}")
+                ""
+            } else {
+                EntityUtils.toString(response.entity)
+            }
+        }
+        if (response.isBlank()) {
+            return ""
+        }
+        log.debug("Looking for xpath expression $TITLE_XPATH in $pageUrl")
+        return XpathUtils.getAsNode(HtmlUtils.clean(response), TITLE_XPATH)?.textContent?.trim() ?: ""
     }
 
     private fun findPattern(image: ImageEntity): ImxLink {
@@ -140,6 +143,7 @@ internal class ImxHost(
     }
 
     companion object {
+        private const val CONTINUE_VALUE = "Continue to your image..."
         private const val CONTINUE_BUTTON_XPATH = "//*[@name='imgContinue']"
         private const val TITLE_XPATH = "//*[contains(@class,'img-title')]"
     }
