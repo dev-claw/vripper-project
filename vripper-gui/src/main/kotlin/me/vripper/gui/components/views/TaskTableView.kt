@@ -1,10 +1,10 @@
 package me.vripper.gui.components.views
 
 import atlantafx.base.theme.Styles
+import atlantafx.base.theme.Tweaks
 import javafx.beans.binding.Bindings
 import javafx.beans.property.SimpleStringProperty
 import javafx.collections.FXCollections
-import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
 import javafx.collections.transformation.FilteredList
 import javafx.geometry.Insets
@@ -13,14 +13,17 @@ import javafx.scene.Node
 import javafx.scene.control.Alert
 import javafx.scene.control.Button
 import javafx.scene.control.ButtonType
+import javafx.scene.control.ContentDisplay
 import javafx.scene.control.Hyperlink
 import javafx.scene.control.Label
+import javafx.scene.control.ListCell
 import javafx.scene.control.ScrollPane
 import javafx.scene.control.TextArea
 import javafx.scene.control.Tooltip
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
+import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +42,8 @@ import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
+import java.util.concurrent.atomic.AtomicReference
+import javafx.util.Callback
 import java.util.function.Predicate
 
 private class CategoryChoice(val category: TaskCategory?, val label: String) {
@@ -54,10 +59,7 @@ class TaskTableView : View() {
     private val categoryFilterProperty = Shared.taskCategoryFilter
     private val items: ObservableList<TaskModel> = FXCollections.observableArrayList()
     private val filteredItems = FilteredList(items)
-    private val messageContainer = vbox {
-        spacing = 8.0
-        padding = Insets(8.0)
-    }
+    private val pendingTasks = AtomicReference<List<TaskModel>?>(null)
     private val emptyMessage = SimpleStringProperty("No tasks yet")
     private val emptyState = EmptyState.create(Feather.ACTIVITY, emptyMessage).apply {
         visibleProperty().bind(Bindings.isEmpty(filteredItems))
@@ -94,12 +96,17 @@ class TaskTableView : View() {
         }
         stackpane {
             vgrow = Priority.ALWAYS
-            add(scrollpane {
-                isFitToWidth = true
-                hbarPolicy = ScrollPane.ScrollBarPolicy.NEVER
-                vbarPolicy = ScrollPane.ScrollBarPolicy.AS_NEEDED
+            // A virtualized list builds cards only for the rows on screen. Building one card per
+            // task on every update kept thousands of card nodes alive and froze the UI.
+            add(listview(filteredItems) {
+                styleClass.add(Tweaks.EDGE_TO_EDGE)
                 style = "-fx-background-color: transparent;"
-                content = messageContainer
+                placeholder = Region()
+                isFocusTraversable = false
+                cellFactory = Callback { TaskCell() }
+                selectionModel.selectedIndexProperty().addListener { _, _, index ->
+                    if (index.toInt() >= 0) runLater { selectionModel.clearSelection() }
+                }
             })
             add(emptyState)
         }
@@ -117,14 +124,12 @@ class TaskTableView : View() {
                 "Tasks"
             }
         })
-        filteredItems.addListener(ListChangeListener { refresh() })
-        refresh()
 
         coroutineScope.launch {
             taskController.tasks.collect { tasks ->
-                runLater {
-                    items.setAll(tasks)
-                    refresh()
+                // Coalesce bursts: only the newest task list is applied on the next FX pulse.
+                if (pendingTasks.getAndSet(tasks) == null) {
+                    runLater { pendingTasks.getAndSet(null)?.let { items.setAll(it) } }
                 }
             }
         }
@@ -184,8 +189,31 @@ class TaskTableView : View() {
         }
     }
 
-    private fun refresh() {
-        messageContainer.children.setAll(filteredItems.map(::taskCard))
+    private inner class TaskCell : ListCell<TaskModel>() {
+        // Created once per cell; its width follows the cell so wrapped text never widens the list.
+        private val holder = StackPane().apply {
+            minWidth = 0.0
+            padding = Insets(4.0, 0.0, 4.0, 0.0)
+        }
+
+        init {
+            contentDisplay = ContentDisplay.GRAPHIC_ONLY
+            style = "-fx-background-color: transparent; -fx-padding: 0 8 0 8;"
+            prefWidth = 0.0
+            holder.prefWidthProperty().bind(widthProperty().subtract(16.0))
+            holder.maxWidthProperty().bind(holder.prefWidthProperty())
+        }
+
+        override fun updateItem(item: TaskModel?, empty: Boolean) {
+            super.updateItem(item, empty)
+            if (empty || item == null) {
+                holder.children.clear()
+                graphic = null
+            } else {
+                holder.children.setAll(taskCard(item))
+                graphic = holder
+            }
+        }
     }
 
     private fun taskCard(task: TaskModel): Node {
