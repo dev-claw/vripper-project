@@ -2,6 +2,7 @@ package me.vripper.gui.fx
 
 import javafx.beans.value.ObservableValue
 import javafx.collections.FXCollections
+import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
 import javafx.collections.transformation.FilteredList
 import javafx.collections.transformation.SortedList
@@ -10,6 +11,9 @@ import javafx.scene.control.ListView
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableView
 import javafx.util.Callback
+import me.vripper.gui.utils.TableId
+import me.vripper.gui.utils.TableLayouts
+import java.util.IdentityHashMap
 import java.util.function.Predicate
 import kotlin.reflect.KProperty1
 
@@ -77,14 +81,112 @@ fun <T> EventTarget.listview(
     return listView
 }
 
-fun <S, T> TableView<S>.column(
+/**
+ * Adds a column whose visibility, width and order are persisted under a stable
+ * [tableId]/[columnId] pair.
+ */
+fun <S, T> TableView<S>.persistedColumn(
+    tableId: TableId,
+    columnId: String,
     title: String,
     prop: KProperty1<S, ObservableValue<T>>,
+    defaultWidth: Double,
+    defaultVisible: Boolean = true,
+    op: TableColumn<S, T>.() -> Unit = {},
+): TableColumn<S, T> = persistedColumn(
+    tableId = tableId,
+    columnId = columnId,
+    title = title,
+    valueFactory = Callback { prop.call(it.value) },
+    defaultWidth = defaultWidth,
+    defaultVisible = defaultVisible,
+    op = op,
+)
+
+/**
+ * Adds a column whose visibility, width and order are persisted under a stable
+ * [tableId]/[columnId] pair.
+ */
+fun <S, T> TableView<S>.persistedColumn(
+    tableId: TableId,
+    columnId: String,
+    title: String,
+    defaultWidth: Double,
+    defaultVisible: Boolean = true,
+    valueFactory: Callback<TableColumn.CellDataFeatures<S, T>, ObservableValue<T>>,
     op: TableColumn<S, T>.() -> Unit = {},
 ): TableColumn<S, T> {
+    val state = persistedColumnsState(tableId)
     val column = TableColumn<S, T>(title)
-    column.cellValueFactory = Callback { prop.call(it.value) }
-    columns.add(column)
-    op(column)
+    column.cellValueFactory = valueFactory
+    state.columns[column] = PersistedColumnInfo(columnId, state.nextDeclarationIndex++)
+
+    val wasRestoring = state.restoring
+    state.restoring = true
+    try {
+        columns.add(column)
+        op(column)
+        restorePersistedColumnOrder(state)
+    } finally {
+        state.restoring = wasRestoring
+    }
+
+    val saved = TableLayouts.get(tableId, columnId)
+    column.isVisible = saved?.visible ?: defaultVisible
+    column.prefWidth = saved?.width ?: defaultWidth
+    column.visibleProperty().addListener { _, _, visible ->
+        TableLayouts.setVisible(tableId, columnId, visible)
+    }
+    column.widthProperty().addListener { _, _, width ->
+        TableLayouts.setWidth(tableId, columnId, width.toDouble())
+    }
     return column
+}
+
+private data class PersistedColumnInfo(
+    val id: String,
+    val declarationIndex: Int,
+)
+
+private class PersistedColumnsState(val tableId: TableId) {
+    var restoring = false
+    var nextDeclarationIndex = 0
+    val columns = IdentityHashMap<TableColumn<*, *>, PersistedColumnInfo>()
+}
+
+private val persistedColumnsStateKey = Any()
+
+private fun <S> TableView<S>.persistedColumnsState(tableId: TableId): PersistedColumnsState {
+    val existing = properties[persistedColumnsStateKey] as? PersistedColumnsState
+    if (existing != null) return existing
+
+    val state = PersistedColumnsState(tableId)
+    properties[persistedColumnsStateKey] = state
+    columns.addListener(ListChangeListener {
+        if (state.restoring) return@ListChangeListener
+        val ids = columns.mapNotNull { state.columns[it]?.id }
+        if (ids.isNotEmpty()) TableLayouts.setOrder(tableId, ids)
+    })
+    return state
+}
+
+private fun <S> TableView<S>.restorePersistedColumnOrder(state: PersistedColumnsState) {
+    val slots = columns.indices.filter { columns[it] in state.columns }
+    if (slots.size < 2) return
+
+    fun key(column: TableColumn<S, *>): Pair<Double, Int> {
+        val info = state.columns[column] ?: return Double.MAX_VALUE to Int.MAX_VALUE
+        val savedOrder = TableLayouts.get(state.tableId, info.id)?.order
+        return (savedOrder?.toDouble() ?: info.declarationIndex.toDouble()) to info.declarationIndex
+    }
+
+    val sorted = slots.map { columns[it] }.sortedWith { left, right ->
+        val leftKey = key(left)
+        val rightKey = key(right)
+        val primary = leftKey.first.compareTo(rightKey.first)
+        if (primary != 0) primary else leftKey.second.compareTo(rightKey.second)
+    }
+    val reordered = columns.toMutableList()
+    slots.forEachIndexed { index, slot -> reordered[slot] = sorted[index] }
+    if (reordered != columns.toList()) columns.setAll(reordered)
 }

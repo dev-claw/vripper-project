@@ -11,17 +11,15 @@ import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.input.MouseButton
 import javafx.util.Callback
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.javafx.asFlow
 import me.vripper.entities.Status
 import me.vripper.gui.components.cells.PreviewTableCell
 import me.vripper.gui.components.cells.ProgressTableCell
 import me.vripper.gui.components.cells.StatusTableCell
 import me.vripper.gui.components.fragments.PostWorkspaceFragment
 import me.vripper.gui.controller.ImageController
-import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.model.ImageModel
 import me.vripper.gui.utils.Preview
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.openLink
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
@@ -32,7 +30,6 @@ class ImagesTableView : View("Photos") {
     override val root = vbox(alignment = Pos.CENTER_RIGHT) {}
     private val tableView: TableView<ImageModel>
     private val imageController: ImageController by inject()
-    private val widgetsController: WidgetsController by inject()
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val items: ObservableList<ImageModel> = FXCollections.observableArrayList()
     val jobs = mutableListOf<Job>()
@@ -70,19 +67,7 @@ class ImagesTableView : View("Photos") {
                             .map { empty -> if (empty) null else contextMenu })
                     tableRow
                 }
-                column("Preview", ImageModel::thumbUrlProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.previewProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.previewProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.preview
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.preview = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "preview", "Preview", ImageModel::thumbUrlProperty, 100.0) {
                     cellFactory = Callback {
                         val cell = PreviewTableCell<ImageModel, String>()
                         cell.onMouseExited = EventHandler {
@@ -107,54 +92,18 @@ class ImagesTableView : View("Photos") {
                         cell
                     }
                 }
-                column("Index", ImageModel::indexProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.indexProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.indexProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.index
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.index = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "index", "Index", ImageModel::indexProperty, 100.0) {
                     sortOrder.add(this)
                     cellFactory = Callback {
                         TextFieldTableCell<ImageModel?, Number?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Link", ImageModel::urlProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.linkProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.linkProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.link
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.link = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "link", "Link", ImageModel::urlProperty, 200.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<ImageModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Progress", ImageModel::progressProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.progressProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.progressProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.progress
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.progress = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "progress", "Progress", ImageModel::progressProperty, 100.0) {
                     cellFactory = Callback {
                         val cell = ProgressTableCell<ImageModel>()
                         cell.alignment = Pos.CENTER
@@ -173,70 +122,22 @@ class ImagesTableView : View("Photos") {
                         cell as TableCell<ImageModel, Number>
                     }
                 }
-                column("Filename", ImageModel::filenameProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.filenameProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.filenameProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.filename
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.filename = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "filename", "Filename", ImageModel::filenameProperty, 150.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<ImageModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Status", ImageModel::statusProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.statusProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.statusProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.status
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.status = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "status", "Status", ImageModel::statusProperty, 100.0) {
                     cellFactory = Callback {
                         StatusTableCell()
                     }
                 }
-                column("Size", ImageModel::sizeProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.sizeProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.sizeProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.size
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.size = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "size", "Size", ImageModel::sizeProperty, 75.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<ImageModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Downloaded", ImageModel::downloadedProperty) {
-                    isVisible = widgetsController.currentSettings.imagesColumnsModel.downloadedProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.imagesColumnsModel.downloadedProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.imagesColumnsWidthModel.downloaded
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.imagesColumnsWidthModel.downloaded = it as Double
-                        }
-                    }
+                persistedColumn(TableId.IMAGES, "downloaded", "Downloaded", ImageModel::downloadedProperty, 125.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<ImageModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }

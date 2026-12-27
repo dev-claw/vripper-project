@@ -24,6 +24,7 @@ import me.vripper.gui.components.fragments.ThreadSelectionTableFragment
 import me.vripper.gui.controller.SubscriptionController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.ThreadModel
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.openLink
 import me.vripper.model.StateChange
 import me.vripper.model.StateChangeType
@@ -95,15 +96,15 @@ class SubscriptionTableView : View("Subscriptions") {
                         .bind(tableRow.emptyProperty().map { empty -> if (empty) null else contextMenu })
                     tableRow
                 }
-                column("Title", ThreadModel::titleProperty) { prefWidth = 360.0 }
-                column("Count", ThreadModel::totalProperty) { prefWidth = 70.0 }
-                column("Forum", ThreadModel::forumProperty) { prefWidth = 160.0 }
-                column("Prefix", ThreadModel::prefixIdProperty) { prefWidth = 120.0 }
-                column("Starter", ThreadModel::starterProperty) { prefWidth = 140.0 }
-                column("Last post", ThreadModel::lastPostProperty) { prefWidth = 140.0 }
-                column("Last poster", ThreadModel::lastPosterProperty) { prefWidth = 140.0 }
-                column("Replies", ThreadModel::replyCountProperty) { prefWidth = 80.0 }
-                column("Views", ThreadModel::viewsProperty) { prefWidth = 80.0 }
+                persistedColumn(TableId.SUBSCRIPTIONS, "title", "Title", ThreadModel::titleProperty, 360.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "count", "Count", ThreadModel::totalProperty, 70.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "forum", "Forum", ThreadModel::forumProperty, 160.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "prefix", "Prefix", ThreadModel::prefixIdProperty, 120.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "starter", "Starter", ThreadModel::starterProperty, 140.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "lastPost", "Last post", ThreadModel::lastPostProperty, 140.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "lastPoster", "Last poster", ThreadModel::lastPosterProperty, 140.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "replyCount", "Replies", ThreadModel::replyCountProperty, 80.0)
+                persistedColumn(TableId.SUBSCRIPTIONS, "views", "Views", ThreadModel::viewsProperty, 80.0)
             }
             tableView.maxHeight = Double.MAX_VALUE
             VBox.setVgrow(tableView, Priority.ALWAYS)

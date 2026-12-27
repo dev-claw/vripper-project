@@ -17,16 +17,14 @@ import javafx.scene.input.KeyEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.javafx.asFlow
 import kotlinx.coroutines.launch
 import me.vripper.gui.components.EmptyState
 import me.vripper.gui.components.Shared
 import me.vripper.gui.components.fragments.ThreadSelectionTableFragment
 import me.vripper.gui.controller.ThreadController
-import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.ThreadModel
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.openLink
 import me.vripper.model.StateChange
 import me.vripper.model.StateChangeType
@@ -39,7 +37,6 @@ class ThreadTableView : View() {
 
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val threadController: ThreadController by inject()
-    private val widgetsController: WidgetsController by inject()
     private val mainView: MainView by inject()
     private val tableView: TableView<ThreadModel>
     private val searchInput = Shared.threadsSearchInput
@@ -111,135 +108,16 @@ class ThreadTableView : View() {
                         .bind(tableRow.emptyProperty().map { empty -> if (empty) null else contextMenu })
                     tableRow
                 }
-                column("Title", ThreadModel::titleProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.titleProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.titleProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.title
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.title = it as Double
-                        }
-                    }
-                }
-                column("URL", ThreadModel::linkProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.linkProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.linkProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.link
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.link = it as Double
-                        }
-                    }
-                }
-                column("Count", ThreadModel::totalProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.countProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.countProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.count
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.count = it as Double
-                        }
-                    }
-                }
-                column("Forum", ThreadModel::forumProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.forumProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.forumProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.forum
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.forum = it as Double
-                        }
-                    }
-                }
-                column("Prefix", ThreadModel::prefixIdProperty) {
-                    prefWidth = 120.0
-                }
-                column("Starter", ThreadModel::starterProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.starterProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.starterProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.starter
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.starter = it as Double
-                        }
-                    }
-                }
-                column("Last post", ThreadModel::lastPostProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.lastPostProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.lastPostProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.lastPost
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.lastPost = it as Double
-                        }
-                    }
-                }
-                column("Last poster", ThreadModel::lastPosterProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.lastPosterProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.lastPosterProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.lastPoster
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.lastPoster = it as Double
-                        }
-                    }
-                }
-                column("Replies", ThreadModel::replyCountProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.replyCountProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.replyCountProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.replyCount
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.replyCount = it as Double
-                        }
-                    }
-                }
-                column("Views", ThreadModel::viewsProperty) {
-                    isVisible = widgetsController.currentSettings.threadsColumnsModel.viewsProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadsColumnsModel.viewsProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadsColumnsWidthModel.views
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadsColumnsWidthModel.views = it as Double
-                        }
-                    }
-                }
+                persistedColumn(TableId.THREADS, "title", "Title", ThreadModel::titleProperty, 350.0)
+                persistedColumn(TableId.THREADS, "link", "URL", ThreadModel::linkProperty, 350.0)
+                persistedColumn(TableId.THREADS, "count", "Count", ThreadModel::totalProperty, 100.0)
+                persistedColumn(TableId.THREADS, "forum", "Forum", ThreadModel::forumProperty, 150.0)
+                persistedColumn(TableId.THREADS, "prefix", "Prefix", ThreadModel::prefixIdProperty, 120.0)
+                persistedColumn(TableId.THREADS, "starter", "Starter", ThreadModel::starterProperty, 150.0)
+                persistedColumn(TableId.THREADS, "lastPost", "Last post", ThreadModel::lastPostProperty, 150.0)
+                persistedColumn(TableId.THREADS, "lastPoster", "Last poster", ThreadModel::lastPosterProperty, 150.0)
+                persistedColumn(TableId.THREADS, "replyCount", "Replies", ThreadModel::replyCountProperty, 100.0)
+                persistedColumn(TableId.THREADS, "views", "Views", ThreadModel::viewsProperty, 100.0)
             }
             tableView.maxHeight = Double.MAX_VALUE
             VBox.setVgrow(tableView, Priority.ALWAYS)

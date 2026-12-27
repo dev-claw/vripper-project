@@ -13,17 +13,15 @@ import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
 import javafx.util.Callback
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.javafx.asFlow
 import me.vripper.gui.components.PostsPlaceholder
 import me.vripper.gui.components.cells.PreviewTableCell
 import me.vripper.gui.components.cells.ProgressTableCell
 import me.vripper.gui.components.cells.StatusTableCell
 import me.vripper.gui.components.fragments.AddLinksFragment
 import me.vripper.gui.controller.PostsTabController
-import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.utils.Preview
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.displayActionState
 import me.vripper.gui.utils.showPostPreviewOnHover
 import org.kordamp.ikonli.feather.Feather
@@ -37,7 +35,6 @@ class PostsTableView : View("Posts") {
 
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val postsController: PostsTabController by inject()
-    private val widgetsController: WidgetsController by inject()
     private val mainView: MainView by inject()
 
     val tableView: TableView<PostModel>
@@ -88,17 +85,7 @@ class PostsTableView : View("Posts") {
                         }
                     }
                 })
-                column("#", PostModel::orderProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.orderProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.orderProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.order
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.order = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "order", "#", PostModel::orderProperty, 100.0) {
                     cellFactory = Callback {
                         object : TableCell<PostModel, Number>() {
                             override fun updateItem(item: Number?, empty: Boolean) {
@@ -125,17 +112,7 @@ class PostsTableView : View("Posts") {
                         }
                     }
                 }
-                column("Preview", PostModel::previewListProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.previewProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.previewProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.preview
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.preview = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "preview", "Preview", PostModel::previewListProperty, 100.0) {
                     cellFactory = Callback {
                         val cell = PreviewTableCell<PostModel, ObservableList<String>>()
                         cell.showPostPreviewOnHover(
@@ -153,35 +130,13 @@ class PostsTableView : View("Posts") {
                         cell
                     }
                 }
-                column("Title", PostModel::titleProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.titleProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.titleProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.title
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.title = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "title", "Title", PostModel::titleProperty, 250.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Prefix", PostModel::prefixIdProperty) {
-                    prefWidth = 120.0
-                }
-                column("Progress", PostModel::progressProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.progressProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.progressProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.progress
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.progress = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "prefix", "Prefix", PostModel::prefixIdProperty, 120.0)
+                persistedColumn(TableId.POSTS, "progress", "Progress", PostModel::progressProperty, 100.0) {
                     cellFactory = Callback {
                         val cell = ProgressTableCell<PostModel>()
                         cell.alignment = Pos.CENTER
@@ -219,32 +174,12 @@ class PostsTableView : View("Posts") {
                         cell as TableCell<PostModel, Number>
                     }
                 }
-                column("Status", PostModel::statusProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.statusProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.statusProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.status
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.status = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "status", "Status", PostModel::statusProperty, 100.0) {
                     cellFactory = Callback {
                         StatusTableCell<PostModel>()
                     }
                 }
-                column("Automation", PostModel::actionStateProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.automationProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.automationProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.automation
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.automation = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "automation", "Automation", PostModel::actionStateProperty, 140.0) {
                     cellFactory = Callback {
                         object : TableCell<PostModel, String>() {
                             override fun updateItem(item: String?, empty: Boolean) {
@@ -269,60 +204,22 @@ class PostsTableView : View("Posts") {
                         }
                     }
                 }
-                column("Path", PostModel::pathProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.pathProperty.get()
-                    visibleProperty().onChange { widgetsController.currentSettings.postsColumnsModel.pathProperty.set(it) }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.path
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.path = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "path", "Path", PostModel::pathProperty, 250.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Total", PostModel::progressCountProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.totalProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.totalProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.total
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.total = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "total", "Total", PostModel::progressCountProperty, 150.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Hosts", PostModel::hostsProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.hostsProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.hostsProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.hosts
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.hosts = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "hosts", "Hosts", PostModel::hostsProperty, 100.0) {
                     cellFactory = Callback {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Added On", PostModel::addedOnProperty) {
-                    isVisible = widgetsController.currentSettings.postsColumnsModel.addedOnProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.postsColumnsModel.addedOnProperty.set(it)
-                    }
-                    prefWidth = widgetsController.currentSettings.postsColumnsWidthModel.addedOn
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.postsColumnsWidthModel.addedOn = it as Double
-                        }
-                    }
+                persistedColumn(TableId.POSTS, "addedOn", "Added On", PostModel::addedOnProperty, 125.0) {
                     sortType = TableColumn.SortType.DESCENDING
                     sortOrder.add(this)
                     cellFactory = Callback {

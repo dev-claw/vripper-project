@@ -14,13 +14,11 @@ import javafx.scene.input.MouseButton
 import javafx.scene.layout.Priority
 import javafx.util.Callback
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.javafx.asFlow
 import me.vripper.gui.components.cells.PreviewTableCell
 import me.vripper.gui.controller.ThreadController
-import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.model.ThreadSelectionModel
 import me.vripper.gui.utils.Preview
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.openLink
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
@@ -31,7 +29,6 @@ class ThreadSelectionTableFragment : Fragment("Thread") {
     override val root = vbox(alignment = Pos.CENTER_RIGHT, spacing = 15.0)
     private val tableView: TableView<ThreadSelectionModel>
     private val threadController: ThreadController by inject()
-    private val widgetsController: WidgetsController by inject()
     private var items = SortedFilteredList<ThreadSelectionModel>()
     private val preview: Preview = Preview(currentStage!!)
     private val searchInput = SimpleStringProperty()
@@ -98,14 +95,13 @@ class ThreadSelectionTableFragment : Fragment("Thread") {
 
                     tableRow
                 }
-                column("Preview", ThreadSelectionModel::previewListProperty) {
-                    isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.previewProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadSelectionColumnsModel.previewProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = 100.0
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "preview",
+                    "Preview",
+                    ThreadSelectionModel::previewListProperty,
+                    100.0,
+                ) {
                     cellFactory = Callback {
                         val cell = PreviewTableCell<ThreadSelectionModel, ObservableList<String>>()
                         cell.onMouseExited = EventHandler {
@@ -133,74 +129,54 @@ class ThreadSelectionTableFragment : Fragment("Thread") {
                         cell
                     }
                 }
-                column("Post Index", ThreadSelectionModel::indexProperty) {
-                    isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.indexProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadSelectionColumnsModel.indexProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadSelectionColumnsWidthModel.index
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadSelectionColumnsWidthModel.index = it as Double
-                        }
-                    }
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "index",
+                    "Post Index",
+                    ThreadSelectionModel::indexProperty,
+                    100.0,
+                ) {
                     sortOrder.add(this)
                     cellFactory = Callback {
                         TextFieldTableCell<ThreadSelectionModel?, Number?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Title", ThreadSelectionModel::titleProperty) {
-                    isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.titleProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadSelectionColumnsModel.titleProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadSelectionColumnsWidthModel.title
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadSelectionColumnsWidthModel.title = it as Double
-                        }
-                    }
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "title",
+                    "Title",
+                    ThreadSelectionModel::titleProperty,
+                    200.0,
+                ) {
                     cellFactory = Callback {
                         TextFieldTableCell<ThreadSelectionModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Prefix", ThreadSelectionModel::prefixIdProperty) {
-                    prefWidth = 120.0
-                }
-                column("URL", ThreadSelectionModel::urlProperty) {
-                    isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.linkProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadSelectionColumnsModel.linkProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadSelectionColumnsWidthModel.link
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadSelectionColumnsWidthModel.link = it as Double
-                        }
-                    }
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "prefix",
+                    "Prefix",
+                    ThreadSelectionModel::prefixIdProperty,
+                    120.0,
+                )
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "link",
+                    "URL",
+                    ThreadSelectionModel::urlProperty,
+                    200.0,
+                ) {
                     cellFactory = Callback {
                         TextFieldTableCell<ThreadSelectionModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                column("Hosts", ThreadSelectionModel::hostsProperty) {
-                    isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.hostsProperty.get()
-                    visibleProperty().onChange {
-                        widgetsController.currentSettings.threadSelectionColumnsModel.hostsProperty.set(
-                            it
-                        )
-                    }
-                    prefWidth = widgetsController.currentSettings.threadSelectionColumnsWidthModel.hosts
-                    coroutineScope.launch {
-                        widthProperty().asFlow().debounce(200).collect {
-                            widgetsController.currentSettings.threadSelectionColumnsWidthModel.hosts = it as Double
-                        }
-                    }
+                persistedColumn(
+                    TableId.THREAD_SELECTION,
+                    "hosts",
+                    "Hosts",
+                    ThreadSelectionModel::hostsProperty,
+                    100.0,
+                ) {
                     cellFactory = Callback {
                         TextFieldTableCell<ThreadSelectionModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }

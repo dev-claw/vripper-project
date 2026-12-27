@@ -7,17 +7,7 @@ import javafx.beans.property.SimpleStringProperty
 import me.vripper.gui.model.settings.ImageViewerSettingsModel
 import me.vripper.gui.model.settings.WorkspaceSettingsModel
 import me.vripper.gui.utils.WidgetSettings.ImageViewerSettings
-import me.vripper.gui.utils.WidgetSettings.ImagesTableColumns
-import me.vripper.gui.utils.WidgetSettings.ImagesTableColumnsWidth
-import me.vripper.gui.utils.WidgetSettings.LogsTableColumns
-import me.vripper.gui.utils.WidgetSettings.LogsTableColumnsWidth
-import me.vripper.gui.utils.WidgetSettings.PostsTableColumns
-import me.vripper.gui.utils.WidgetSettings.PostsTableColumnsWidth
 import me.vripper.gui.utils.WidgetSettings.RemoteSession
-import me.vripper.gui.utils.WidgetSettings.ThreadSelectionTableColumns
-import me.vripper.gui.utils.WidgetSettings.ThreadSelectionTableColumnsWidth
-import me.vripper.gui.utils.WidgetSettings.ThreadsTableColumns
-import me.vripper.gui.utils.WidgetSettings.ThreadsTableColumnsWidth
 import me.vripper.gui.utils.WidgetSettings.WorkspaceSettings
 import me.vripper.gui.fx.getValue
 import me.vripper.gui.fx.setValue
@@ -36,17 +26,7 @@ class WidgetsViewModel(
     width: Double,
     height: Double,
     cachePath: String,
-    postsTableColumns: PostsTableColumns,
-    imagesTableColumns: ImagesTableColumns,
-    threadsTableColumns: ThreadsTableColumns,
-    logsTableColumns: LogsTableColumns,
-    threadSelectionColumns: ThreadSelectionTableColumns,
     remoteSession: RemoteSession,
-    postsTableColumnsWidth: PostsTableColumnsWidth,
-    imagesTableColumnsWidth: ImagesTableColumnsWidth,
-    threadsTableColumnsWidth: ThreadsTableColumnsWidth,
-    threadSelectionColumnsWidth: ThreadSelectionTableColumnsWidth,
-    logsTableColumnsWidth: LogsTableColumnsWidth,
     imageViewerSettings: ImageViewerSettings,
     workspaceSettings: WorkspaceSettings,
     postsViewMode: String,
@@ -102,110 +82,6 @@ class WidgetsViewModel(
     val cachePathProperty = SimpleStringProperty(cachePath)
     var cachePath: String by cachePathProperty
 
-    val postsColumnsModel = PostsColumnsModel(
-        postsTableColumns.preview,
-        postsTableColumns.title,
-        postsTableColumns.progress,
-        postsTableColumns.status,
-        postsTableColumns.automation,
-        postsTableColumns.path,
-        postsTableColumns.total,
-        postsTableColumns.hosts,
-        postsTableColumns.addedOn,
-        postsTableColumns.order,
-    )
-
-    val postsColumnsWidthModel = PostsColumnsWidthModel(
-        postsTableColumnsWidth.preview,
-        postsTableColumnsWidth.title,
-        postsTableColumnsWidth.progress,
-        postsTableColumnsWidth.status,
-        postsTableColumnsWidth.automation,
-        postsTableColumnsWidth.path,
-        postsTableColumnsWidth.total,
-        postsTableColumnsWidth.hosts,
-        postsTableColumnsWidth.addedOn,
-        postsTableColumnsWidth.order,
-    )
-
-    val imagesColumnsModel = ImagesColumnsModel(
-        imagesTableColumns.preview,
-        imagesTableColumns.index,
-        imagesTableColumns.link,
-        imagesTableColumns.progress,
-        imagesTableColumns.filename,
-        imagesTableColumns.status,
-        imagesTableColumns.size,
-        imagesTableColumns.downloaded,
-    )
-
-    val imagesColumnsWidthModel = ImagesColumnsWidthModel(
-        imagesTableColumnsWidth.preview,
-        imagesTableColumnsWidth.index,
-        imagesTableColumnsWidth.link,
-        imagesTableColumnsWidth.progress,
-        imagesTableColumnsWidth.filename,
-        imagesTableColumnsWidth.status,
-        imagesTableColumnsWidth.size,
-        imagesTableColumnsWidth.downloaded,
-    )
-
-    val threadsColumnsModel = ThreadsColumnsModel(
-        threadsTableColumns.title,
-        threadsTableColumns.link,
-        threadsTableColumns.count,
-        threadsTableColumns.forum,
-        threadsTableColumns.starter,
-        threadsTableColumns.lastPost,
-        threadsTableColumns.lastPoster,
-        threadsTableColumns.replyCount,
-        threadsTableColumns.views,
-    )
-
-    val threadsColumnsWidthModel = ThreadsColumnsWidthModel(
-        threadsTableColumnsWidth.title,
-        threadsTableColumnsWidth.link,
-        threadsTableColumnsWidth.count,
-        threadsTableColumnsWidth.forum,
-        threadsTableColumnsWidth.starter,
-        threadsTableColumnsWidth.lastPost,
-        threadsTableColumnsWidth.lastPoster,
-        threadsTableColumnsWidth.replyCount,
-        threadsTableColumnsWidth.views,
-    )
-
-    val logsColumnsModel = LogsColumnsModel(
-        logsTableColumns.time,
-        logsTableColumns.threadName,
-        logsTableColumns.loggerName,
-        logsTableColumns.levelString,
-        logsTableColumns.message,
-    )
-
-    val logsColumnsWidthModel = LogsColumnsWidthModel(
-        logsTableColumnsWidth.time,
-        logsTableColumnsWidth.threadName,
-        logsTableColumnsWidth.loggerName,
-        logsTableColumnsWidth.levelString,
-        logsTableColumnsWidth.message,
-    )
-
-    val threadSelectionColumnsModel = ThreadSelectionColumnsModel(
-        threadSelectionColumns.preview,
-        threadSelectionColumns.index,
-        threadSelectionColumns.title,
-        threadSelectionColumns.link,
-        threadSelectionColumns.hosts,
-    )
-
-    val threadSelectionColumnsWidthModel = ThreadSelectionColumnsWidthModel(
-        threadSelectionColumnsWidth.preview,
-        threadSelectionColumnsWidth.index,
-        threadSelectionColumnsWidth.title,
-        threadSelectionColumnsWidth.link,
-        threadSelectionColumnsWidth.hosts,
-    )
-
     val remoteSessionModel = RemoteSessionModel(
         remoteSession.host,
         remoteSession.port,
@@ -237,26 +113,4 @@ class WidgetsViewModel(
         windowY = workspaceSettings.windowY
         windowMaximized = workspaceSettings.windowMaximized
     }
-
-    val workspaceImagesColumnsModel = ImagesColumnsModel(
-        workspaceSettings.imagesTableColumns.preview,
-        workspaceSettings.imagesTableColumns.index,
-        workspaceSettings.imagesTableColumns.link,
-        workspaceSettings.imagesTableColumns.progress,
-        workspaceSettings.imagesTableColumns.filename,
-        workspaceSettings.imagesTableColumns.status,
-        workspaceSettings.imagesTableColumns.size,
-        workspaceSettings.imagesTableColumns.downloaded,
-    )
-
-    val workspaceImagesColumnsWidthModel = ImagesColumnsWidthModel(
-        workspaceSettings.imagesTableColumnsWidth.preview,
-        workspaceSettings.imagesTableColumnsWidth.index,
-        workspaceSettings.imagesTableColumnsWidth.link,
-        workspaceSettings.imagesTableColumnsWidth.progress,
-        workspaceSettings.imagesTableColumnsWidth.filename,
-        workspaceSettings.imagesTableColumnsWidth.status,
-        workspaceSettings.imagesTableColumnsWidth.size,
-        workspaceSettings.imagesTableColumnsWidth.downloaded,
-    )
 }

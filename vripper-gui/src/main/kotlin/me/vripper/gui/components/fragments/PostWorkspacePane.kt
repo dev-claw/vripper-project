@@ -23,6 +23,7 @@ import javafx.scene.input.MouseEvent
 import javafx.scene.layout.*
 import javafx.scene.text.TextAlignment
 import javafx.stage.Stage
+import javafx.util.Callback
 import javafx.util.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,12 +39,14 @@ import me.vripper.gui.model.ImageModel
 import me.vripper.gui.utils.AppThemeManager
 import me.vripper.gui.utils.ImageCacheManager
 import me.vripper.gui.utils.Preview
+import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.parseStatus
 import me.vripper.gui.utils.showPreviewOnHover
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import me.vripper.gui.fx.addClass
 import me.vripper.gui.fx.onChange
+import me.vripper.gui.fx.persistedColumn
 import me.vripper.gui.fx.runLater
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -114,11 +117,6 @@ internal class PostWorkspacePane(
         ) {
             settings.detailsPanelDividerPosition = position
         }
-    }
-
-    // Debounce so dragging a table column does not persist on every pixel.
-    private val columnWidthDebounce = PauseTransition(Duration.millis(300.0)).apply {
-        setOnFinished { persistColumnWidths() }
     }
 
     // Debounce so dragging the zoom slider does not persist on every pixel.
@@ -238,8 +236,6 @@ internal class PostWorkspacePane(
             persistDetailsDividerPosition()
         }
         detachDividerListeners()
-        columnWidthDebounce.stop()
-        persistColumnWidths()
         thumbSizeDebounce.stop()
         persistThumbSize()
         workspaceState?.stop()
@@ -409,12 +405,10 @@ internal class PostWorkspacePane(
     }
 
     /**
-     * Table layout of the overview. Uses its own column model/widths (separate
-     * from the main images tab) and is virtualized by [TableView].
+     * Table layout of the overview. Uses its own column layout (separate from
+     * the main images tab) and is virtualized by [TableView].
      */
     private fun buildTable(images: ObservableList<ImageModel>): TableView<ImageModel> {
-        val columns = widgetsController.currentSettings.workspaceImagesColumnsModel
-        val widths = widgetsController.currentSettings.workspaceImagesColumnsWidthModel
         val view = TableView(images)
         view.isTableMenuButtonVisible = true
         view.addClass(Styles.DENSE, Tweaks.EDGE_TO_EDGE)
@@ -426,128 +420,100 @@ internal class PostWorkspacePane(
             row.setOnMouseClicked { event -> if (event.clickCount == 2) row.item?.let { activateModel(it) } }
             row
         }
-        view.columns.add(
-            TableColumn<ImageModel, String>("Preview").apply {
-                isVisible = columns.preview
-                visibleProperty().onChange { columns.preview = it }
-                prefWidth = widths.preview
-                widthProperty().onChange { columnWidthDebounce.playFromStart() }
-                setCellValueFactory { it.value.thumbUrlProperty }
-                setCellFactory {
-                    object : TableCell<ImageModel, String>() {
-                        private val cellView = ImageView().apply {
-                            isPreserveRatio = true
-                            isSmooth = true
-                            isCache = true
-                            fitWidth = PREVIEW_IMAGE_SIZE
-                            fitHeight = PREVIEW_IMAGE_SIZE
-                        }
-                        private val cellBox = StackPane(cellView).apply {
-                            minWidth = PREVIEW_IMAGE_SIZE
-                            prefWidth = PREVIEW_IMAGE_SIZE
-                            maxWidth = PREVIEW_IMAGE_SIZE
-                            minHeight = PREVIEW_IMAGE_SIZE
-                            prefHeight = PREVIEW_IMAGE_SIZE
-                            maxHeight = PREVIEW_IMAGE_SIZE
-                            alignment = Pos.CENTER
-                        }
+        view.persistedColumn(
+            TableId.WORKSPACE_IMAGES,
+            "preview",
+            "Preview",
+            100.0,
+            valueFactory = Callback { it.value.thumbUrlProperty },
+        ) {
+            setCellFactory {
+                object : TableCell<ImageModel, String>() {
+                    private val cellView = ImageView().apply {
+                        isPreserveRatio = true
+                        isSmooth = true
+                        isCache = true
+                        fitWidth = PREVIEW_IMAGE_SIZE
+                        fitHeight = PREVIEW_IMAGE_SIZE
+                    }
+                    private val cellBox = StackPane(cellView).apply {
+                        minWidth = PREVIEW_IMAGE_SIZE
+                        prefWidth = PREVIEW_IMAGE_SIZE
+                        maxWidth = PREVIEW_IMAGE_SIZE
+                        minHeight = PREVIEW_IMAGE_SIZE
+                        prefHeight = PREVIEW_IMAGE_SIZE
+                        maxHeight = PREVIEW_IMAGE_SIZE
+                        alignment = Pos.CENTER
+                    }
 
-                        init {
-                            cellBox.showPreviewOnHover(preview) {
-                                tableRow?.item?.let { model ->
-                                    model.postEntityId to listOf(model.thumbUrl)
-                                }
+                    init {
+                        cellBox.showPreviewOnHover(preview) {
+                            tableRow?.item?.let { model ->
+                                model.postEntityId to listOf(model.thumbUrl)
                             }
                         }
+                    }
 
-                        override fun updateItem(item: String?, empty: Boolean) {
-                            super.updateItem(item, empty)
-                            val model = tableRow?.item
-                            graphic = if (empty || model == null) null else cellBox
-                            cellView.image = model?.let { thumbImages[it.id] }
-                        }
+                    override fun updateItem(item: String?, empty: Boolean) {
+                        super.updateItem(item, empty)
+                        val model = tableRow?.item
+                        graphic = if (empty || model == null) null else cellBox
+                        cellView.image = model?.let { thumbImages[it.id] }
                     }
                 }
             }
-        )
-        view.columns.add(textColumn("Index", columns.index, widths.index, { it.indexProperty }) { columns.index = it })
-        view.columns.add(textColumn("Link", columns.link, widths.link, { it.urlProperty }) { columns.link = it })
-        view.columns.add(
-            TableColumn<ImageModel, Number>("Progress").apply {
-                isVisible = columns.progress
-                visibleProperty().onChange { columns.progress = it }
-                prefWidth = widths.progress
-                widthProperty().onChange { columnWidthDebounce.playFromStart() }
-                setCellValueFactory { it.value.progressProperty }
-                setCellFactory {
-                    ProgressTableCell<ImageModel>().apply {
-                        alignment = Pos.CENTER
-                    } as TableCell<ImageModel, Number>
-                }
+        }
+        view.workspaceTextColumn("index", "Index", 100.0) { it.indexProperty }
+        view.workspaceTextColumn("link", "Link", 200.0) { it.urlProperty }
+        view.persistedColumn(
+            TableId.WORKSPACE_IMAGES,
+            "progress",
+            "Progress",
+            100.0,
+            valueFactory = Callback { it.value.progressProperty },
+        ) {
+            setCellFactory {
+                ProgressTableCell<ImageModel>().apply {
+                    alignment = Pos.CENTER
+                } as TableCell<ImageModel, Number>
             }
-        )
-        view.columns.add(
-            textColumn(
-                "Filename",
-                columns.filename,
-                widths.filename,
-                { it.filenameProperty }) { columns.filename = it })
-        view.columns.add(
-            TableColumn<ImageModel, String>("Status").apply {
-                isVisible = columns.status
-                visibleProperty().onChange { columns.status = it }
-                prefWidth = widths.status
-                widthProperty().onChange { columnWidthDebounce.playFromStart() }
-                setCellValueFactory { it.value.statusProperty }
-                setCellFactory { StatusTableCell() }
-            }
-        )
-        view.columns.add(textColumn("Size", columns.size, widths.size, { it.sizeProperty }) { columns.size = it })
-        view.columns.add(
-            textColumn("Downloaded", columns.downloaded, widths.downloaded, { it.downloadedProperty }) {
-                columns.downloaded = it
-            }
-        )
+        }
+        view.workspaceTextColumn("filename", "Filename", 150.0) { it.filenameProperty }
+        view.persistedColumn(
+            TableId.WORKSPACE_IMAGES,
+            "status",
+            "Status",
+            100.0,
+            valueFactory = Callback { it.value.statusProperty },
+        ) {
+            setCellFactory { StatusTableCell() }
+        }
+        view.workspaceTextColumn("size", "Size", 75.0) { it.sizeProperty }
+        view.workspaceTextColumn("downloaded", "Downloaded", 125.0) { it.downloadedProperty }
         view.selectionModel.selectedIndexProperty().onChange { index ->
             if (index != null && index >= 0) selectOverviewIndex(index)
         }
         return view
     }
 
-    private fun textColumn(
+    private fun TableView<ImageModel>.workspaceTextColumn(
+        id: String,
         title: String,
-        visible: Boolean,
-        width: Double,
+        defaultWidth: Double,
         value: (ImageModel) -> ObservableValue<*>,
-        onVisible: (Boolean) -> Unit,
-    ): TableColumn<ImageModel, Any> {
-        return TableColumn<ImageModel, Any>(title).apply {
-            isVisible = visible
-            prefWidth = width
-            visibleProperty().onChange { onVisible(it) }
-            widthProperty().onChange { columnWidthDebounce.playFromStart() }
-            setCellValueFactory { data ->
-                @Suppress("UNCHECKED_CAST")
-                value(data.value) as ObservableValue<Any>
-            }
-            setCellFactory {
-                TextFieldTableCell<ImageModel, Any>().apply { alignment = Pos.CENTER_LEFT }
-            }
+    ): TableColumn<ImageModel, Any> = persistedColumn(
+        TableId.WORKSPACE_IMAGES,
+        id,
+        title,
+        defaultWidth,
+        valueFactory = Callback { data ->
+            @Suppress("UNCHECKED_CAST")
+            value(data.value) as ObservableValue<Any>
+        },
+    ) {
+        setCellFactory {
+            TextFieldTableCell<ImageModel, Any>().apply { alignment = Pos.CENTER_LEFT }
         }
-    }
-
-    private fun persistColumnWidths() {
-        val current = table ?: return
-        val widths = widgetsController.currentSettings.workspaceImagesColumnsWidthModel
-        val cols = current.columns
-        cols.getOrNull(0)?.let { widths.preview = it.width }
-        cols.getOrNull(1)?.let { widths.index = it.width }
-        cols.getOrNull(2)?.let { widths.link = it.width }
-        cols.getOrNull(3)?.let { widths.progress = it.width }
-        cols.getOrNull(4)?.let { widths.filename = it.width }
-        cols.getOrNull(5)?.let { widths.status = it.width }
-        cols.getOrNull(6)?.let { widths.size = it.width }
-        cols.getOrNull(7)?.let { widths.downloaded = it.width }
     }
 
     private fun buildGridCell(): Region {

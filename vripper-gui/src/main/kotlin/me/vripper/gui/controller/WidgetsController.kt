@@ -1,44 +1,34 @@
 package me.vripper.gui.controller
 
+import me.vripper.gui.fx.Controller
+import me.vripper.gui.fx.onChange
 import me.vripper.gui.model.WidgetsViewModel
 import me.vripper.gui.utils.WidgetSettings
 import me.vripper.gui.utils.WidgetSettings.loadSettings
-import me.vripper.gui.fx.Controller
-import me.vripper.gui.fx.onChange
 
 class WidgetsController : Controller() {
 
     var currentSettings: WidgetsViewModel = loadSettings().let {
         WidgetsViewModel(
-            it.localSession,
-            it.visibleInfoPanel,
-            it.visibleToolbarPanel,
-            it.visibleStatusBarPanel,
-            it.darkMode,
-            it.theme,
-            it.accentColor,
-            it.fontFamily,
-            it.fontSize,
-            it.infoPanelDividerPosition,
-            it.width,
-            it.height,
-            it.cachePath,
-            it.postsTableColumns,
-            it.imagesTableColumns,
-            it.threadsTableColumns,
-            it.logsTableColumns,
-            it.threadSelectionColumns,
-            it.remoteSession,
-            it.postsTableColumnsWidth,
-            it.imagesTableColumnsWidth,
-            it.threadsTableColumnsWidth,
-            it.threadSelectionColumnsWidth,
-            it.logsTableColumnsWidth,
-            it.imageViewerSettings,
-            it.workspaceSettings,
-            it.postsViewMode,
-            it.postsGridTileSize,
-            it.postsPreviewPopup
+            localSession = it.localSession,
+            visibleInfoPanel = it.visibleInfoPanel,
+            visibleToolbarPanel = it.visibleToolbarPanel,
+            visibleStatusBarPanel = it.visibleStatusBarPanel,
+            darkMode = it.darkMode,
+            theme = it.theme,
+            accentColor = it.accentColor,
+            fontFamily = it.fontFamily,
+            fontSize = it.fontSize,
+            infoPanelDividerPosition = it.infoPanelDividerPosition,
+            width = it.width,
+            height = it.height,
+            cachePath = it.cachePath,
+            remoteSession = it.remoteSession,
+            imageViewerSettings = it.imageViewerSettings,
+            workspaceSettings = it.workspaceSettings,
+            postsViewMode = it.postsViewMode,
+            postsGridTileSize = it.postsGridTileSize,
+            postsPreviewPopup = it.postsPreviewPopup,
         )
     }
 
@@ -79,228 +69,6 @@ class WidgetsController : Controller() {
         currentSettings.fontSizeProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
-        currentSettings.postsColumnsModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.addedOnProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.hostsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.orderProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.pathProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.automationProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsModel.totalProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.addedOnProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.hostsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.orderProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.pathProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.automationProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.postsColumnsWidthModel.totalProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.filenameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.sizeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsModel.downloadedProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.filenameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.sizeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.imagesColumnsWidthModel.downloadedProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.countProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.countProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.forumProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.starterProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.lastPostProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.lastPosterProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.replyCountProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsModel.viewsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.forumProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.starterProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.lastPostProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.lastPosterProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.replyCountProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadsColumnsWidthModel.viewsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsModel.hostsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsWidthModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsWidthModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsWidthModel.titleProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsWidthModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.threadSelectionColumnsWidthModel.hostsProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsModel.timeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsModel.threadNameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsModel.loggerNameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsModel.levelStringProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsModel.messageProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsWidthModel.timeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsWidthModel.threadNameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsWidthModel.loggerNameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsWidthModel.levelStringProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.logsColumnsWidthModel.messageProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
         currentSettings.remoteSessionModel.hostProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
@@ -323,54 +91,6 @@ class WidgetsController : Controller() {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.workspaceSettingsModel.overviewGridTileSizeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.filenameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.sizeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsModel.downloadedProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.previewProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.indexProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.linkProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.progressProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.filenameProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.statusProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.sizeProperty.onChange {
-            WidgetSettings.update(currentSettings)
-        }
-        currentSettings.workspaceImagesColumnsWidthModel.downloadedProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
     }

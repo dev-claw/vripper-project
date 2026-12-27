@@ -12,6 +12,7 @@ import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.utils.AppThemeManager
 import me.vripper.gui.utils.FxThreadMonitor
+import me.vripper.gui.utils.TableLayouts
 import me.vripper.gui.utils.Watcher
 import me.vripper.gui.utils.WidgetSettings
 import me.vripper.utilities.AppLock
@@ -32,6 +33,9 @@ class VripperGuiApplication : Application() {
 
     init {
         APP_INSTANCE = this
+        Runtime.getRuntime().addShutdownHook(Thread {
+            TableLayouts.flush()
+        })
     }
 
     override fun start(stage: Stage) {
@@ -99,6 +103,7 @@ class VripperGuiApplication : Application() {
 
     override fun stop() {
         PostWorkspaceFragment.closeAll()
+        TableLayouts.flush()
         WidgetSettings.flush()
         coroutineScope.cancel()
         super.stop()
