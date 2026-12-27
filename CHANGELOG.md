@@ -1,5 +1,21 @@
 # Changelog
 
+## [7.7.0](https://github.com/dev-claw/vripper-project/compare/7.6.0...7.7.0) (2026-12-27)
+
+
+### Features
+
+* **gui:** implement connection state management with error handling and recovery notifications ([59026b7](https://github.com/dev-claw/vripper-project/commit/59026b74d4d6b0cc3735d4aadb8a404895737dc6))
+* **post:** enhance post model management with improved error handling and selection resolution ([2ea0dd3](https://github.com/dev-claw/vripper-project/commit/2ea0dd3132711dbce299308e135205e57024b587)), closes [#458](https://github.com/dev-claw/vripper-project/issues/458)
+* **table:** implement persisted column management for various tables ([0a317e2](https://github.com/dev-claw/vripper-project/commit/0a317e227f111405dce36f2fb70d406843485099)), closes [#454](https://github.com/dev-claw/vripper-project/issues/454)
+
+
+### Bug Fixes
+
+* **gui:** apply post updates in batches and sort the list once ([#455](https://github.com/dev-claw/vripper-project/issues/455)) ([6a36244](https://github.com/dev-claw/vripper-project/commit/6a362442087753fada7e4d494f3e6e7b6612f71a))
+* **gui:** build task cards only for visible rows ([#456](https://github.com/dev-claw/vripper-project/issues/456)) ([5aa1963](https://github.com/dev-claw/vripper-project/commit/5aa19633188e7410e23f4c220cc0af9f5f475618))
+* **imx:** use one request per image to get the original filename ([#433](https://github.com/dev-claw/vripper-project/issues/433)) ([81aaec3](https://github.com/dev-claw/vripper-project/commit/81aaec343655c9767d730cc0ab814f2969fe0e66))
+
 ## [7.6.0](https://github.com/dev-claw/vripper-project/compare/7.5.0...7.6.0) (2026-12-26)
 
 
