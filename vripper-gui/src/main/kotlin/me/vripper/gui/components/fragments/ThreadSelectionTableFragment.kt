@@ -169,7 +169,10 @@ class ThreadSelectionTableFragment : Fragment("Thread") {
                     }
                 }
                 column("Prefix", ThreadSelectionModel::prefixIdProperty) {
-                    prefWidth = 120.0
+                    rememberLayout(
+                        widgetsController.currentSettings.threadSelectionColumnsModel.prefixProperty,
+                        widgetsController.currentSettings.threadSelectionColumnsWidthModel.prefixProperty,
+                    )
                 }
                 column("URL", ThreadSelectionModel::urlProperty) {
                     isVisible = widgetsController.currentSettings.threadSelectionColumnsModel.linkProperty.get()

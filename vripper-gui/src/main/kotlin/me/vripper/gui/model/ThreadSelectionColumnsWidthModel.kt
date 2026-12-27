@@ -10,6 +10,7 @@ class ThreadSelectionColumnsWidthModel(
     title: Double,
     link: Double,
     hosts: Double,
+    prefix: Double,
 ) {
     val previewProperty = SimpleDoubleProperty(preview)
     var preview: Double by previewProperty
@@ -25,4 +26,7 @@ class ThreadSelectionColumnsWidthModel(
 
     val hostsProperty = SimpleDoubleProperty(hosts)
     var hosts: Double by hostsProperty
+
+    val prefixProperty = SimpleDoubleProperty(prefix)
+    var prefix: Double by prefixProperty
 }

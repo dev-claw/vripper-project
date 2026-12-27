@@ -52,6 +52,8 @@ class WidgetsViewModel(
     postsViewMode: String,
     postsGridTileSize: Double,
     postsPreviewPopup: Boolean,
+    subscriptionsTableColumns: ThreadsTableColumns,
+    subscriptionsTableColumnsWidth: ThreadsTableColumnsWidth,
 ) {
 
     val localSessionProperty = SimpleBooleanProperty(localSession)
@@ -113,6 +115,7 @@ class WidgetsViewModel(
         postsTableColumns.hosts,
         postsTableColumns.addedOn,
         postsTableColumns.order,
+        postsTableColumns.prefix,
     )
 
     val postsColumnsWidthModel = PostsColumnsWidthModel(
@@ -126,6 +129,7 @@ class WidgetsViewModel(
         postsTableColumnsWidth.hosts,
         postsTableColumnsWidth.addedOn,
         postsTableColumnsWidth.order,
+        postsTableColumnsWidth.prefix,
     )
 
     val imagesColumnsModel = ImagesColumnsModel(
@@ -160,6 +164,7 @@ class WidgetsViewModel(
         threadsTableColumns.lastPoster,
         threadsTableColumns.replyCount,
         threadsTableColumns.views,
+        threadsTableColumns.prefix,
     )
 
     val threadsColumnsWidthModel = ThreadsColumnsWidthModel(
@@ -172,6 +177,33 @@ class WidgetsViewModel(
         threadsTableColumnsWidth.lastPoster,
         threadsTableColumnsWidth.replyCount,
         threadsTableColumnsWidth.views,
+        threadsTableColumnsWidth.prefix,
+    )
+
+    val subscriptionsColumnsModel = ThreadsColumnsModel(
+        subscriptionsTableColumns.title,
+        subscriptionsTableColumns.link,
+        subscriptionsTableColumns.count,
+        subscriptionsTableColumns.forum,
+        subscriptionsTableColumns.starter,
+        subscriptionsTableColumns.lastPost,
+        subscriptionsTableColumns.lastPoster,
+        subscriptionsTableColumns.replyCount,
+        subscriptionsTableColumns.views,
+        subscriptionsTableColumns.prefix,
+    )
+
+    val subscriptionsColumnsWidthModel = ThreadsColumnsWidthModel(
+        subscriptionsTableColumnsWidth.title,
+        subscriptionsTableColumnsWidth.link,
+        subscriptionsTableColumnsWidth.count,
+        subscriptionsTableColumnsWidth.forum,
+        subscriptionsTableColumnsWidth.starter,
+        subscriptionsTableColumnsWidth.lastPost,
+        subscriptionsTableColumnsWidth.lastPoster,
+        subscriptionsTableColumnsWidth.replyCount,
+        subscriptionsTableColumnsWidth.views,
+        subscriptionsTableColumnsWidth.prefix,
     )
 
     val logsColumnsModel = LogsColumnsModel(
@@ -196,6 +228,7 @@ class WidgetsViewModel(
         threadSelectionColumns.title,
         threadSelectionColumns.link,
         threadSelectionColumns.hosts,
+        threadSelectionColumns.prefix,
     )
 
     val threadSelectionColumnsWidthModel = ThreadSelectionColumnsWidthModel(
@@ -204,6 +237,7 @@ class WidgetsViewModel(
         threadSelectionColumnsWidth.title,
         threadSelectionColumnsWidth.link,
         threadSelectionColumnsWidth.hosts,
+        threadSelectionColumnsWidth.prefix,
     )
 
     val remoteSessionModel = RemoteSessionModel(

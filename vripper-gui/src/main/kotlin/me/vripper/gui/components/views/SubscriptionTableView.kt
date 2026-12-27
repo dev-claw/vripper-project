@@ -22,6 +22,7 @@ import me.vripper.gui.components.EmptyState
 import me.vripper.gui.components.Shared
 import me.vripper.gui.components.fragments.ThreadSelectionTableFragment
 import me.vripper.gui.controller.SubscriptionController
+import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.ThreadModel
 import me.vripper.gui.utils.openLink
@@ -36,6 +37,7 @@ class SubscriptionTableView : View("Subscriptions") {
 
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val subscriptionController: SubscriptionController by inject()
+    private val widgetsController: WidgetsController by inject()
     private val mainView: MainView by inject()
     private val tableView: TableView<ThreadModel>
     private val searchInput = Shared.subscriptionsSearchInput
@@ -95,15 +97,35 @@ class SubscriptionTableView : View("Subscriptions") {
                         .bind(tableRow.emptyProperty().map { empty -> if (empty) null else contextMenu })
                     tableRow
                 }
-                column("Title", ThreadModel::titleProperty) { prefWidth = 360.0 }
-                column("Count", ThreadModel::totalProperty) { prefWidth = 70.0 }
-                column("Forum", ThreadModel::forumProperty) { prefWidth = 160.0 }
-                column("Prefix", ThreadModel::prefixIdProperty) { prefWidth = 120.0 }
-                column("Starter", ThreadModel::starterProperty) { prefWidth = 140.0 }
-                column("Last post", ThreadModel::lastPostProperty) { prefWidth = 140.0 }
-                column("Last poster", ThreadModel::lastPosterProperty) { prefWidth = 140.0 }
-                column("Replies", ThreadModel::replyCountProperty) { prefWidth = 80.0 }
-                column("Views", ThreadModel::viewsProperty) { prefWidth = 80.0 }
+                val visible = widgetsController.currentSettings.subscriptionsColumnsModel
+                val widths = widgetsController.currentSettings.subscriptionsColumnsWidthModel
+                column("Title", ThreadModel::titleProperty) {
+                    rememberLayout(visible.titleProperty, widths.titleProperty)
+                }
+                column("Count", ThreadModel::totalProperty) {
+                    rememberLayout(visible.countProperty, widths.countProperty)
+                }
+                column("Forum", ThreadModel::forumProperty) {
+                    rememberLayout(visible.forumProperty, widths.forumProperty)
+                }
+                column("Prefix", ThreadModel::prefixIdProperty) {
+                    rememberLayout(visible.prefixProperty, widths.prefixProperty)
+                }
+                column("Starter", ThreadModel::starterProperty) {
+                    rememberLayout(visible.starterProperty, widths.starterProperty)
+                }
+                column("Last post", ThreadModel::lastPostProperty) {
+                    rememberLayout(visible.lastPostProperty, widths.lastPostProperty)
+                }
+                column("Last poster", ThreadModel::lastPosterProperty) {
+                    rememberLayout(visible.lastPosterProperty, widths.lastPosterProperty)
+                }
+                column("Replies", ThreadModel::replyCountProperty) {
+                    rememberLayout(visible.replyCountProperty, widths.replyCountProperty)
+                }
+                column("Views", ThreadModel::viewsProperty) {
+                    rememberLayout(visible.viewsProperty, widths.viewsProperty)
+                }
             }
             tableView.maxHeight = Double.MAX_VALUE
             VBox.setVgrow(tableView, Priority.ALWAYS)

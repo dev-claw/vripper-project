@@ -21,6 +21,7 @@ class PostsTableColumnsSettingsTest {
                 hosts = true,
                 addedOn = false,
                 order = true,
+                prefix = false,
             )
         )
 
@@ -34,6 +35,7 @@ class PostsTableColumnsSettingsTest {
         assertEquals(true, columns.hosts)
         assertEquals(false, columns.addedOn)
         assertEquals(true, columns.order)
+        assertEquals(false, columns.prefix)
     }
 
     @Test
@@ -50,6 +52,7 @@ class PostsTableColumnsSettingsTest {
                 hosts = 808.0,
                 addedOn = 909.0,
                 order = 1001.0,
+                prefix = 1102.0,
             )
         )
 
@@ -63,5 +66,6 @@ class PostsTableColumnsSettingsTest {
         assertEquals(808.0, columns.hosts)
         assertEquals(909.0, columns.addedOn)
         assertEquals(1001.0, columns.order)
+        assertEquals(1102.0, columns.prefix)
     }
 }

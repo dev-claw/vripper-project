@@ -38,7 +38,9 @@ class WidgetsController : Controller() {
             it.workspaceSettings,
             it.postsViewMode,
             it.postsGridTileSize,
-            it.postsPreviewPopup
+            it.postsPreviewPopup,
+            it.subscriptionsTableColumns,
+            it.subscriptionsTableColumnsWidth,
         )
     }
 
@@ -269,6 +271,78 @@ class WidgetsController : Controller() {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.threadSelectionColumnsWidthModel.hostsProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.postsColumnsModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.postsColumnsWidthModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.threadsColumnsModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.threadsColumnsWidthModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.threadSelectionColumnsModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.threadSelectionColumnsWidthModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.titleProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.countProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.forumProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.starterProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.lastPostProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.lastPosterProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.replyCountProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.viewsProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsModel.prefixProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.titleProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.countProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.forumProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.starterProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.lastPostProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.lastPosterProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.replyCountProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.viewsProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.subscriptionsColumnsWidthModel.prefixProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.logsColumnsModel.timeProperty.onChange {

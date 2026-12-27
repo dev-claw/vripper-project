@@ -14,6 +14,7 @@ class ThreadsColumnsWidthModel(
     lastPoster: Double = 150.0,
     replyCount: Double = 100.0,
     views: Double = 100.0,
+    prefix: Double = 120.0,
 ) {
     val titleProperty = SimpleDoubleProperty(title)
     var title: Double by titleProperty
@@ -41,4 +42,7 @@ class ThreadsColumnsWidthModel(
 
     val viewsProperty = SimpleDoubleProperty(views)
     var views: Double by viewsProperty
+
+    val prefixProperty = SimpleDoubleProperty(prefix)
+    var prefix: Double by prefixProperty
 }

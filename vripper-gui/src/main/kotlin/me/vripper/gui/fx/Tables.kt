@@ -1,5 +1,7 @@
 package me.vripper.gui.fx
 
+import javafx.beans.property.BooleanProperty
+import javafx.beans.property.DoubleProperty
 import javafx.beans.value.ObservableValue
 import javafx.collections.FXCollections
 import javafx.collections.ObservableList
@@ -87,4 +89,12 @@ fun <S, T> TableView<S>.column(
     columns.add(column)
     op(column)
     return column
+}
+
+/** Restores a column's saved visibility and width, and keeps both saved as the user changes them. */
+fun TableColumn<*, *>.rememberLayout(visible: BooleanProperty, width: DoubleProperty) {
+    isVisible = visible.get()
+    visibleProperty().onChange { visible.set(it) }
+    prefWidth = width.get()
+    widthProperty().onChange { width.set(it) }
 }

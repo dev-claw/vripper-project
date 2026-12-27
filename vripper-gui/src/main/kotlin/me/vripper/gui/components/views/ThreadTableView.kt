@@ -168,7 +168,10 @@ class ThreadTableView : View() {
                     }
                 }
                 column("Prefix", ThreadModel::prefixIdProperty) {
-                    prefWidth = 120.0
+                    rememberLayout(
+                        widgetsController.currentSettings.threadsColumnsModel.prefixProperty,
+                        widgetsController.currentSettings.threadsColumnsWidthModel.prefixProperty,
+                    )
                 }
                 column("Starter", ThreadModel::starterProperty) {
                     isVisible = widgetsController.currentSettings.threadsColumnsModel.starterProperty.get()

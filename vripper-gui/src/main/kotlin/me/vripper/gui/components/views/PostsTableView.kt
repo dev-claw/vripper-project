@@ -169,7 +169,10 @@ class PostsTableView : View("Posts") {
                     }
                 }
                 column("Prefix", PostModel::prefixIdProperty) {
-                    prefWidth = 120.0
+                    rememberLayout(
+                        widgetsController.currentSettings.postsColumnsModel.prefixProperty,
+                        widgetsController.currentSettings.postsColumnsWidthModel.prefixProperty,
+                    )
                 }
                 column("Progress", PostModel::progressProperty) {
                     isVisible = widgetsController.currentSettings.postsColumnsModel.progressProperty.get()

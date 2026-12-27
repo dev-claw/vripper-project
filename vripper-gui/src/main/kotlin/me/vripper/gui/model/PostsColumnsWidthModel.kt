@@ -15,6 +15,7 @@ class PostsColumnsWidthModel(
     hosts: Double,
     addedOn: Double,
     order: Double,
+    prefix: Double,
 ) {
     val previewProperty = SimpleDoubleProperty(preview)
     var preview: Double by previewProperty
@@ -45,4 +46,7 @@ class PostsColumnsWidthModel(
 
     val orderProperty = SimpleDoubleProperty(order)
     var order: Double by orderProperty
+
+    val prefixProperty = SimpleDoubleProperty(prefix)
+    var prefix: Double by prefixProperty
 }

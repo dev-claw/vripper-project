@@ -14,6 +14,7 @@ class ThreadsColumnsModel(
     lastPoster: Boolean = true,
     replyCount: Boolean = true,
     views: Boolean = true,
+    prefix: Boolean = true,
 ) {
     val titleProperty = SimpleBooleanProperty(title)
     var title: Boolean by titleProperty
@@ -41,4 +42,7 @@ class ThreadsColumnsModel(
 
     val viewsProperty = SimpleBooleanProperty(views)
     var views: Boolean by viewsProperty
+
+    val prefixProperty = SimpleBooleanProperty(prefix)
+    var prefix: Boolean by prefixProperty
 }

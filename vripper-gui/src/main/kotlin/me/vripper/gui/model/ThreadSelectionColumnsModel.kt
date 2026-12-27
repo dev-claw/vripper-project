@@ -10,6 +10,7 @@ class ThreadSelectionColumnsModel(
     title: Boolean,
     link: Boolean,
     hosts: Boolean,
+    prefix: Boolean,
 ) {
     val previewProperty = SimpleBooleanProperty(preview)
     var preview: Boolean by previewProperty
@@ -25,4 +26,7 @@ class ThreadSelectionColumnsModel(
 
     val hostsProperty = SimpleBooleanProperty(hosts)
     var hosts: Boolean by hostsProperty
+
+    val prefixProperty = SimpleBooleanProperty(prefix)
+    var prefix: Boolean by prefixProperty
 }

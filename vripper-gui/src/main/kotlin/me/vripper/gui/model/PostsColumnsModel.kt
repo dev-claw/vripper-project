@@ -15,6 +15,7 @@ class PostsColumnsModel(
     hosts: Boolean,
     addedOn: Boolean,
     order: Boolean,
+    prefix: Boolean,
 ) {
     val previewProperty = SimpleBooleanProperty(preview)
     var preview: Boolean by previewProperty
@@ -45,4 +46,7 @@ class PostsColumnsModel(
 
     val orderProperty = SimpleBooleanProperty(order)
     var order: Boolean by orderProperty
+
+    val prefixProperty = SimpleBooleanProperty(prefix)
+    var prefix: Boolean by prefixProperty
 }

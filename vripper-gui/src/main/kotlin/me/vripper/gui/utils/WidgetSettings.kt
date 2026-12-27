@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import me.vripper.gui.model.PostsColumnsModel
 import me.vripper.gui.model.PostsColumnsWidthModel
+import me.vripper.gui.model.ThreadSelectionColumnsModel
+import me.vripper.gui.model.ThreadSelectionColumnsWidthModel
+import me.vripper.gui.model.ThreadsColumnsModel
+import me.vripper.gui.model.ThreadsColumnsWidthModel
 import me.vripper.gui.model.WidgetsViewModel
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import java.nio.file.Files
@@ -53,6 +57,7 @@ object WidgetSettings {
         val title: Boolean = true,
         val link: Boolean = true,
         val hosts: Boolean = true,
+        val prefix: Boolean = true,
     )
 
     @Serializable
@@ -62,6 +67,7 @@ object WidgetSettings {
         val title: Double = 200.0,
         val link: Double = 200.0,
         val hosts: Double = 100.0,
+        val prefix: Double = 120.0,
     )
 
     @Serializable
@@ -93,6 +99,7 @@ object WidgetSettings {
         val lastPoster: Boolean = true,
         val replyCount: Boolean = true,
         val views: Boolean = true,
+        val prefix: Boolean = true,
     )
 
     @Serializable
@@ -106,6 +113,7 @@ object WidgetSettings {
         val lastPoster: Double = 150.0,
         val replyCount: Double = 100.0,
         val views: Double = 100.0,
+        val prefix: Double = 120.0,
     )
 
     @Serializable
@@ -120,6 +128,7 @@ object WidgetSettings {
         val hosts: Boolean = true,
         val addedOn: Boolean = true,
         val order: Boolean = true,
+        val prefix: Boolean = true,
     )
 
     @Serializable
@@ -134,6 +143,7 @@ object WidgetSettings {
         val hosts: Double = 100.0,
         val addedOn: Double = 125.0,
         val order: Double = 100.0,
+        val prefix: Double = 120.0,
     )
 
     @Serializable
@@ -228,6 +238,17 @@ object WidgetSettings {
         val postsViewMode: String = "TABLE",
         val postsGridTileSize: Double = 200.0,
         val postsPreviewPopup: Boolean = true,
+        val subscriptionsTableColumns: ThreadsTableColumns = ThreadsTableColumns(),
+        val subscriptionsTableColumnsWidth: ThreadsTableColumnsWidth = ThreadsTableColumnsWidth(
+            title = 360.0,
+            count = 70.0,
+            forum = 160.0,
+            starter = 140.0,
+            lastPost = 140.0,
+            lastPoster = 140.0,
+            replyCount = 80.0,
+            views = 80.0,
+        ),
     )
 
     fun loadSettings(): WidgetsSettings {
@@ -253,6 +274,7 @@ object WidgetSettings {
         hosts = model.hosts,
         addedOn = model.addedOn,
         order = model.order,
+        prefix = model.prefix,
     )
 
     internal fun postsTableColumnsWidth(model: PostsColumnsWidthModel) = PostsTableColumnsWidth(
@@ -266,6 +288,51 @@ object WidgetSettings {
         hosts = model.hosts,
         addedOn = model.addedOn,
         order = model.order,
+        prefix = model.prefix,
+    )
+
+    internal fun threadsTableColumns(model: ThreadsColumnsModel) = ThreadsTableColumns(
+        title = model.title,
+        link = model.link,
+        count = model.count,
+        forum = model.forum,
+        starter = model.starter,
+        lastPost = model.lastPost,
+        lastPoster = model.lastPoster,
+        replyCount = model.replyCount,
+        views = model.views,
+        prefix = model.prefix,
+    )
+
+    internal fun threadsTableColumnsWidth(model: ThreadsColumnsWidthModel) = ThreadsTableColumnsWidth(
+        title = model.title,
+        link = model.link,
+        count = model.count,
+        forum = model.forum,
+        starter = model.starter,
+        lastPost = model.lastPost,
+        lastPoster = model.lastPoster,
+        replyCount = model.replyCount,
+        views = model.views,
+        prefix = model.prefix,
+    )
+
+    internal fun threadSelectionTableColumns(model: ThreadSelectionColumnsModel) = ThreadSelectionTableColumns(
+        preview = model.preview,
+        index = model.index,
+        title = model.title,
+        link = model.link,
+        hosts = model.hosts,
+        prefix = model.prefix,
+    )
+
+    internal fun threadSelectionTableColumnsWidth(model: ThreadSelectionColumnsWidthModel) = ThreadSelectionTableColumnsWidth(
+        preview = model.preview,
+        index = model.index,
+        title = model.title,
+        link = model.link,
+        hosts = model.hosts,
+        prefix = model.prefix,
     )
 
     /**
@@ -306,17 +373,7 @@ object WidgetSettings {
                         currentSettings.imagesColumnsModel.size,
                         currentSettings.imagesColumnsModel.downloaded,
                     ),
-                    ThreadsTableColumns(
-                        currentSettings.threadsColumnsModel.title,
-                        currentSettings.threadsColumnsModel.link,
-                        currentSettings.threadsColumnsModel.count,
-                        currentSettings.threadsColumnsModel.forum,
-                        currentSettings.threadsColumnsModel.starter,
-                        currentSettings.threadsColumnsModel.lastPost,
-                        currentSettings.threadsColumnsModel.lastPoster,
-                        currentSettings.threadsColumnsModel.replyCount,
-                        currentSettings.threadsColumnsModel.views,
-                    ),
+                    threadsTableColumns(currentSettings.threadsColumnsModel),
                     LogsTableColumns(
                         currentSettings.logsColumnsModel.time,
                         currentSettings.logsColumnsModel.threadName,
@@ -324,13 +381,7 @@ object WidgetSettings {
                         currentSettings.logsColumnsModel.levelString,
                         currentSettings.logsColumnsModel.message,
                     ),
-                    ThreadSelectionTableColumns(
-                        currentSettings.threadSelectionColumnsModel.preview,
-                        currentSettings.threadSelectionColumnsModel.index,
-                        currentSettings.threadSelectionColumnsModel.title,
-                        currentSettings.threadSelectionColumnsModel.link,
-                        currentSettings.threadSelectionColumnsModel.hosts,
-                    ),
+                    threadSelectionTableColumns(currentSettings.threadSelectionColumnsModel),
                     RemoteSession(
                         currentSettings.remoteSessionModel.host,
                         currentSettings.remoteSessionModel.port,
@@ -347,24 +398,8 @@ object WidgetSettings {
                         currentSettings.imagesColumnsWidthModel.size,
                         currentSettings.imagesColumnsWidthModel.downloaded,
                     ),
-                    ThreadsTableColumnsWidth(
-                        currentSettings.threadsColumnsWidthModel.title,
-                        currentSettings.threadsColumnsWidthModel.link,
-                        currentSettings.threadsColumnsWidthModel.count,
-                        currentSettings.threadsColumnsWidthModel.forum,
-                        currentSettings.threadsColumnsWidthModel.starter,
-                        currentSettings.threadsColumnsWidthModel.lastPost,
-                        currentSettings.threadsColumnsWidthModel.lastPoster,
-                        currentSettings.threadsColumnsWidthModel.replyCount,
-                        currentSettings.threadsColumnsWidthModel.views,
-                    ),
-                    ThreadSelectionTableColumnsWidth(
-                        currentSettings.threadSelectionColumnsWidthModel.preview,
-                        currentSettings.threadSelectionColumnsWidthModel.index,
-                        currentSettings.threadSelectionColumnsWidthModel.title,
-                        currentSettings.threadSelectionColumnsWidthModel.link,
-                        currentSettings.threadSelectionColumnsWidthModel.hosts,
-                    ),
+                    threadsTableColumnsWidth(currentSettings.threadsColumnsWidthModel),
+                    threadSelectionTableColumnsWidth(currentSettings.threadSelectionColumnsWidthModel),
                     LogsTableColumnsWidth(
                         currentSettings.logsColumnsWidthModel.time,
                         currentSettings.logsColumnsWidthModel.threadName,
@@ -419,6 +454,8 @@ object WidgetSettings {
                     currentSettings.postsViewMode,
                     currentSettings.postsGridTileSize,
                     currentSettings.postsPreviewPopup,
+                    threadsTableColumns(currentSettings.subscriptionsColumnsModel),
+                    threadsTableColumnsWidth(currentSettings.subscriptionsColumnsWidthModel),
                 )
             )
         )
