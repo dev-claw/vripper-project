@@ -119,31 +119,19 @@ class PostInfoView : View() {
         val token = ++selectionToken
 
         if (id == null) {
-            postModel.apply {
-                this.title = ""
-                this.progress = 0.0
-                this.status = ""
-                this.url = ""
-                this.done = 0
-                this.total = 0
-                this.hosts = ""
-                this.addedOn = ""
-                this.order = -1
-                this.path = ""
-                this.folderName = ""
-                this.progressCount = ""
-                this.previewList.clear()
-                this.altTitles.clear()
-                this.author = ""
-                this.postDate = ""
-                this.edited = ""
-            }
+            clearPostModel()
             return
         }
 
         detailJob = coroutineScope.launch {
             val model: PostModel? = postController.find(id)
-            if (model == null || token != selectionToken) {
+            if (token != selectionToken) {
+                return@launch
+            }
+            if (model == null) {
+                runLater {
+                    if (token == selectionToken) clearPostModel()
+                }
                 return@launch
             }
             runLater {
@@ -210,5 +198,35 @@ class PostInfoView : View() {
                 }
             }
         }
+    }
+
+    private fun clearPostModel() {
+        clearPostInfoModel(postModel)
+    }
+}
+
+internal fun clearPostInfoModel(postModel: PostModel) {
+    postModel.apply {
+        this.id = -1
+        this.vgPostId = -1
+        this.vgThreadId = 0
+        this.title = ""
+        this.progress = 0.0
+        this.status = ""
+        this.url = ""
+        this.done = 0
+        this.total = 0
+        this.hosts = ""
+        this.addedOn = ""
+        this.order = -1
+        this.path = ""
+        this.folderName = ""
+        this.progressCount = ""
+        this.previewList.clear()
+        this.altTitles.clear()
+        this.author = ""
+        this.postDate = ""
+        this.edited = ""
+        this.prefixId = ""
     }
 }

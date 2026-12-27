@@ -138,13 +138,14 @@ class PostsTabController : Controller() {
     }
 
     fun setSelection(posts: List<PostModel>, active: PostModel?) {
-        val ids = posts.map { it.id }
-        if (selectedPosts.map { it.id } != ids) {
-            selectedPosts.setAll(posts)
+        // Views can briefly publish models that were removed from the list while
+        // JavaFX adjusts its selection model. Only track rows still owned by this controller.
+        val resolved = resolveSelection(posts, active, postsById)
+        if (selectedPosts != resolved.posts) {
+            selectedPosts.setAll(resolved.posts)
         }
-        val resolvedActive = active?.takeIf { post -> post.id in ids } ?: posts.lastOrNull()
-        if (activePost?.id != resolvedActive?.id) {
-            activePost = resolvedActive
+        if (activePost?.id != resolved.active?.id) {
+            activePost = resolved.active
         }
     }
 
@@ -166,12 +167,15 @@ class PostsTabController : Controller() {
 
     fun removePostsByIds(postIds: Collection<Long>) {
         val deletedIds = postIds.toSet()
-        items.items.removeIf { it.id in deletedIds }
+        if (deletedIds.isEmpty()) return
+        // Drop ownership before mutating the observable list so selection listeners
+        // triggered by the removal cannot promote a deleted row.
         deletedIds.forEach {
             postsById.remove(it)
             previewCache.remove(it)
             previewRequests.remove(it)
         }
+        items.items.removeIf { it.id in deletedIds }
         requestSort()
         pruneSelection()
     }
@@ -461,14 +465,14 @@ class PostsTabController : Controller() {
     }
 
     private fun applyPostUpdates(updates: List<PostStateUpdate>) {
-        updates.forEach { update ->
-            if (update.removedIds.isNotEmpty()) {
-                removePostsByIds(update.removedIds)
+        planPostUpdateOperations(updates).forEach { operation ->
+            when (operation) {
+                is PostUpdateOperation.Remove -> removePostsByIds(operation.ids)
+                is PostUpdateOperation.Upsert -> operation.posts.forEach(::upsertPostModel)
             }
-            update.upserts.forEach(::upsertPostModel)
-            if (update.snapshot && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
-                placeholderState = PostsPlaceholderState.EMPTY
-            }
+        }
+        if (updates.any { it.snapshot } && placeholderState != PostsPlaceholderState.CONNECTION_FAILURE) {
+            placeholderState = PostsPlaceholderState.EMPTY
         }
         // Sorting walks the whole list, so do it once per batch rather than once per post.
         requestSort()
@@ -519,6 +523,52 @@ class PostsTabController : Controller() {
         }
         return changed
     }
+}
+
+internal data class SelectionResolution(
+    val posts: List<PostModel>,
+    val active: PostModel?,
+)
+
+internal fun resolveSelection(
+    posts: List<PostModel>,
+    active: PostModel?,
+    ownedPosts: Map<Long, PostModel>,
+): SelectionResolution {
+    val validPosts = posts.filter { ownedPosts[it.id] === it }
+    val resolvedActive = active?.let { selected ->
+        validPosts.firstOrNull { it.id == selected.id }
+    } ?: validPosts.lastOrNull()
+    return SelectionResolution(validPosts, resolvedActive)
+}
+
+internal sealed interface PostUpdateOperation {
+    data class Remove(val ids: List<Long>) : PostUpdateOperation
+    data class Upsert(val posts: List<Post>) : PostUpdateOperation
+}
+
+/**
+ * Coalesces removals that belong to the same UI update batch so JavaFX never sees a
+ * selected row disappear while another row from the same batch is still selectable.
+ */
+internal fun planPostUpdateOperations(updates: List<PostStateUpdate>): List<PostUpdateOperation> {
+    val operations = ArrayList<PostUpdateOperation>()
+    val pendingRemovedIds = LinkedHashSet<Long>()
+    fun flushRemovals() {
+        if (pendingRemovedIds.isNotEmpty()) {
+            operations += PostUpdateOperation.Remove(pendingRemovedIds.toList())
+            pendingRemovedIds.clear()
+        }
+    }
+    updates.forEach { update ->
+        pendingRemovedIds.addAll(update.removedIds)
+        if (update.upserts.isNotEmpty()) {
+            flushRemovals()
+            operations += PostUpdateOperation.Upsert(update.upserts)
+        }
+    }
+    flushRemovals()
+    return operations
 }
 
 internal fun pruneDeletedSelection(

@@ -120,9 +120,16 @@ class PostController : Controller() {
     }
 
     suspend fun find(postEntityId: Long): PostModel? {
-        return GuiErrorReporter.call("posts.find") {
+        return try {
             mapper(currentAppEndpointService().findPost(postEntityId))
-        }.getOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            if (!isMissingPostError(t)) {
+                GuiErrorReporter.report("posts.find", t)
+            }
+            null
+        }
     }
 
     suspend fun findPreviews(postEntityId: Long): List<String> {
@@ -224,3 +231,10 @@ class PostController : Controller() {
         }
     }
 }
+
+internal fun isMissingPostError(throwable: Throwable): Boolean =
+    generateSequence(throwable) { it.cause }.any { cause ->
+        cause is NoSuchElementException ||
+            (cause is io.grpc.StatusException && cause.status.code == io.grpc.Status.Code.NOT_FOUND) ||
+            (cause is io.grpc.StatusRuntimeException && cause.status.code == io.grpc.Status.Code.NOT_FOUND)
+    }
