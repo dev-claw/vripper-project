@@ -58,6 +58,20 @@ class FakeHostTest {
         assertTrue(Files.size(invalid.path) >= 50 * 1_024)
     }
 
+    @Test
+    fun `small payloads skip png padding when no room for a comment chunk`() {
+        val speedService = DownloadSpeedService(EventBus)
+        val host = FakeHost(downloadSpeedServiceDependency = speedService)
+        val padPng = FakeHost::class.java.getDeclaredMethod("padPng", ByteArray::class.java, Int::class.javaPrimitiveType).apply {
+            isAccessible = true
+        }
+        val base = byteArrayOf(1, 2, 3)
+
+        val padded = padPng.invoke(host, base, base.size + 12 + 7) as ByteArray
+
+        assertArrayEquals(base, padded)
+    }
+
     private fun context(url: String) = ImageDownloadRunnable.Context(
         ImageEntity(url = url, thumbUrl = "", host = 16, index = 0, postEntityId = 1),
         Settings(systemSettings = SystemSettings(tempPath = tempDir.resolve("temp").toString())),

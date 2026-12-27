@@ -14,9 +14,14 @@ import org.springframework.stereotype.Controller
 class DataController : KoinComponent {
     private val appEndpointService: IAppEndpointService by inject(named("localAppEndpointService"))
 
-    @SubscribeMapping("/queue-state")
-    fun queueState(): QueueState {
-        return QueueState(0, 0)
+    @SubscribeMapping("/queue-progress")
+    fun queueProgress(): QueueProgress {
+        return runBlocking { appEndpointService.getQueueState().progress }
+    }
+
+    @SubscribeMapping("/queue-ranks")
+    fun queueRanks(): QueueRanks {
+        return runBlocking { appEndpointService.getQueueState().ranks }
     }
 
     @SubscribeMapping("/download-speed")
@@ -34,9 +39,9 @@ class DataController : KoinComponent {
         return ErrorCount(0)
     }
 
-    @SubscribeMapping("/posts/new")
-    fun posts(): List<Post> {
-        return runBlocking { appEndpointService.findAllPosts() }
+    @SubscribeMapping("/posts")
+    fun posts(): PostState {
+        return runBlocking { appEndpointService.getPostState() }
     }
 
     @SubscribeMapping("/images/{postId}")
@@ -45,17 +50,17 @@ class DataController : KoinComponent {
     }
 
     @SubscribeMapping("/threads")
-    fun queued(): List<Thread> {
-        return runBlocking { appEndpointService.findAllThreads() }
+    fun threads(): StateSnapshot<Thread> {
+        return runBlocking { appEndpointService.getThreadState() }
     }
 
     @SubscribeMapping("/subscriptions")
-    fun subscriptions(): List<Subscription> {
-        return runBlocking { appEndpointService.findAllSubscriptions() }
+    fun subscriptions(): StateSnapshot<Subscription> {
+        return runBlocking { appEndpointService.getSubscriptionState() }
     }
 
     @SubscribeMapping("/tasks")
-    fun tasks(): List<me.vripper.entities.TaskEntity> {
-        return runBlocking { appEndpointService.findAllTasks() }
+    fun tasks(): StateSnapshot<me.vripper.entities.TaskEntity> {
+        return runBlocking { appEndpointService.getTaskState() }
     }
 }

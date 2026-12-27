@@ -10,6 +10,7 @@ import me.vripper.data.repositories.impl.ThreadRepositoryImpl
 import me.vripper.data.tables.ImageTable
 import me.vripper.data.tables.MetadataTable
 import me.vripper.data.tables.PostActionTable
+import me.vripper.data.tables.PostRevisionTable
 import me.vripper.data.tables.PostTable
 import me.vripper.data.tables.SubscriptionTable
 import me.vripper.data.tables.TaskTable
@@ -59,6 +60,7 @@ internal class FullServiceTestFixture : AutoCloseable {
         transaction(database) {
             SchemaUtils.create(
                 PostTable,
+                PostRevisionTable,
                 ImageTable,
                 MetadataTable,
                 PostActionTable,
@@ -187,6 +189,12 @@ internal class FullServiceTestFixture : AutoCloseable {
         )
         dataAccessService.save(thread)
         return dataAccessService.findThreadByThreadId(threadId).orElseThrow()
+    }
+
+    fun executeSql(sql: String) {
+        transaction(database) {
+            exec(sql)
+        }
     }
 
     fun saveSubscription(

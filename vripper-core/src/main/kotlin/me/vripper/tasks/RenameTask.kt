@@ -39,8 +39,9 @@ internal class RenameTask(
                                 newName
                             )
                         }
-                        post.folderName = PathUtils.sanitize(newName)
-                        dataAccessService.updatePost(post)
+                        dataAccessService.updatePost(
+                            post.copy(folderName = PathUtils.sanitize(newName))
+                        )
                     } finally {
                         LogContext.clear()
                     }

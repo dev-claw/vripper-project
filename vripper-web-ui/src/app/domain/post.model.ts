@@ -41,4 +41,5 @@ export interface Post {
   postDate: string;
   edited: string;
   downloadFolder: string;
+  revision: number;
 }

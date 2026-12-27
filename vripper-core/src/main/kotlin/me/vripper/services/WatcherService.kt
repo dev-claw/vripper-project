@@ -13,6 +13,7 @@ import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.atomic.AtomicBoolean
@@ -26,10 +27,19 @@ internal class WatcherService(
     private val taskService: TaskService,
     private val taskFactory: TaskFactory,
     private val vgAuthService: VGAuthService,
+    stateDir: Path = VRIPPER_DIR,
+    private val idlePollMillis: Long = IDLE_POLL_MILLIS,
+    private val jitterMillis: Long = JITTER_MILLIS,
+    private val moveAtomically: (Path, Path) -> Unit = { source, target ->
+        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    },
+    private val refreshTasksProvider: (ViperSettings, Boolean, TaskFactory) -> List<ITask> = { settings, authenticated, factory ->
+        watcherTasks(settings, authenticated, factory)
+    },
 ) {
     private val log by LoggerDelegate()
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val statePath = VRIPPER_DIR.resolve("watcher-state.json")
+    private val statePath = stateDir.resolve("watcher-state.json")
     private val json = Json {
         encodeDefaults = true
         prettyPrint = true
@@ -61,7 +71,7 @@ internal class WatcherService(
         while (currentCoroutineContext().isActive) {
             val settings = settingsService.settings.viperSettings
             if (!hasRunnableWatcherTasks(settings, vgAuthService.isAuthenticated())) {
-                delay(IDLE_POLL_MILLIS.milliseconds)
+                delay(idlePollMillis.coerceAtLeast(1L).milliseconds)
                 continue
             }
 
@@ -74,8 +84,8 @@ internal class WatcherService(
             val backoff = watcherBackoffMs(currentState.failureCount, interval)
             val wait = maxOf(nextDelay, backoff)
             if (wait > 0) {
-                val capped = wait.coerceAtMost(IDLE_POLL_MILLIS)
-                val jitter = if (wait <= capped) Random.nextLong(0, JITTER_MILLIS) else 0
+                val capped = wait.coerceAtMost(idlePollMillis.coerceAtLeast(1L))
+                val jitter = if (wait <= capped && jitterMillis > 0) Random.nextLong(0, jitterMillis) else 0
                 delay((capped + jitter).milliseconds)
                 if (capped < wait) {
                     continue
@@ -89,13 +99,13 @@ internal class WatcherService(
         }
     }
 
-    private suspend fun runRefresh(settings: ViperSettings) {
+    internal suspend fun runRefresh(settings: ViperSettings) {
         if (!refreshInFlight.compareAndSet(false, true)) {
             return
         }
         val taskJobs = mutableListOf<Job>()
         try {
-            val tasks = watcherTasks(settings, vgAuthService.isAuthenticated(), taskFactory)
+            val tasks = refreshTasksProvider(settings, vgAuthService.isAuthenticated(), taskFactory)
             if (tasks.isEmpty()) {
                 return
             }
@@ -166,12 +176,7 @@ internal class WatcherService(
                 StandardOpenOption.SYNC,
             )
             try {
-                Files.move(
-                    tmp,
-                    statePath,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
+                moveAtomically(tmp, statePath)
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(tmp, statePath, StandardCopyOption.REPLACE_EXISTING)
             }

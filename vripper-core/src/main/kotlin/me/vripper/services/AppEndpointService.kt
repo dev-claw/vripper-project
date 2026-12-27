@@ -216,54 +216,55 @@ internal class AppEndpointService(
         postActionService.updateCustomFields(postEntityId, customFields)
     }
 
-    override fun onNewPosts(): Flow<Post> =
-        EventBus.subscribe<PostCreateEvent>()
-            .map { it.postEntities.map { post -> mapper(post) } }
-            .flatMapConcat { it.asFlow() }
-
-
-    override fun onUpdatePosts(): Flow<Post> =
-        EventBus.subscribe<PostUpdateEvent>()
-            .flatMapConcat { it.postEntities.asFlow() }
-            .map { postEntity -> mapper(postEntity, null, null) }
-
-
-    override fun onDeletePosts(): Flow<Long> =
-        EventBus.subscribe<PostDeleteEvent>()
-            .flatMapConcat { it.postEntityIds.asFlow() }
-
-    override fun onDeletePostBatches(): Flow<List<Long>> =
-        EventBus.subscribe<PostDeleteEvent>().map { it.postEntityIds }
+    override fun onPostChanges(): Flow<PostChange> =
+        EventBus.subscribe<PostChangeEvent>()
+            .flatMapConcat { event -> event.changes.asFlow() }
+            .map { change ->
+                if (change.deleted) {
+                    PostChange(
+                        revision = change.revision,
+                        postEntityId = change.postEntityId,
+                        deleted = true,
+                        post = null,
+                    )
+                } else {
+                    val postEntity = change.postEntity
+                        ?: throw IllegalStateException("Upsert post change without post entity")
+                    PostChange(
+                        revision = change.revision,
+                        postEntityId = change.postEntityId,
+                        deleted = false,
+                        post = mapper(postEntity, null, null),
+                    )
+                }
+            }
 
 
     override fun onUpdateMetadata(): Flow<Metadata> =
         EventBus.subscribe<MetadataUpdateEvent>().map { it.metadataEntity }
 
 
-    override suspend fun findAllPosts(): List<Post> {
+    override suspend fun getPostState(): PostState {
         val snapshot = dataAccessService.findAllPostsSnapshotAsync()
         val metadataByPost = snapshot.metadata.associateBy { it.postIdRef }
         val actionsByPost = withContext(Dispatchers.IO) { dataAccessService.findAllPostActions() }
             .associateBy { it.postIdRef }
-        return snapshot.posts.map { postEntity ->
-            mapper(
-                postEntity,
-                metadataByPost[postEntity.id],
-                actionsByPost[postEntity.id]
-            )
-        }
-    }
-
-    private suspend fun mapper(postEntity: PostEntity): Post {
-        val metadata = dataAccessService.findMetadataByPostEntityIdAsync(postEntity.id).orElse(null)
-        val action = dataAccessService.findPostActionAsync(postEntity.id)
-        return mapper(postEntity, metadata, action)
+        return PostState(
+            revision = snapshot.revision,
+            posts = snapshot.posts.map { postEntity ->
+                mapper(
+                    postEntity,
+                    metadataByPost[postEntity.id],
+                    actionsByPost[postEntity.id]
+                )
+            },
+        )
     }
 
     private fun mapper(
         postEntity: PostEntity,
         metadata: MetadataEntity?,
-        action: PostActionEntity? = null,
+        action: PostActionEntity?,
     ): Post {
         return Post(
             postEntity.id,
@@ -293,6 +294,7 @@ internal class AppEndpointService(
             postEntity.userId,
             postEntity.postDate,
             postEntity.edited,
+            postEntity.revision,
         )
     }
 
@@ -330,43 +332,26 @@ internal class AppEndpointService(
 
     override suspend fun initLogger() = logService.init()
 
-    override fun onNewThread(): Flow<Thread> =
-        EventBus.subscribe<ThreadCreateEvent>().map { it.threadEntity }
+    override fun onThreadChanges(): Flow<StateStreamEvent<Thread>> =
+        stateEventStream(
+            EventBus.subscribe<ThreadChangeEvent>().map { it.change },
+            { dataAccessService.createThreadSnapshotAsync() },
+        )
 
-
-    override fun onUpdateThread(): Flow<Thread> =
-        EventBus.subscribe<ThreadUpdateEvent>().map { it.threadEntity }
-
-
-    override fun onDeleteThread(): Flow<Long> =
-        EventBus.subscribe<ThreadDeleteEvent>().map { it.threadId }
-
-
-    override fun onClearThreads(): Flow<Unit> = EventBus.subscribe<ThreadClearEvent>().map { }
-
+    override suspend fun getThreadState(): StateSnapshot<Thread> =
+        dataAccessService.createThreadSnapshotAsync()
 
     override fun onThreadNewPosts(): Flow<ThreadNewPostsEvent> =
         EventBus.subscribe<ThreadNewPostsEvent>()
 
+    override fun onSubscriptionChanges(): Flow<StateStreamEvent<Subscription>> =
+        stateEventStream(
+            EventBus.subscribe<SubscriptionChangeEvent>().map { it.change },
+            { dataAccessService.createSubscriptionSnapshotAsync() },
+        )
 
-    override suspend fun findAllThreads(): List<Thread> {
-        return dataAccessService.findAllThreadsAsync()
-    }
-
-    override fun onNewSubscription(): Flow<Subscription> =
-        EventBus.subscribe<SubscriptionCreateEvent>().map { it.subscriptionEntity }
-
-    override fun onUpdateSubscription(): Flow<Subscription> =
-        EventBus.subscribe<SubscriptionUpdateEvent>().map { it.subscriptionEntity }
-
-    override fun onDeleteSubscription(): Flow<Long> =
-        EventBus.subscribe<SubscriptionDeleteEvent>().map { it.threadId }
-
-    override fun onClearSubscriptions(): Flow<Unit> =
-        EventBus.subscribe<SubscriptionClearEvent>().map { }
-
-    override suspend fun findAllSubscriptions(): List<Subscription> =
-        dataAccessService.findAllSubscriptionsAsync()
+    override suspend fun getSubscriptionState(): StateSnapshot<Subscription> =
+        dataAccessService.createSubscriptionSnapshotAsync()
 
     override suspend fun subscriptionRemove(threadIdList: List<Long>) {
         threadIdList.forEach { dataAccessService.removeSubscriptionAsync(it) }
@@ -382,8 +367,11 @@ internal class AppEndpointService(
     override fun onVGUserUpdate(): Flow<String> =
         EventBus.subscribe<VGUserLoginEvent>().map { it.username }
 
-    override fun onQueueStateUpdate(): Flow<QueueState> =
-        EventBus.subscribe<QueueStateEvent>().map { it.queueState }
+    override fun onQueueProgress(): Flow<QueueProgress> =
+        EventBus.subscribe<QueueProgressEvent>().map { it.progress }
+
+    override fun onQueueRanks(): Flow<QueueRanks> =
+        EventBus.subscribe<QueueRanksEvent>().map { it.ranks }
 
     override suspend fun getQueueState(): QueueState {
         return downloadService.getQueueState()
@@ -395,26 +383,20 @@ internal class AppEndpointService(
     override fun onTasksRunning(): Flow<Boolean> =
         EventBus.subscribe<LoadingTasks>().sample(Duration.ofMillis(500)).map { it.loading }
 
-    override suspend fun findAllTasks(): List<TaskEntity> = taskService.findAllAsync()
+    override fun onTaskChanges(): Flow<StateStreamEvent<TaskEntity>> =
+        stateEventStream(
+            EventBus.subscribe<TaskChangeEvent>().map { it.change },
+            { taskService.createSnapshotAsync() },
+        )
+
+    override suspend fun getTaskState(): StateSnapshot<TaskEntity> = taskService.createSnapshotAsync()
 
     override suspend fun findTasksByPostEntityId(postEntityId: Long): List<TaskEntity> =
         taskService.findByPostEntityIdAsync(postEntityId)
 
-    override fun onNewTask(): Flow<TaskEntity> =
-        EventBus.subscribe<TaskCreateEvent>().map { it.taskEntity }
-
-    override fun onUpdateTask(): Flow<TaskEntity> =
-        EventBus.subscribe<TaskUpdateEvent>().map { it.taskEntity }
-
     override suspend fun dismissTask(taskId: Long) = taskService.dismissAsync(taskId)
 
-    override fun onDismissTask(): Flow<Long> =
-        EventBus.subscribe<TaskDismissEvent>().map { it.taskId }
-
     override suspend fun clearTasks() = taskService.clearAsync()
-
-    override fun onClearTasks(): Flow<Unit> =
-        EventBus.subscribe<TaskClearEvent>().map { }
 
     override suspend fun getSettings(): Settings = settingsService.settings
 

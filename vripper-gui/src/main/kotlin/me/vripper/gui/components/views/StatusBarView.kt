@@ -155,7 +155,7 @@ class StatusBarView : View("Status bar") {
             }
         }
 
-        statusBarController.queueStateUpdate.let { flow ->
+        statusBarController.queueProgress.let { flow ->
             coroutineScope.launch {
                 flow.collect {
                     runLater {

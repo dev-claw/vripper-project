@@ -10,13 +10,15 @@ import me.vripper.entities.SubscriptionEntity
 import me.vripper.entities.TaskEntity
 import me.vripper.event.ThreadNewPostsEvent
 import me.vripper.model.*
+import me.vripper.model.QueueProgress
+import me.vripper.model.QueueRanks
+import me.vripper.model.QueueState
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.DownloadSpeed
 import me.vripper.proto.EndpointServiceOuterClass.ErrorCount
 import me.vripper.proto.ImageOuterClass.Image
 import me.vripper.proto.ImagesOuterClass.Images
 import me.vripper.proto.LogOuterClass.Log
-import me.vripper.proto.ThreadsOuterClass.Threads
 import me.vripper.services.IAppEndpointService
 import me.vripper.services.IPostCommandEndpoint.ScanOrigin
 import me.vripper.services.download.MovePosition
@@ -36,27 +38,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override fun onNewPosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.Post> =
-        appEndpointService.onNewPosts().map(::mapper)
+    override fun onPostChanges(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.PostChange> =
+        appEndpointService.onPostChanges().map(::mapper)
 
-
-    override fun onUpdatePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<PostOuterClass.Post> =
-        appEndpointService.onUpdatePosts().map(::mapper)
-
-
-    override fun onDeletePosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDeletePosts().map { id ->
-            EndpointServiceOuterClass.Id.newBuilder().setId(id).build()
-        }
-
-    override fun onDeletePostBatches(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.PostIdList> =
-        appEndpointService.onDeletePostBatches().map {
-            EndpointServiceOuterClass.PostIdList.newBuilder().addAllIds(it).build()
-        }
-
-
-    override suspend fun findAllPosts(request: EndpointServiceOuterClass.EmptyRequest): PostsOuterClass.Posts =
-        PostsOuterClass.Posts.newBuilder().addAllPosts(appEndpointService.findAllPosts().map(::mapper)).build()
+    override suspend fun getPostState(request: EndpointServiceOuterClass.EmptyRequest): PostOuterClass.PostState =
+        mapper(appEndpointService.getPostState())
 
 
     override suspend fun restartAll(request: EndpointServiceOuterClass.IdList): EndpointServiceOuterClass.EmptyResponse {
@@ -94,8 +80,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     override fun onVGUserUpdate(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.VGUser> =
         appEndpointService.onVGUserUpdate().map { EndpointServiceOuterClass.VGUser.newBuilder().setUser(it).build() }
 
-    override fun onQueueStateUpdate(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueState> =
-        appEndpointService.onQueueStateUpdate().map(::mapper)
+    override fun onQueueProgress(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueProgress> =
+        appEndpointService.onQueueProgress().map(::mapper)
+
+    override fun onQueueRanks(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.QueueRanks> =
+        appEndpointService.onQueueRanks().map(::mapper)
 
     override suspend fun getQueueState(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.QueueState {
         return mapper(appEndpointService.getQueueState())
@@ -108,39 +97,26 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         appEndpointService.onTasksRunning()
             .map { EndpointServiceOuterClass.TasksRunning.newBuilder().setRunning(it).build() }
 
-    override suspend fun findAllTasks(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.Tasks =
-        EndpointServiceOuterClass.Tasks.newBuilder()
-            .addAllTasks(appEndpointService.findAllTasks().map(::mapper))
-            .build()
+    override suspend fun getTaskState(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.TaskState =
+        mapperTaskState(appEndpointService.getTaskState())
+
+    override fun onTaskChanges(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.TaskStreamEvent> =
+        appEndpointService.onTaskChanges().map(::mapperTaskEvent)
 
     override suspend fun findTasksByPostId(request: EndpointServiceOuterClass.Id): EndpointServiceOuterClass.Tasks =
         EndpointServiceOuterClass.Tasks.newBuilder()
             .addAllTasks(appEndpointService.findTasksByPostEntityId(request.id).map(::mapper))
             .build()
 
-    override fun onNewTask(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Task> =
-        appEndpointService.onNewTask().map(::mapper)
-
-    override fun onUpdateTask(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Task> =
-        appEndpointService.onUpdateTask().map(::mapper)
-
     override suspend fun dismissTask(request: EndpointServiceOuterClass.Id): EndpointServiceOuterClass.EmptyResponse {
         appEndpointService.dismissTask(request.id)
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override fun onDismissTask(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDismissTask().map {
-            EndpointServiceOuterClass.Id.newBuilder().setId(it).build()
-        }
-
     override suspend fun clearTasks(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.EmptyResponse {
         appEndpointService.clearTasks()
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
-
-    override fun onClearTasks(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.EmptyResponse> =
-        appEndpointService.onClearTasks().map { EndpointServiceOuterClass.EmptyResponse.getDefaultInstance() }
 
     override fun onUpdateMetadata(request: EndpointServiceOuterClass.EmptyRequest): Flow<MetadataOuterClass.Metadata> {
         return appEndpointService.onUpdateMetadata().map { mapper(it) }
@@ -226,28 +202,14 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override fun onNewThread(request: EndpointServiceOuterClass.EmptyRequest): Flow<ThreadOuterClass.Thread> {
-        return appEndpointService.onNewThread().map(::mapper)
-    }
+    override fun onThreadChanges(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.ThreadStreamEvent> =
+        appEndpointService.onThreadChanges().map(::mapperThreadEvent)
 
-    override fun onUpdateThread(request: EndpointServiceOuterClass.EmptyRequest): Flow<ThreadOuterClass.Thread> {
-        return appEndpointService.onUpdateThread().map(::mapper)
-    }
-
-    override fun onDeleteThread(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> {
-        return appEndpointService.onDeleteThread().map { EndpointServiceOuterClass.Id.newBuilder().setId(it).build() }
-    }
-
-    override fun onClearThreads(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.EmptyResponse> {
-        return appEndpointService.onClearThreads().map { EndpointServiceOuterClass.EmptyResponse.getDefaultInstance() }
-    }
+    override suspend fun getThreadState(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.ThreadState =
+        mapperThreadState(appEndpointService.getThreadState())
 
     override fun onThreadNewPosts(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.ThreadNewPosts> {
         return appEndpointService.onThreadNewPosts().map(::mapper)
-    }
-
-    override suspend fun findAllThreads(request: EndpointServiceOuterClass.EmptyRequest): Threads {
-        return Threads.newBuilder().addAllThreads(appEndpointService.findAllThreads().map { mapper(it) }).build()
     }
 
     override suspend fun threadRemove(request: EndpointServiceOuterClass.IdList): EndpointServiceOuterClass.EmptyResponse {
@@ -260,20 +222,11 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
-    override fun onNewSubscription(request: EndpointServiceOuterClass.EmptyRequest): Flow<ThreadOuterClass.Thread> =
-        appEndpointService.onNewSubscription().map { mapper(it) }
+    override fun onSubscriptionChanges(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.SubscriptionStreamEvent> =
+        appEndpointService.onSubscriptionChanges().map(::mapperSubscriptionEvent)
 
-    override fun onUpdateSubscription(request: EndpointServiceOuterClass.EmptyRequest): Flow<ThreadOuterClass.Thread> =
-        appEndpointService.onUpdateSubscription().map { mapper(it) }
-
-    override fun onDeleteSubscription(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.Id> =
-        appEndpointService.onDeleteSubscription().map { EndpointServiceOuterClass.Id.newBuilder().setId(it).build() }
-
-    override fun onClearSubscriptions(request: EndpointServiceOuterClass.EmptyRequest): Flow<EndpointServiceOuterClass.EmptyResponse> =
-        appEndpointService.onClearSubscriptions().map { EndpointServiceOuterClass.EmptyResponse.getDefaultInstance() }
-
-    override suspend fun findAllSubscriptions(request: EndpointServiceOuterClass.EmptyRequest): Threads =
-        Threads.newBuilder().addAllThreads(appEndpointService.findAllSubscriptions().map { mapper(it) }).build()
+    override suspend fun getSubscriptionState(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.SubscriptionState =
+        mapperSubscriptionState(appEndpointService.getSubscriptionState())
 
     override suspend fun subscriptionRemove(request: EndpointServiceOuterClass.IdList): EndpointServiceOuterClass.EmptyResponse {
         appEndpointService.subscriptionRemove(request.idsList)
@@ -440,18 +393,22 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         }
     }
 
-    private fun mapper(queueState: QueueState): EndpointServiceOuterClass.QueueState {
-        return with(
-            EndpointServiceOuterClass.QueueState.newBuilder()
-        ) {
-            setRunning(queueState.running)
-            setRemaining(queueState.remaining)
-            addAllRank(queueState.rank.map { rank ->
-                EndpointServiceOuterClass.Rank.newBuilder().setPostEntityId(rank.postEntityId).setRank(rank.rank)
-                    .build()
-            }).build()
-        }
-    }
+    private fun mapper(progress: QueueProgress): EndpointServiceOuterClass.QueueProgress =
+        EndpointServiceOuterClass.QueueProgress.newBuilder()
+            .setRunning(progress.running)
+            .setRemaining(progress.remaining)
+            .build()
+
+    private fun mapper(ranks: QueueRanks): EndpointServiceOuterClass.QueueRanks =
+        EndpointServiceOuterClass.QueueRanks.newBuilder()
+            .addAllPostEntityIds(ranks.postEntityIds)
+            .build()
+
+    private fun mapper(queueState: QueueState): EndpointServiceOuterClass.QueueState =
+        EndpointServiceOuterClass.QueueState.newBuilder()
+            .setProgress(mapper(queueState.progress))
+            .setRanks(mapper(queueState.ranks))
+            .build()
 
     private fun mapper(settings: Settings): SettingsOuterClass.Settings {
         val viperSettings = with(SettingsOuterClass.ViperSettings.newBuilder()) {
@@ -536,6 +493,78 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         }
     }
 
+    private fun mapperThreadState(state: StateSnapshot<Thread>): EndpointServiceOuterClass.ThreadState =
+        EndpointServiceOuterClass.ThreadState.newBuilder()
+            .setRevision(state.revision)
+            .addAllThreads(state.items.map(::mapper))
+            .build()
+
+    private fun mapperThreadEvent(event: StateStreamEvent<Thread>): EndpointServiceOuterClass.ThreadStreamEvent =
+        when (event) {
+            is StateStreamEvent.Snapshot -> EndpointServiceOuterClass.ThreadStreamEvent.newBuilder()
+                .setSnapshot(mapperThreadState(event.snapshot))
+                .build()
+
+            is StateStreamEvent.Change -> EndpointServiceOuterClass.ThreadStreamEvent.newBuilder()
+                .setChange(
+                    EndpointServiceOuterClass.ThreadChange.newBuilder()
+                        .setRevision(event.change.revision)
+                        .setId(event.change.id)
+                        .setType(EndpointServiceOuterClass.StateChangeType.valueOf(event.change.type.name))
+                        .apply { event.change.item?.let { thread = mapper(it) } }
+                        .build()
+                )
+                .build()
+        }
+
+    private fun mapperSubscriptionState(state: StateSnapshot<Subscription>): EndpointServiceOuterClass.SubscriptionState =
+        EndpointServiceOuterClass.SubscriptionState.newBuilder()
+            .setRevision(state.revision)
+            .addAllSubscriptions(state.items.map(::mapper))
+            .build()
+
+    private fun mapperSubscriptionEvent(event: StateStreamEvent<Subscription>): EndpointServiceOuterClass.SubscriptionStreamEvent =
+        when (event) {
+            is StateStreamEvent.Snapshot -> EndpointServiceOuterClass.SubscriptionStreamEvent.newBuilder()
+                .setSnapshot(mapperSubscriptionState(event.snapshot))
+                .build()
+
+            is StateStreamEvent.Change -> EndpointServiceOuterClass.SubscriptionStreamEvent.newBuilder()
+                .setChange(
+                    EndpointServiceOuterClass.SubscriptionChange.newBuilder()
+                        .setRevision(event.change.revision)
+                        .setId(event.change.id)
+                        .setType(EndpointServiceOuterClass.StateChangeType.valueOf(event.change.type.name))
+                        .apply { event.change.item?.let { subscription = mapper(it) } }
+                        .build()
+                )
+                .build()
+        }
+
+    private fun mapperTaskState(state: StateSnapshot<TaskEntity>): EndpointServiceOuterClass.TaskState =
+        EndpointServiceOuterClass.TaskState.newBuilder()
+            .setRevision(state.revision)
+            .addAllTasks(state.items.map(::mapper))
+            .build()
+
+    private fun mapperTaskEvent(event: StateStreamEvent<TaskEntity>): EndpointServiceOuterClass.TaskStreamEvent =
+        when (event) {
+            is StateStreamEvent.Snapshot -> EndpointServiceOuterClass.TaskStreamEvent.newBuilder()
+                .setSnapshot(mapperTaskState(event.snapshot))
+                .build()
+
+            is StateStreamEvent.Change -> EndpointServiceOuterClass.TaskStreamEvent.newBuilder()
+                .setChange(
+                    EndpointServiceOuterClass.TaskChange.newBuilder()
+                        .setRevision(event.change.revision)
+                        .setId(event.change.id)
+                        .setType(EndpointServiceOuterClass.StateChangeType.valueOf(event.change.type.name))
+                        .apply { event.change.item?.let { task = mapper(it) } }
+                        .build()
+                )
+                .build()
+        }
+
     private fun mapper(post: Post): PostOuterClass.Post {
         return with(PostOuterClass.Post.newBuilder()) {
             id = post.id
@@ -567,7 +596,26 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             userId = post.userId
             postDate = post.postDate
             edited = post.edited
+            revision = post.revision
 
+            build()
+        }
+    }
+
+    private fun mapper(change: PostChange): PostOuterClass.PostChange {
+        return with(PostOuterClass.PostChange.newBuilder()) {
+            revision = change.revision
+            postEntityId = change.postEntityId
+            deleted = change.deleted
+            change.post?.let { post = mapper(it) }
+            build()
+        }
+    }
+
+    private fun mapper(state: PostState): PostOuterClass.PostState {
+        return with(PostOuterClass.PostState.newBuilder()) {
+            revision = state.revision
+            addAllPosts(state.posts.map(::mapper))
             build()
         }
     }

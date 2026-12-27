@@ -92,7 +92,7 @@ download-phase metrics are not polluted by dataset creation. The final output in
   Linux, read from `/proc/self/status`).
 - **GC** - collection count and time during the download phase.
 - **Events** - count of every `EventBus` event type emitted during the download phase.
-  Useful for spotting event storms (for example `QueueStateEvent` per image completion).
+  Useful for spotting event storms (for example `QueueProgressEvent` per image completion).
 - **Database metrics** - per-operation count, average, p50/p95/p99/max latency, and write
   lock wait time for the download phase.
 - **Verification** - post/image consistency and stopped-state checks described above.
@@ -112,7 +112,7 @@ Images: 150/150 finished (540.4 images/s)
 Downloaded 150.00 KiB (540.40 KiB/s)
 Memory: used=20.77 MiB, peak_used=45.43 MiB, max=256.00 MiB, rss_peak=247.91 MiB
 GC: 2 collections, 10 ms
-Events: DownloadSpeedEvent=1, ImageEvent=2, PostUpdateEvent=2, QueueStateEvent=4, StoppedAllEvent=1
+Events: DownloadSpeedEvent=1, ImageEvent=2, PostChangeEvent=2, QueueProgressEvent=2, QueueRanksEvent=2, StoppedAllEvent=1
 Database metrics: read: calls=154, avg=0.43ms, p50=0.29ms, p95=0.72ms, p99=2.94ms, max=7.97ms | write: calls=53, ...
 Verification: OK
 ```

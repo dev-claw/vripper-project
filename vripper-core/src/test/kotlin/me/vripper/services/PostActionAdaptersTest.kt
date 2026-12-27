@@ -251,6 +251,22 @@ class PostActionAdaptersTest {
     }
 
     @Test
+    fun `archive adapter removes temporary zip when replacement fails`() {
+        val adapter = PostActionArchiveAdapter()
+        val root = Files.createDirectories(tempDir.resolve("collide"))
+        val folder = Files.createDirectories(root.resolve("post"))
+        Files.writeString(folder.resolve("a.txt"), "a")
+        val blockedZip = Files.createDirectories(root.resolve("post.zip"))
+        Files.writeString(blockedZip.resolve("keep.txt"), "keep")
+
+        assertThrows(Exception::class.java) {
+            adapter.compress(root.resolve("post"))
+        }
+        assertFalse(Files.exists(root.resolve("post.zip.tmp")))
+        assertTrue(Files.exists(blockedZip.resolve("keep.txt")))
+    }
+
+    @Test
     fun `filesystem adapter moves files and directories`() {
         val adapter = PostActionFileSystemAdapter()
         val sourceFile = Files.writeString(tempDir.resolve("source.txt"), "data")
@@ -466,6 +482,67 @@ class PostActionAdaptersTest {
                 null,
             )
         }
+    }
+
+    @Test
+    fun `resolver handles posts without hosts and script accepts blank arguments`() {
+        val resolver = PostActionPlaceholderResolver(SettingsService(me.vripper.event.EventBus))
+        assertEquals(
+            "||",
+            resolver.resolve("\${post.host}|\${post.hosts}|", post.copy(hosts = emptySet()), metadata),
+        )
+
+        val adapter = PostActionScriptAdapter(resolver)
+        val java = Path.of(System.getProperty("java.home"), "bin", if (isWindows()) "java.exe" else "java")
+        assertThrows(IllegalStateException::class.java) {
+            adapter.run(
+                AutomationSettings(
+                    action = TriggerAction.SCRIPT,
+                    scriptPath = java.toString(),
+                    scriptArguments = "   ",
+                ),
+                post,
+                tempDir,
+                metadata,
+                artifact = null,
+            )
+        }
+        adapter.run(
+            AutomationSettings(
+                action = TriggerAction.SCRIPT,
+                scriptPath = java.toString(),
+                scriptArguments = "  -Dspace=\"a b\"   -version  ",
+            ),
+            post,
+            tempDir,
+            metadata,
+            artifact = null,
+        )
+    }
+
+    @Test
+    fun `filesystem adapter copies and deletes files and directories`() {
+        val adapter = PostActionFileSystemAdapter()
+        val copyThenDelete = PostActionFileSystemAdapter::class.java.getDeclaredMethod(
+            "copyThenDelete",
+            Path::class.java,
+            Path::class.java,
+        )
+        copyThenDelete.isAccessible = true
+
+        val sourceDir = Files.createDirectories(tempDir.resolve("copy-source/nested"))
+        Files.writeString(sourceDir.resolve("a.txt"), "a")
+        val targetDir = tempDir.resolve("copy-target")
+        copyThenDelete.invoke(adapter, tempDir.resolve("copy-source"), targetDir)
+        assertFalse(Files.exists(tempDir.resolve("copy-source")))
+        assertEquals("a", Files.readString(targetDir.resolve("nested/a.txt")))
+
+        val sourceFile = Files.writeString(tempDir.resolve("copy-file.txt"), "file")
+        val targetFile = tempDir.resolve("copy-out/copy-file.txt")
+        Files.createDirectories(targetFile.parent)
+        copyThenDelete.invoke(adapter, sourceFile, targetFile)
+        assertFalse(Files.exists(sourceFile))
+        assertEquals("file", Files.readString(targetFile))
     }
 
     private fun isWindows(): Boolean = System.getProperty("os.name").contains("Windows", ignoreCase = true)

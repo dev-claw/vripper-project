@@ -1,12 +1,14 @@
 package me.vripper.services
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.vripper.data.repositories.ThreadRepository
 import me.vripper.entities.ThreadEntity
 import me.vripper.event.EventBus
-import me.vripper.event.ThreadClearEvent
-import me.vripper.event.ThreadCreateEvent
-import me.vripper.event.ThreadDeleteEvent
-import me.vripper.event.ThreadUpdateEvent
+import me.vripper.event.ThreadChangeEvent
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateSnapshot
 import me.vripper.utilities.LoggerDelegate
 import java.util.Optional
 
@@ -16,56 +18,62 @@ internal class ThreadStore(
     private val eventBus: EventBus,
 ) {
     private val log by LoggerDelegate()
+    private val stream = StateStream<ThreadEntity>(eventBus) { ThreadChangeEvent(it) }
 
     fun save(threadEntity: ThreadEntity) {
-        val savedThread = database.writeTransaction { threadRepository.save(threadEntity) }
-        log.debug("[{}] Publishing event: ThreadCreateEvent for thread {}", System.currentTimeMillis(), savedThread.id)
-        eventBus.publishEvent(ThreadCreateEvent(savedThread))
+        stream.mutate {
+            val saved = database.writeTransaction { threadRepository.save(threadEntity) }
+            log.debug("[{}] Publishing thread upsert for thread {}", System.currentTimeMillis(), saved.threadId)
+            StateChange(0, saved.threadId, StateChangeType.UPSERT, saved)
+        }
     }
 
-    suspend fun saveThreadAsync(threadEntity: ThreadEntity) {
-        val savedThread = database.writeTransactionAsync { threadRepository.save(threadEntity) }
-        log.debug("[{}] Publishing event: ThreadCreateEvent for thread {}", System.currentTimeMillis(), savedThread.id)
-        eventBus.publishEvent(ThreadCreateEvent(savedThread))
-    }
+    suspend fun saveThreadAsync(threadEntity: ThreadEntity) =
+        withContext(Dispatchers.IO) { save(threadEntity) }
 
     fun update(threadEntity: ThreadEntity) {
-        database.writeTransaction { threadRepository.update(threadEntity) }
-        log.debug("[{}] Publishing event: ThreadUpdateEvent for thread {}", System.currentTimeMillis(), threadEntity.id)
-        eventBus.publishEvent(ThreadUpdateEvent(threadEntity))
+        stream.mutate {
+            val affected = database.writeTransaction { threadRepository.update(threadEntity) }
+            if (affected == 0) return@mutate null
+            log.debug("[{}] Publishing thread upsert for thread {}", System.currentTimeMillis(), threadEntity.threadId)
+            StateChange(0, threadEntity.threadId, StateChangeType.UPSERT, threadEntity)
+        }
     }
 
     fun removeThread(threadId: Long) {
-        database.writeTransaction { threadRepository.deleteByThreadId(threadId) }
-        log.debug("[{}] Publishing event: ThreadDeleteEvent for thread {}", System.currentTimeMillis(), threadId)
-        eventBus.publishEvent(ThreadDeleteEvent(threadId))
+        stream.mutate {
+            val affected = database.writeTransaction { threadRepository.deleteByThreadId(threadId) }
+            if (affected == 0) return@mutate null
+            log.debug("[{}] Publishing thread delete for thread {}", System.currentTimeMillis(), threadId)
+            StateChange<ThreadEntity>(0, threadId, StateChangeType.DELETED)
+        }
     }
 
     suspend fun removeThreadAsync(threadId: Long) {
-        database.writeTransactionAsync { threadRepository.deleteByThreadId(threadId) }
-        log.debug("[{}] Publishing event: ThreadDeleteEvent for thread {}", System.currentTimeMillis(), threadId)
-        eventBus.publishEvent(ThreadDeleteEvent(threadId))
+        withContext(Dispatchers.IO) { removeThread(threadId) }
     }
 
     fun clearQueueLinks() {
-        database.writeTransaction { threadRepository.deleteAll() }
-        log.debug("[{}] Publishing event: ThreadClearEvent", System.currentTimeMillis())
-        eventBus.publishEvent(ThreadClearEvent())
+        stream.mutate {
+            database.writeTransaction { threadRepository.deleteAll() }
+            log.debug("[{}] Publishing thread clear", System.currentTimeMillis())
+            StateChange<ThreadEntity>(0, 0, StateChangeType.CLEARED)
+        }
     }
 
     suspend fun clearQueueLinksAsync() {
-        database.writeTransactionAsync { threadRepository.deleteAll() }
-        log.debug("[{}] Publishing event: ThreadClearEvent", System.currentTimeMillis())
-        eventBus.publishEvent(ThreadClearEvent())
+        withContext(Dispatchers.IO) { clearQueueLinks() }
     }
 
-    fun findAllThreads(): List<ThreadEntity> {
-        return database.readTransaction { threadRepository.findAll() }
-    }
+    fun createSnapshot(): StateSnapshot<ThreadEntity> =
+        stream.snapshot { database.readTransaction { threadRepository.findAll() } }
 
-    suspend fun findAllThreadsAsync(): List<ThreadEntity> {
-        return database.dbQuery { threadRepository.findAll() }
-    }
+    suspend fun createSnapshotAsync(): StateSnapshot<ThreadEntity> =
+        withContext(Dispatchers.IO) { createSnapshot() }
+
+    fun findAllThreads(): List<ThreadEntity> = createSnapshot().items
+
+    suspend fun findAllThreadsAsync(): List<ThreadEntity> = createSnapshotAsync().items
 
     fun findThreadById(id: Long): Optional<ThreadEntity> {
         return database.readTransaction { threadRepository.findById(id) }

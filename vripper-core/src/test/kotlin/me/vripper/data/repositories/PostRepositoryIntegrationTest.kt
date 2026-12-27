@@ -61,10 +61,6 @@ class PostRepositoryIntegrationTest {
         assertEquals(listOf(saved[0].id, saved[1].id), DatabaseManager.readTransaction { repository.findAllIds() }.sorted())
         assertEquals(2, DatabaseManager.readTransaction { repository.findByIds(listOf(saved[0].id, saved[1].id, saved[0].id)) }.size)
         assertEquals(emptyList<PostEntity>(), DatabaseManager.readTransaction { repository.findByIds(emptyList()) })
-        assertEquals(
-            mapOf(saved[0].id to Status.STOPPED, saved[1].id to Status.FINISHED),
-            DatabaseManager.readTransaction { repository.findStatusesByIds(listOf(saved[0].id, saved[1].id)) },
-        )
         assertTrue(DatabaseManager.readTransaction { repository.existByPostEntityId(saved[0].id) })
         assertFalse(DatabaseManager.readTransaction { repository.existByPostEntityId(9999) })
         assertTrue(DatabaseManager.readTransaction { repository.existByPostId(22) })
@@ -106,23 +102,9 @@ class PostRepositoryIntegrationTest {
     }
 
     @Test
-    fun `updates posts in bulk and queue statuses only for active posts`() {
+    fun `updates posts in bulk`() {
         val pending = fixture.savePost(vgPostId = 1, status = Status.PENDING)
         val downloading = fixture.savePost(vgPostId = 2, status = Status.DOWNLOADING)
-        val finished = fixture.savePost(vgPostId = 3, status = Status.FINISHED, done = 1)
-        val stopped = fixture.savePost(vgPostId = 4, status = Status.STOPPED)
-
-        val changed = DatabaseManager.writeTransaction {
-            repository.updateQueueStatusesIfActive(
-                listOf(pending.id, downloading.id, finished.id, stopped.id),
-                Status.PENDING,
-            )
-        }
-        assertEquals(1, changed)
-        assertEquals(Status.PENDING, DatabaseManager.readTransaction { repository.findById(pending.id) }!!.status)
-        assertEquals(Status.PENDING, DatabaseManager.readTransaction { repository.findById(downloading.id) }!!.status)
-        assertEquals(Status.FINISHED, DatabaseManager.readTransaction { repository.findById(finished.id) }!!.status)
-        assertEquals(Status.STOPPED, DatabaseManager.readTransaction { repository.findById(stopped.id) }!!.status)
 
         val bulk = listOf(
             pending.copy(status = Status.FINISHED, done = 1, size = 200, downloaded = 200, folderName = "f1"),
@@ -159,28 +141,11 @@ class PostRepositoryIntegrationTest {
     }
 
     @Test
-    fun `stops downloading and pending posts`() {
-        val pending = fixture.savePost(vgPostId = 1, status = Status.PENDING)
-        val downloading = fixture.savePost(vgPostId = 2, status = Status.DOWNLOADING)
-        val finished = fixture.savePost(vgPostId = 3, status = Status.FINISHED, done = 1)
-
-        val updated = DatabaseManager.writeTransaction { repository.setDownloadingToStopped() }
-
-        assertEquals(2, updated)
-        assertEquals(Status.STOPPED, DatabaseManager.readTransaction { repository.findById(pending.id) }!!.status)
-        assertEquals(Status.STOPPED, DatabaseManager.readTransaction { repository.findById(downloading.id) }!!.status)
-        assertEquals(Status.FINISHED, DatabaseManager.readTransaction { repository.findById(finished.id) }!!.status)
-
-        DatabaseManager.writeTransaction { repository.stopAll() }
-        assertEquals(Status.STOPPED, DatabaseManager.readTransaction { repository.findById(finished.id) }!!.status)
-    }
-
-    @Test
-    fun `deletes posts by id and all`() {
+    fun `deletes posts by ids`() {
         val first = fixture.savePost(vgPostId = 1)
         val second = fixture.savePost(vgPostId = 2)
 
-        assertEquals(1, DatabaseManager.writeTransaction { repository.deleteByPostEntityId(first.id) })
+        DatabaseManager.writeTransaction { repository.deleteAll(listOf(first.id)) }
         assertNull(DatabaseManager.readTransaction { repository.findById(first.id) })
         assertNotNull(DatabaseManager.readTransaction { repository.findById(second.id) })
 

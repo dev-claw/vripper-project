@@ -5,16 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.vripper.api.EndpointApi
 import me.vripper.data.MovePosition
 import me.vripper.data.Post
 import me.vripper.data.PostMetadata
-import me.vripper.data.QueueState
+import me.vripper.data.QueueProgress
+import me.vripper.data.QueueRanks
 
 class PostsController(
     private val api: EndpointApi,
@@ -23,8 +24,15 @@ class PostsController(
     private val _posts = MutableStateFlow<List<Post>>(emptyList())
     val posts: StateFlow<List<Post>> = _posts.asStateFlow()
 
-    private val _queueState = MutableStateFlow(QueueState())
-    val queueState: StateFlow<QueueState> = _queueState.asStateFlow()
+    private val _queueProgress = MutableStateFlow(QueueProgress())
+    val queueProgress: StateFlow<QueueProgress> = _queueProgress.asStateFlow()
+
+    private val _queueRanks = MutableStateFlow(QueueRanks())
+    val queueRanks: StateFlow<QueueRanks> = _queueRanks.asStateFlow()
+
+    private val reducer = PostStateReducer()
+    private val metadataNames = mutableMapOf<Long, List<String>>()
+    private val renderTrigger = Channel<Unit>(Channel.CONFLATED)
 
     var isLoading by mutableStateOf(true)
         private set
@@ -45,9 +53,17 @@ class PostsController(
 
     init {
         scope.launch {
-            load(initial = true)
-            startObservers()
+            for (ignored in renderTrigger) {
+                renderPosts()
+            }
         }
+        startObservers()
+        scope.launch { refreshQueue() }
+        scope.observeStream(
+            { api.postStateUpdates(reducer) },
+            onValue = ::applyUpdate,
+            onError = ::postStateStreamError,
+        )
     }
 
     fun onQueryChange(value: String) {
@@ -59,7 +75,20 @@ class PostsController(
     }
 
     fun refresh() {
-        scope.launch { load(initial = false) }
+        scope.launch {
+            isRefreshing = true
+            try {
+                val state = api.getPostState()
+                applyUpdate(reducer.applySnapshot(state))
+                refreshQueue()
+                error = null
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                error = t.userMessage("Unable to load posts")
+            } finally {
+                isRefreshing = false
+            }
+        }
     }
 
     fun startAll() = action("Unable to start downloads") { api.startAllPosts() }
@@ -104,7 +133,9 @@ class PostsController(
     fun clearCompleted() = action("Unable to clear finished posts") {
         val removed = api.clearCompletedPosts()
         if (removed.isNotEmpty()) {
-            _posts.update { current -> current.filterNot { it.id in removed } }
+            reducer.removeLocal(removed)
+            removed.forEach { metadataNames.remove(it) }
+            applyUpdate(PostStateUpdate(removedIds = removed))
         }
     }
 
@@ -123,83 +154,59 @@ class PostsController(
         }
     }
 
-    private suspend fun load(initial: Boolean) {
-        if (initial) isLoading = true else isRefreshing = true
+    private suspend fun refreshQueue() {
         try {
-            _posts.value = api.findAllPosts()
-            _queueState.value = api.getQueueState()
-            error = null
+            val queue = api.getQueueState()
+            _queueProgress.value = queue.progress
+            _queueRanks.value = queue.ranks
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
-            error = t.userMessage("Unable to load posts")
-        } finally {
-            isLoading = false
-            isRefreshing = false
+            if (error == null) {
+                error = t.userMessage("Unable to load posts")
+            }
         }
     }
 
+    private fun applyUpdate(update: PostStateUpdate) {
+        if (update.snapshot) {
+            isLoading = false
+            error = null
+        }
+        update.removedIds.forEach { metadataNames.remove(it) }
+        update.upserts.forEach { post ->
+            if (post.resolvedNames.isNotEmpty()) {
+                metadataNames[post.id] = post.resolvedNames
+            }
+        }
+        renderTrigger.trySend(Unit)
+    }
+
+    private suspend fun renderPosts() {
+        val current = reducer.postsSnapshot().map { post ->
+            val names = metadataNames[post.id]
+            if (names != null) post.copy(resolvedNames = names) else post
+        }
+        _posts.value = current
+    }
+
     private fun startObservers() {
-        scope.observeStream(api::onNewPosts, { upsert(it) }, ::streamError)
-        scope.observeStream(api::onUpdatePosts, { upsert(it, mergeExisting = true) }, ::streamError)
-        scope.observeStream(
-            api::onDeletePosts,
-            onValue = { id -> _posts.update { current -> current.filterNot { it.id == id } } },
-        )
         scope.observeStream(api::onUpdateMetadata, ::applyMetadata, ::streamError)
-        scope.observeStream(
-            api::onQueueStateUpdate,
-            onValue = { state ->
-                // Progress-only updates omit the rank list; only structural changes carry
-                // it. Keep the last known ranks while work remains so list ordering and
-                // rank badges stay stable during downloads; accept the empty list once the
-                // queue is drained so stale ranks are cleared.
-                _queueState.update { current ->
-                    if (state.ranks.isEmpty() && state.remaining > 0) {
-                        current.copy(running = state.running, remaining = state.remaining)
-                    } else {
-                        state
-                    }
-                }
-            },
-        )
+        scope.observeStream(api::onQueueProgress, onValue = { _queueProgress.value = it })
+        scope.observeStream(api::onQueueRanks, onValue = { _queueRanks.value = it })
+    }
+
+    private fun postStateStreamError(t: Throwable) {
+        isLoading = false
+        streamError(t)
     }
 
     private fun streamError(t: Throwable) {
         error = t.userMessage("Connection to the server was lost")
     }
 
-    private fun upsert(post: Post, mergeExisting: Boolean = false) {
-        error = null
-        _posts.update { current ->
-            val index = current.indexOfFirst { it.id == post.id }
-            if (index == -1) {
-                current + post
-            } else {
-                val existing = current[index]
-                val merged = if (mergeExisting) {
-                    post.copy(
-                        resolvedNames = existing.resolvedNames,
-                    )
-                } else {
-                    post
-                }
-                current.toMutableList().also { it[index] = merged }
-            }
-        }
-    }
-
     private fun applyMetadata(metadata: PostMetadata) {
         error = null
-        _posts.update { current ->
-            current.map { post ->
-                if (post.id != metadata.postId) {
-                    post
-                } else {
-                    post.copy(
-                        resolvedNames = metadata.resolvedNames,
-                    )
-                }
-            }
-        }
+        metadataNames[metadata.postId] = metadata.resolvedNames
+        renderTrigger.trySend(Unit)
     }
 }

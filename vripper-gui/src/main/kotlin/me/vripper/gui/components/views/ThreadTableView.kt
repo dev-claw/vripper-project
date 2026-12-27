@@ -28,6 +28,9 @@ import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.ThreadModel
 import me.vripper.gui.utils.openLink
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateStreamEvent
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import me.vripper.gui.fx.*
@@ -251,53 +254,16 @@ class ThreadTableView : View() {
         })
         tableView.placeholder = loadingPlaceholder
 
-        threadController.newThread.let { flow ->
-            coroutineScope.launch {
-                flow.collect {
-                    runLater {
-                        items.add(it)
-                    }
-                }
-            }
-        }
+        coroutineScope.launch {
+            threadController.threadChanges.collect { event ->
+                runLater {
+                    when (event) {
+                        is StateStreamEvent.Snapshot -> {
+                            items.setAll(event.snapshot.items)
+                            tableView.placeholder = emptyPlaceholder
+                        }
 
-        threadController.updateThread.let { flow ->
-            coroutineScope.launch {
-                flow.collect { thread ->
-                    runLater {
-                        val threadModel = items.find { it.threadId == thread.threadId } ?: return@runLater
-                        threadModel.total = thread.total
-                        threadModel.title = thread.title
-                        threadModel.forum = thread.forum
-                        threadModel.prefixId = thread.prefixId
-                        threadModel.starter = thread.starter
-                        threadModel.lastPost = thread.lastPost
-                        threadModel.lastPoster = thread.lastPoster
-                        threadModel.replyCount = thread.replyCount
-                        threadModel.views = thread.views
-                        threadModel.newestPostId = thread.newestPostId
-                        threadModel.sticky = thread.sticky
-                        threadModel.open = thread.open
-                    }
-                }
-            }
-        }
-
-        threadController.deleteThread.let { flow ->
-            coroutineScope.launch {
-                flow.collect { threadId ->
-                    runLater {
-                        items.removeIf { it.threadId == threadId }
-                    }
-                }
-            }
-        }
-
-        threadController.clearThreads.let {
-            coroutineScope.launch {
-                it.collect {
-                    runLater {
-                        items.clear()
+                        is StateStreamEvent.Change -> applyChange(event.change)
                     }
                 }
             }
@@ -306,13 +272,8 @@ class ThreadTableView : View() {
         coroutineScope.launch {
             GuiEventBus.events.collect {
                 when (it) {
-                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> {
-                        val list = threadController.findAll()
-                        runLater {
-                            items.clear()
-                            items.addAll(list)
-                            tableView.placeholder = emptyPlaceholder
-                        }
+                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> runLater {
+                        tableView.placeholder = loadingPlaceholder
                     }
 
                     GuiEventBus.ChangingSession -> runLater {
@@ -328,6 +289,35 @@ class ThreadTableView : View() {
                     else -> {}
                 }
             }
+        }
+    }
+
+    private fun applyChange(change: StateChange<ThreadModel>) {
+        when (change.type) {
+            StateChangeType.UPSERT -> {
+                val thread = change.item ?: return
+                val existing = items.find { it.threadId == change.id }
+                if (existing == null) {
+                    items.add(thread)
+                } else {
+                    existing.title = thread.title
+                    existing.link = thread.link
+                    existing.total = thread.total
+                    existing.forum = thread.forum
+                    existing.prefixId = thread.prefixId
+                    existing.starter = thread.starter
+                    existing.lastPost = thread.lastPost
+                    existing.lastPoster = thread.lastPoster
+                    existing.replyCount = thread.replyCount
+                    existing.views = thread.views
+                    existing.newestPostId = thread.newestPostId
+                    existing.sticky = thread.sticky
+                    existing.open = thread.open
+                }
+            }
+
+            StateChangeType.DELETED -> items.removeIf { it.threadId == change.id }
+            StateChangeType.CLEARED -> items.clear()
         }
     }
 

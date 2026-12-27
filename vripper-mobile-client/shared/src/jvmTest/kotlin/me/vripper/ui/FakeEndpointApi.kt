@@ -8,10 +8,16 @@ import me.vripper.data.Image
 import me.vripper.data.LogEntry
 import me.vripper.data.MovePosition
 import me.vripper.data.Post
+import me.vripper.data.PostChange
 import me.vripper.data.PostMetadata
+import me.vripper.data.PostState
+import me.vripper.data.QueueProgress
+import me.vripper.data.QueueRanks
 import me.vripper.data.QueueState
 import me.vripper.data.RemoteImageChunk
 import me.vripper.data.Settings
+import me.vripper.data.StateSnapshot
+import me.vripper.data.StateStreamEvent
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
 
@@ -19,14 +25,13 @@ import me.vripper.data.ThreadSelection
 open class FakeEndpointApi : EndpointApi {
     override suspend fun getVersion(): String = throw NotImplementedError()
     override suspend fun loggedInUser(): String = throw NotImplementedError()
-    override suspend fun findAllPosts(): List<Post> = throw NotImplementedError()
+    override suspend fun getPostState(): PostState = throw NotImplementedError()
     override suspend fun findPost(postId: Long): Post = throw NotImplementedError()
     override suspend fun getQueueState(): QueueState = throw NotImplementedError()
-    override fun onNewPosts(): Flow<Post> = throw NotImplementedError()
-    override fun onUpdatePosts(): Flow<Post> = throw NotImplementedError()
-    override fun onDeletePosts(): Flow<Long> = throw NotImplementedError()
+    override fun onPostChanges(): Flow<PostChange> = throw NotImplementedError()
     override fun onUpdateMetadata(): Flow<PostMetadata> = throw NotImplementedError()
-    override fun onQueueStateUpdate(): Flow<QueueState> = throw NotImplementedError()
+    override fun onQueueProgress(): Flow<QueueProgress> = throw NotImplementedError()
+    override fun onQueueRanks(): Flow<QueueRanks> = throw NotImplementedError()
     override suspend fun scanLinks(links: String): Unit = throw NotImplementedError()
     override suspend fun startAllPosts(): Unit = throw NotImplementedError()
     override suspend fun stopAllPosts(): Unit = throw NotImplementedError()
@@ -42,26 +47,18 @@ open class FakeEndpointApi : EndpointApi {
     override fun onUpdateImagesByPost(postId: Long): Flow<Image> = throw NotImplementedError()
     override fun onUpdateImages(): Flow<Image> = throw NotImplementedError()
     override fun downloadImage(imageId: Long): Flow<RemoteImageChunk> = throw NotImplementedError()
-    override suspend fun findAllThreads(): List<ForumThread> = throw NotImplementedError()
-    override fun onNewThread(): Flow<ForumThread> = throw NotImplementedError()
-    override fun onUpdateThread(): Flow<ForumThread> = throw NotImplementedError()
-    override fun onDeleteThread(): Flow<Long> = throw NotImplementedError()
-    override fun onClearThreads(): Flow<Unit> = throw NotImplementedError()
+    override suspend fun getThreadState(): StateSnapshot<ForumThread> = throw NotImplementedError()
+    override fun onThreadChanges(): Flow<StateStreamEvent<ForumThread>> = throw NotImplementedError()
     override suspend fun removeThreads(ids: List<Long>): Unit = throw NotImplementedError()
     override suspend fun clearThreads(): Unit = throw NotImplementedError()
     override suspend fun grabThread(threadId: Long): List<ThreadSelection> = throw NotImplementedError()
     override suspend fun downloadThreadPosts(posts: List<ThreadPostRef>): Unit = throw NotImplementedError()
-    override suspend fun findAllSubscriptions(): List<ForumThread> = throw NotImplementedError()
-    override fun onNewSubscription(): Flow<ForumThread> = throw NotImplementedError()
-    override fun onUpdateSubscription(): Flow<ForumThread> = throw NotImplementedError()
-    override fun onDeleteSubscription(): Flow<Long> = throw NotImplementedError()
-    override fun onClearSubscriptions(): Flow<Unit> = throw NotImplementedError()
+    override suspend fun getSubscriptionState(): StateSnapshot<ForumThread> = throw NotImplementedError()
+    override fun onSubscriptionChanges(): Flow<StateStreamEvent<ForumThread>> = throw NotImplementedError()
     override suspend fun removeSubscriptions(ids: List<Long>): Unit = throw NotImplementedError()
     override suspend fun clearSubscriptions(): Unit = throw NotImplementedError()
-    override suspend fun findAllTasks(): List<DownloadTask> = throw NotImplementedError()
-    override fun onNewTask(): Flow<DownloadTask> = throw NotImplementedError()
-    override fun onUpdateTask(): Flow<DownloadTask> = throw NotImplementedError()
-    override fun onClearTasks(): Flow<Unit> = throw NotImplementedError()
+    override suspend fun getTaskState(): StateSnapshot<DownloadTask> = throw NotImplementedError()
+    override fun onTaskChanges(): Flow<StateStreamEvent<DownloadTask>> = throw NotImplementedError()
     override suspend fun clearTasks(): Unit = throw NotImplementedError()
     override fun onNewLog(): Flow<LogEntry> = throw NotImplementedError()
     override suspend fun initLogger(): Unit = throw NotImplementedError()

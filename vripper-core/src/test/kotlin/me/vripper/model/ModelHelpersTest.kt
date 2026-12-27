@@ -1,6 +1,7 @@
 package me.vripper.model
 
 import me.vripper.entities.PostEntity
+import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.toTaskPostRef
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
+import java.time.LocalDateTime
 
 class ModelHelpersTest {
 
@@ -58,5 +61,44 @@ class ModelHelpersTest {
         assertEquals(9, ref.threadId)
         assertEquals("Entity Title", ref.title)
         assertTrue(ref.displayTooltip().contains("https://example.com/threads/9?p=4"))
+    }
+
+    @Test
+    fun `post resolves its download folder from directory and folder name`() {
+        val post = Post(
+            postTitle = "Post",
+            threadTitle = "Thread",
+            forum = "Forum",
+            url = "https://example.com/threads/1",
+            token = "token",
+            postId = 1,
+            threadId = 2,
+            total = 1,
+            hosts = setOf("imgbox.com"),
+            downloadDirectory = "downloads",
+            addedOn = LocalDateTime.of(2026, 1, 1, 12, 0),
+            folderName = "folder",
+            resolvedNames = emptyList(),
+        )
+
+        assertEquals(Path.of("downloads", "folder").toString(), post.getDownloadFolder())
+    }
+
+    @Test
+    fun `queue ranks derive one-based positions from the ordered post ids`() {
+        val ranks = QueueRanks(listOf(7L, 3L, 9L))
+
+        assertEquals(1L, ranks.rankOf(7L))
+        assertEquals(2L, ranks.rankOf(3L))
+        assertEquals(3L, ranks.rankOf(9L))
+        assertEquals(null, ranks.rankOf(4L))
+        assertEquals(mapOf(7L to 1L, 3L to 2L, 9L to 3L), ranks.ranksByPostId())
+        assertEquals(QueueState(QueueProgress(), QueueRanks()), QueueState())
+    }
+
+    @Test
+    fun `task categories display human readable names`() {
+        assertEquals("Queue", TaskCategory.QUEUE.toString())
+        assertEquals("Automation", TaskCategory.AUTOMATION.toString())
     }
 }

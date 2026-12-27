@@ -8,36 +8,37 @@ import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
 import me.vripper.gui.utils.GuiErrorReporter
+import me.vripper.model.StateChange
+import me.vripper.model.StateSnapshot
+import me.vripper.model.StateStreamEvent
 import org.koin.core.component.KoinComponent
 import me.vripper.gui.fx.Controller
 
 class SubscriptionController : KoinComponent, Controller() {
 
-    val newSubscription = ChannelFlowBuilder.build(
-        { localAppEndpointService.onNewSubscription().map(::threadModelMapper) },
-        { remoteAppEndpointService.onNewSubscription().map(::threadModelMapper) },
+    val subscriptionChanges = ChannelFlowBuilder.build(
+        { localAppEndpointService.onSubscriptionChanges().map(::stateEventMapper) },
+        { remoteAppEndpointService.onSubscriptionChanges().map(::stateEventMapper) },
+        "subscription-state",
     )
 
-    val updateSubscription = ChannelFlowBuilder.build(
-        localAppEndpointService::onUpdateSubscription,
-        remoteAppEndpointService::onUpdateSubscription,
-    )
-
-    val deleteSubscription = ChannelFlowBuilder.build(
-        localAppEndpointService::onDeleteSubscription,
-        remoteAppEndpointService::onDeleteSubscription,
-    )
-
-    val clearSubscriptions = ChannelFlowBuilder.build(
-        localAppEndpointService::onClearSubscriptions,
-        remoteAppEndpointService::onClearSubscriptions,
-    )
-
-    suspend fun findAll(): List<ThreadModel> {
-        return GuiErrorReporter.call("subscriptions.findAll") {
-            currentAppEndpointService().findAllSubscriptions().map(::threadModelMapper)
-        }.getOrDefault(emptyList())
-    }
+    private fun stateEventMapper(event: StateStreamEvent<SubscriptionEntity>): StateStreamEvent<ThreadModel> =
+        when (event) {
+            is StateStreamEvent.Snapshot -> StateStreamEvent.Snapshot(
+                StateSnapshot(
+                    event.snapshot.revision,
+                    event.snapshot.items.map(::threadModelMapper),
+                )
+            )
+            is StateStreamEvent.Change -> StateStreamEvent.Change(
+                StateChange(
+                    event.change.revision,
+                    event.change.id,
+                    event.change.type,
+                    event.change.item?.let(::threadModelMapper),
+                )
+            )
+        }
 
     private fun threadModelMapper(it: SubscriptionEntity): ThreadModel {
         return ThreadModel(

@@ -115,13 +115,16 @@ object LoggingConfig {
         start()
     }
 
-    private fun fileAppender(context: LoggerContext): RollingFileAppender<ILoggingEvent>? {
+    internal fun fileAppender(
+        context: LoggerContext,
+        directory: java.nio.file.Path = VRIPPER_DIR,
+    ): RollingFileAppender<ILoggingEvent>? {
         return try {
-            Files.createDirectories(VRIPPER_DIR)
-            val logFile = VRIPPER_DIR.resolve("vripper.log")
+            Files.createDirectories(directory)
+            val logFile = directory.resolve("vripper.log")
             val rollingPolicy = SizeAndTimeBasedRollingPolicy<ILoggingEvent>().apply {
                 this.context = context
-                fileNamePattern = "${VRIPPER_DIR.resolve("vripper")}.%d{yyyy-MM-dd}.%i.log.gz"
+                fileNamePattern = "${directory.resolve("vripper")}.%d{yyyy-MM-dd}.%i.log.gz"
                 setMaxFileSize(FileSize.valueOf("10MB"))
                 maxHistory = 5
             }

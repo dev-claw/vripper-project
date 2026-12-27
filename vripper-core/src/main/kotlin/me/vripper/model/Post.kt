@@ -24,11 +24,11 @@ data class Post(
     val hosts: Set<String>,
     val downloadDirectory: String,
     @Contextual val addedOn: LocalDateTime,
-    var folderName: String,
-    var status: Status = Status.STOPPED,
-    var done: Int = 0,
-    var size: Long = -1,
-    var downloaded: Long = 0,
+    val folderName: String,
+    val status: Status = Status.STOPPED,
+    val done: Int = 0,
+    val size: Long = -1,
+    val downloaded: Long = 0,
     val resolvedNames: List<String>,
     val customFields: List<CustomField> = emptyList(),
     val actionState: ActionState = ActionState.NONE,
@@ -38,6 +38,7 @@ data class Post(
     val userId: Long = -1,
     val postDate: String = "",
     val edited: String = "",
+    val revision: Long = 0,
 ) {
     fun getDownloadFolder() = Path(downloadDirectory, folderName).pathString
 }

@@ -8,10 +8,12 @@ import me.vripper.data.repositories.SubscriptionRepository
 import me.vripper.data.repositories.ThreadRepository
 import me.vripper.entities.*
 import me.vripper.event.*
+import me.vripper.model.StateSnapshot
 import me.vripper.vgapi.PostItem
 import java.util.*
 
 internal data class PostsSnapshot(
+    val revision: Long,
     val posts: List<PostEntity>,
     val metadata: List<MetadataEntity>,
 )
@@ -60,10 +62,7 @@ internal class DataAccessService(
     )
     private val postCreation = PostCreationService(
         settingsService,
-        db,
-        postRepository,
-        imageRepository,
-        eventBus,
+        persistenceWriter,
     )
     private val postDeletion = PostDeletionService(
         settingsService,
@@ -156,6 +155,9 @@ internal class DataAccessService(
 
     suspend fun clearSubscriptionsAsync() = subscriptionStore.clearSubscriptionsAsync()
 
+    suspend fun createSubscriptionSnapshotAsync(): StateSnapshot<SubscriptionEntity> =
+        subscriptionStore.createSnapshotAsync()
+
     suspend fun findAllSubscriptionsAsync(): List<SubscriptionEntity> =
         subscriptionStore.findAllSubscriptionsAsync()
 
@@ -192,10 +194,6 @@ internal class DataAccessService(
      */
     override fun queuePostAndImage(postEntity: PostEntity, imageEntity: ImageEntity) {
         persistenceWriter.queuePostAndImage(postEntity, imageEntity)
-    }
-
-    fun updatePostsAndImages(postEntities: List<PostEntity>, imageEntities: List<ImageEntity>) {
-        persistenceWriter.writePostAndImages(postEntities, imageEntities)
     }
 
     override fun updatePostQueueStatuses(statuses: Map<Long, Status>) {
@@ -236,14 +234,14 @@ internal class DataAccessService(
     suspend fun newPostsAsync(postItems: List<PostItem>): List<PostEntity> =
         postCreation.newPostsAsync(postItems)
 
-    private fun resolveTerminalStatus(post: PostEntity, errorCount: Int): PostEntity {
-        post.status = when {
-            errorCount > 0 -> Status.ERROR
-            post.done < post.total -> Status.STOPPED
-            else -> Status.FINISHED
-        }
-        return post
-    }
+    private fun resolveTerminalStatus(post: PostEntity, errorCount: Int): PostEntity =
+        post.copy(
+            status = when {
+                errorCount > 0 -> Status.ERROR
+                post.done < post.total -> Status.STOPPED
+                else -> Status.FINISHED
+            }
+        )
 
     override fun finishPost(id: Long, automatic: Boolean) {
         // The writer mailbox serializes this command after every progress update for the post,
@@ -340,24 +338,25 @@ internal class DataAccessService(
     suspend fun clearQueueLinksAsync() = threadStore.clearQueueLinksAsync()
 
     fun setDownloadingToStopped() {
-        db.writeTransaction { postRepository.setDownloadingToStopped() }
+        persistenceWriter.setDownloadingToStopped()
     }
 
     suspend fun setDownloadingToStoppedAsync() {
-        db.writeTransactionAsync { postRepository.setDownloadingToStopped() }
+        db.io { persistenceWriter.setDownloadingToStopped() }
     }
 
     override fun findAllPosts(): List<PostEntity> {
-        return db.readTransaction { postRepository.findAll() }
+        return persistenceWriter.findAllPosts()
     }
 
     suspend fun findAllPostsSnapshotAsync(): PostsSnapshot {
-        return db.dbQuery {
-            PostsSnapshot(
-                posts = postRepository.findAll(),
-                metadata = metadataRepository.findAll(),
-            )
-        }
+        val (revision, posts) = db.io { persistenceWriter.createPostStateSnapshot() }
+        val metadata = db.dbQuery { metadataRepository.findAll() }
+        return PostsSnapshot(
+            revision = revision,
+            posts = posts,
+            metadata = metadata,
+        )
     }
 
     suspend fun findPostSnapshotAsync(id: Long): PostSnapshot {
@@ -416,6 +415,10 @@ internal class DataAccessService(
     suspend fun findImageByIdAsync(id: Long): Optional<ImageEntity> {
         return db.io { Optional.ofNullable(persistenceWriter.findImage(id)) }
     }
+
+    fun createThreadSnapshot(): StateSnapshot<ThreadEntity> = threadStore.createSnapshot()
+
+    suspend fun createThreadSnapshotAsync(): StateSnapshot<ThreadEntity> = threadStore.createSnapshotAsync()
 
     fun findAllThreads(): List<ThreadEntity> = threadStore.findAllThreads()
 

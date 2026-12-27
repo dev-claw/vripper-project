@@ -25,7 +25,7 @@ export class StatusBarComponent {
       .pipe(map((result) => result.matches)),
     { initialValue: false }
   );
-  readonly queueState = this.endpoint.queueState;
+  readonly queueProgress = this.endpoint.queueProgress;
   readonly downloadSpeed = this.endpoint.downloadSpeed;
   readonly vgUsername = this.endpoint.vgUsername;
   readonly errorCount = this.endpoint.errorCount;

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.vripper.api.EndpointApi
 import me.vripper.data.DownloadTask
+import me.vripper.data.StateChangeType
+import me.vripper.data.StateStreamEvent
 
 class TasksController(
     private val api: EndpointApi,
@@ -19,6 +21,7 @@ class TasksController(
 ) {
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
+    private var revision = 0L
 
     var isLoading by mutableStateOf(true)
         private set
@@ -30,14 +33,11 @@ class TasksController(
         private set
 
     init {
-        scope.launch {
-            load()
-            startObservers()
-        }
+        scope.observeStream(api::onTaskChanges, ::applyStateEvent, ::streamError)
     }
 
     fun refresh() {
-        scope.launch { load() }
+        scope.launch { loadState() }
     }
 
     fun clear() {
@@ -55,10 +55,13 @@ class TasksController(
         }
     }
 
-    private suspend fun load() {
-        isLoading = true
+    private suspend fun loadState() {
         try {
-            _tasks.value = api.findAllTasks().sortedByDescending { it.updatedAt }
+            val snapshot = api.getTaskState()
+            if (snapshot.revision >= revision) {
+                revision = snapshot.revision
+                _tasks.value = snapshot.items.sortedByDescending { it.updatedAt }
+            }
             error = null
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -68,21 +71,37 @@ class TasksController(
         }
     }
 
-    private fun startObservers() {
-        scope.observeStream(api::onNewTask, ::upsert, ::streamError)
-        scope.observeStream(api::onUpdateTask, ::upsert, ::streamError)
-        scope.observeStream(
-            api::onClearTasks,
-            onValue = { _tasks.value = emptyList() },
-        )
+    private fun applyStateEvent(event: StateStreamEvent<DownloadTask>) {
+        when (event) {
+            is StateStreamEvent.Snapshot -> {
+                revision = event.snapshot.revision
+                _tasks.value = event.snapshot.items.sortedByDescending { it.updatedAt }
+                isLoading = false
+                error = null
+            }
+
+            is StateStreamEvent.Change -> {
+                error = null
+                val change = event.change
+                if (change.revision <= revision) return
+                revision = change.revision
+                when (change.type) {
+                    StateChangeType.UPSERT -> change.item?.let(::upsert)
+                    StateChangeType.DELETED ->
+                        _tasks.update { current -> current.filterNot { it.id == change.id } }
+
+                    StateChangeType.CLEARED -> _tasks.value = emptyList()
+                }
+            }
+        }
     }
 
     private fun streamError(t: Throwable) {
+        isLoading = false
         error = t.userMessage("Connection to the server was lost")
     }
 
     private fun upsert(task: DownloadTask) {
-        error = null
         _tasks.update { current ->
             val index = current.indexOfFirst { it.id == task.id }
             val updated = if (index == -1) {

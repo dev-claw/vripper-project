@@ -10,6 +10,10 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.koin.core.component.KoinComponent
+import org.koin.core.qualifier.named
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 class HostRegistryTest {
 
@@ -53,6 +57,42 @@ class HostRegistryTest {
     fun `derives default image names from urls`() {
         assertEquals("image", ImgboxHost().getDefaultImageName("https://cdn.example/path/image.jpg"))
         assertEquals("no-extension", ImgboxHost().getDefaultImageName("https://cdn.example/no-extension"))
+    }
+
+    @Test
+    fun `fromKoin returns registered registry or builds one from host definitions`() {
+        val fake = FakeHost()
+        val registered = HostRegistry(listOf(ImgboxHost()))
+        val koinApp = koinApplication {
+            modules(module {
+                single { fake }
+                single { registered }
+            })
+        }
+        try {
+            val component = object : KoinComponent {
+                override fun getKoin() = koinApp.koin
+            }
+            assertSame(registered, HostRegistry.fromKoin(component))
+        } finally {
+            koinApp.close()
+        }
+
+        val fallbackApp = koinApplication {
+            modules(module {
+                single<Host>(named("fake")) { fake }
+                single<Host>(named("imgbox")) { ImgboxHost() }
+            })
+        }
+        try {
+            val component = object : KoinComponent {
+                override fun getKoin() = fallbackApp.koin
+            }
+            val registry = HostRegistry.fromKoin(component)
+            assertEquals(setOf(fake, ImgboxHost()), registry.all().toSet())
+        } finally {
+            fallbackApp.close()
+        }
     }
 
     @Test

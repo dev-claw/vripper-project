@@ -1,12 +1,20 @@
 package me.vripper.services.download
 
+import kotlinx.coroutines.awaitCancellation
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
+import me.vripper.entities.Status
+import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
+import me.vripper.host.Host
+import me.vripper.host.HostRegistry
 import me.vripper.host.ImageMimeType
 import me.vripper.model.DownloadSettings
 import me.vripper.model.Settings
+import me.vripper.services.HTTPService
+import me.vripper.utilities.ApplicationProperties
+import org.apache.hc.client5.http.classic.methods.HttpGet
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -21,6 +29,7 @@ import org.koin.dsl.module
 import java.lang.reflect.InvocationTargetException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 
 class ImageDownloadRunnableTest {
 
@@ -34,7 +43,8 @@ class ImageDownloadRunnableTest {
 
     @AfterEach
     fun tearDown() {
-        stopKoin()
+        runCatching { stopKoin() }
+        HTTPService.cookieStore.clear()
     }
 
     @Test
@@ -78,7 +88,109 @@ class ImageDownloadRunnableTest {
         assertEquals("image.jpg", filename)
     }
 
-    private fun runnable(settings: Settings = Settings()) = ImageDownloadRunnable(
+    @Test
+    fun `context loads cookie files and clears coroutine resources`() {
+        val cookiesDir = ApplicationProperties.VRIPPER_DIR
+        val cookieName = "test-cookie-${UUID.randomUUID()}"
+        val cookieFile = cookiesDir.resolve("cookies-${UUID.randomUUID()}.txt")
+        Files.writeString(
+            cookieFile,
+            buildString {
+                appendLine("# comment")
+                appendLine()
+                appendLine(".example.com\tTRUE\t/\tFALSE\t4102444800\t$cookieName\tfirst")
+                appendLine(".example.com\tTRUE\t/\tTRUE\t4102444800\t$cookieName\tsecond")
+            },
+        )
+        HTTPService.cookieStore.clear()
+        try {
+            val runnable = runnable()
+            val context = runnable.context
+            assertThrows(IllegalStateException::class.java) {
+                context.launchCoroutine { }
+            }
+
+            context.init()
+            val loaded = HTTPService.cookieStore.cookies.filter { it.name == cookieName }
+            assertEquals(1, loaded.size)
+            assertEquals("first", loaded.single().value)
+
+            val job = context.launchCoroutine { awaitCancellation() }
+            val request = HttpGet("http://127.0.0.1/never-requested")
+            context.requests.add(request)
+            context.clear()
+            context.clear()
+
+            assertTrue(job.isCancelled)
+            assertTrue(context.requests.isEmpty())
+            assertThrows(IllegalStateException::class.java) {
+                context.launchCoroutine { }
+            }
+        } finally {
+            Files.deleteIfExists(cookieFile)
+            HTTPService.cookieStore.clear()
+        }
+    }
+
+    @Test
+    fun `download reports failure when no host registry is available`() {
+        stopKoin()
+        val runnable = runnable()
+
+        val error = assertThrows(DownloadException::class.java) {
+            runnable.run()
+        }
+
+        assertTrue(error.cause?.message?.contains("No host registry") == true)
+        assertEquals(Status.ERROR, runnable.context.imageEntity.status)
+    }
+
+    @Test
+    fun `download deletes staging file and marks error when progress is incomplete`() {
+        val staging = Files.createTempFile(tempDir, "staging", ".tmp")
+        Files.writeString(staging, "payload")
+        val host = object : Host("fake", listOf("example.com"), 1) {
+            override fun resolve(context: ImageDownloadRunnable.Context): Pair<String, String> =
+                error("unused")
+
+            override fun downloadInternal(context: ImageDownloadRunnable.Context): DownloadedImage =
+                DownloadedImage("image.jpg", staging, ImageMimeType.IMAGE_JPEG)
+        }
+        val runnable = runnable(hostRegistry = HostRegistry(listOf(host)))
+
+        runnable.run()
+
+        assertEquals(Status.ERROR, runnable.context.imageEntity.status)
+        assertFalse(Files.exists(staging))
+    }
+
+    @Test
+    fun `run exits without downloading when stopped during init and force order prefixes names`() {
+        val stoppedRunnable = runnable()
+        stoppedRunnable.markStopped()
+        stoppedRunnable.run()
+        assertEquals(Status.STOPPED, stoppedRunnable.context.imageEntity.status)
+
+        val downloadDirectory = Files.createDirectory(tempDir.resolve("download-order"))
+        val stagingPath = Files.write(tempDir.resolve("staging-order"), "payload".toByteArray())
+        val runnable = runnable(
+            Settings(downloadSettings = DownloadSettings(forceOrder = true, lowercaseExtensions = true))
+        )
+
+        val filename = rename(
+            runnable,
+            downloadDirectory,
+            stagingPath,
+            DownloadedImage("noext", stagingPath, ImageMimeType.IMAGE_JPEG),
+        )
+
+        assertEquals("001_noext.jpg", filename)
+    }
+
+    private fun runnable(
+        settings: Settings = Settings(),
+        hostRegistry: HostRegistry? = null,
+    ) = ImageDownloadRunnable(
         DownloadTask(
             image = ImageEntity(
                 url = "https://example.com/image.jpg",
@@ -108,9 +220,16 @@ class ImageDownloadRunnableTest {
             override fun onProgress(image: ImageEntity) = Unit
             override fun onFinished(image: ImageEntity) = Unit
         },
+        hostRegistry = hostRegistry,
     )
 
-    private fun rename(runnable: ImageDownloadRunnable, downloadDirectory: Path, stagingPath: Path): String {
+    private fun rename(
+        runnable: ImageDownloadRunnable,
+        downloadDirectory: Path,
+        stagingPath: Path,
+        downloadedImage: DownloadedImage = DownloadedImage("image.jpg", stagingPath, ImageMimeType.IMAGE_JPEG),
+        index: Int = 0,
+    ): String {
         val method = ImageDownloadRunnable::class.java.getDeclaredMethod(
             "checkImageTypeAndRename",
             String::class.java,
@@ -120,8 +239,8 @@ class ImageDownloadRunnableTest {
         return method.invoke(
             runnable,
             downloadDirectory.toString(),
-            DownloadedImage("image.jpg", stagingPath, ImageMimeType.IMAGE_JPEG),
-            0,
+            downloadedImage,
+            index,
         ) as String
     }
 }

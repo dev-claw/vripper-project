@@ -35,6 +35,10 @@ class PathUtilsHelpersTest {
                 downloadSettings = DownloadSettings(downloadPath = base.toString()),
             )),
         )
+        assertEquals(
+            base,
+            PathUtils.calculateDownloadPath("", "", "", settings),
+        )
     }
 
     @Test

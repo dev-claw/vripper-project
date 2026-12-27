@@ -169,6 +169,26 @@ class SettingsValidationTest {
                 ),
             )
         }
+        assertDoesNotThrow {
+            service.check(
+                settings(
+                    automation = AutomationSettings(
+                        enabled = true,
+                        action = TriggerAction.WEBHOOK,
+                        webhookUrl = "https://example.com/hook",
+                    ),
+                ),
+            )
+        }
+        assertValidationError("script") {
+            settings(
+                automation = AutomationSettings(
+                    enabled = true,
+                    action = TriggerAction.SCRIPT,
+                    scriptPath = "bad\u0000path",
+                ),
+            )
+        }
         assertValidationError("script") {
             settings(automation = AutomationSettings(enabled = true, action = TriggerAction.SCRIPT))
         }

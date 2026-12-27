@@ -8,9 +8,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import me.vripper.data.repositories.TaskRepository
 import me.vripper.entities.TaskEntity
-import me.vripper.event.*
+import me.vripper.event.EventBus
+import me.vripper.event.LoadingTasks
+import me.vripper.event.TaskChangeEvent
+import me.vripper.model.StateChange
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateSnapshot
 import me.vripper.tasks.ITask
 import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskResult
@@ -34,6 +40,7 @@ internal class TaskService(
 ) {
     private var taskRunner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val log by LoggerDelegate()
+    private val stream = StateStream<TaskEntity>(eventBus) { TaskChangeEvent(it) }
     private var current = 0
 
     fun start() {
@@ -108,10 +115,11 @@ internal class TaskService(
             taskCategory = task.category,
             description = task.description,
         )
-        val saved = database.writeTransaction { taskRepository.save(taskEntity) }
-        log.debug("[{}] Publishing event: TaskCreateEvent for task {}", System.currentTimeMillis(), saved.id)
-        eventBus.publishEvent(TaskCreateEvent(saved))
-        return saved
+        return stream.mutate {
+            val saved = database.writeTransaction { taskRepository.save(taskEntity) }
+            log.debug("[{}] Publishing task upsert for task {}", System.currentTimeMillis(), saved.id)
+            StateChange(0, saved.id, StateChangeType.UPSERT, saved)
+        }!!.item!!
     }
 
     private fun resolveRelatedPosts(task: ITask): List<TaskPostRef> {
@@ -147,44 +155,54 @@ internal class TaskService(
     }
 
     private fun update(taskId: Long, status: TaskStatus, result: String) {
-        val current = database.readTransaction { taskRepository.findById(taskId) } ?: return
-        val updated = current.copy(
-            status = status,
-            result = result,
-            updatedAt = LocalDateTime.now(),
-        )
-        database.writeTransaction { taskRepository.update(updated) }
-        log.debug("[{}] Publishing event: TaskUpdateEvent for task {}", System.currentTimeMillis(), taskId)
-        eventBus.publishEvent(TaskUpdateEvent(updated))
+        stream.mutate {
+            val updated = database.writeTransaction {
+                val current = taskRepository.findById(taskId) ?: return@writeTransaction null
+                val candidate = current.copy(
+                    status = status,
+                    result = result,
+                    updatedAt = LocalDateTime.now(),
+                )
+                if (taskRepository.update(candidate) == 0) null else candidate
+            } ?: return@mutate null
+            log.debug("[{}] Publishing task upsert for task {}", System.currentTimeMillis(), taskId)
+            StateChange(0, updated.id, StateChangeType.UPSERT, updated)
+        }
     }
 
-    fun findAll(): List<TaskEntity> {
-        return database.readTransaction { taskRepository.findAll() }
-    }
+    fun createSnapshot(): StateSnapshot<TaskEntity> =
+        stream.snapshot { database.readTransaction { taskRepository.findAll() } }
 
-    suspend fun findAllAsync(): List<TaskEntity> {
-        return database.dbQuery { taskRepository.findAll() }
-    }
+    suspend fun createSnapshotAsync(): StateSnapshot<TaskEntity> =
+        withContext(Dispatchers.IO) { createSnapshot() }
 
-    suspend fun findByPostEntityIdAsync(postEntityId: Long): List<TaskEntity> {
-        return database.dbQuery { taskRepository.findAll().filter { it.postEntityId == postEntityId } }
-    }
+    fun findAll(): List<TaskEntity> = createSnapshot().items
+
+    suspend fun findAllAsync(): List<TaskEntity> = createSnapshotAsync().items
+
+    suspend fun findByPostEntityIdAsync(postEntityId: Long): List<TaskEntity> =
+        createSnapshotAsync().items.filter { it.postEntityId == postEntityId }
 
     fun clear() {
-        database.writeTransaction { taskRepository.deleteAll() }
-        log.debug("[{}] Publishing event: TaskClearEvent", System.currentTimeMillis())
-        eventBus.publishEvent(TaskClearEvent())
+        stream.mutate {
+            database.writeTransaction { taskRepository.deleteAll() }
+            log.debug("[{}] Publishing task clear", System.currentTimeMillis())
+            StateChange<TaskEntity>(0, 0, StateChangeType.CLEARED)
+        }
     }
 
     suspend fun clearAsync() {
-        database.writeTransactionAsync { taskRepository.deleteAll() }
-        log.debug("[{}] Publishing event: TaskClearEvent", System.currentTimeMillis())
-        eventBus.publishEvent(TaskClearEvent())
+        withContext(Dispatchers.IO) { clear() }
     }
 
     suspend fun dismissAsync(taskId: Long) {
-        database.writeTransactionAsync { taskRepository.deleteById(taskId) }
-        log.debug("[{}] Publishing event: TaskDismissEvent for task {}", System.currentTimeMillis(), taskId)
-        eventBus.publishEvent(TaskDismissEvent(taskId))
+        withContext(Dispatchers.IO) {
+            stream.mutate {
+                val affected = database.writeTransaction { taskRepository.deleteById(taskId) }
+                if (affected == 0) return@mutate null
+                log.debug("[{}] Publishing task delete for task {}", System.currentTimeMillis(), taskId)
+                StateChange<TaskEntity>(0, taskId, StateChangeType.DELETED)
+            }
+        }
     }
 }

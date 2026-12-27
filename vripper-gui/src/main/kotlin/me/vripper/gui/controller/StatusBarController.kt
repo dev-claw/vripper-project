@@ -37,9 +37,9 @@ class StatusBarController : Controller() {
         remoteAppEndpointService::onDownloadSpeed,
     )
 
-    val queueStateUpdate = ChannelFlowBuilder.build(
-        localAppEndpointService::onQueueStateUpdate,
-        remoteAppEndpointService::onQueueStateUpdate,
+    val queueProgress = ChannelFlowBuilder.build(
+        localAppEndpointService::onQueueProgress,
+        remoteAppEndpointService::onQueueProgress,
     )
 
     val errorCountUpdate = ChannelFlowBuilder.build(

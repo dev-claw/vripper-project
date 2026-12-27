@@ -45,7 +45,7 @@ immediately:
 | --- | --- |
 | Startup takes minutes / OOM on Start All | every image of every post is loaded into one `pending` list |
 | Slow downloads on fast hosts | one SQLite transaction (and fsync) per downloaded image |
-| UI freezes during downloads | one queue-state event per image completion |
+| UI freezes during downloads | one queue update event per image completion |
 | "Stop All" takes seconds | one `SELECT` + one `UPDATE` transaction per post |
 | Stalled queue at the very end | post counters reloaded from a database that lags behind the write-behind buffer |
 
@@ -168,10 +168,11 @@ stampede of stale callbacks that raced with stop and restart under shared locks.
 Timers are checked by the same coordinator loop using the poll timeout of its mailbox.
 There are no separate scheduler polls:
 
-- `reportQueueStateInternal(...)` publishes immediately for structural changes (restart,
-  stop, move, post materialization/progress transitions that are not hot-path).
-- `reportQueueProgressInternal()` coalesces hot-path events to at most one rank-less
-  `QueueStateEvent` per 100 ms.
+- `publishQueueStateInternal()` publishes immediately for structural changes (restart,
+  stop, move, materialization failures, post completion/removal): one `QueueProgressEvent`
+  followed by one `QueueRanksEvent`.
+- `publishQueueProgressInternal()` coalesces hot-path events to at most one
+  `QueueProgressEvent` per 100 ms.
 - Post-status reconciliation runs at most once per 250 ms. It sets `PENDING` for loaded
   posts with still-pending images and `DOWNLOADING` for posts with a running image, and
   leaves terminal states alone.
@@ -201,9 +202,11 @@ path. The writer thread drains the maps and commits all dirty posts and images i
 transaction every 200 ms (`PERSISTENCE_FLUSH_INTERVAL_MS`). If a flush fails, the snapshots
 are put back and retried on the next interval instead of losing progress.
 
-UI events are coalesced separately and published at most every 100 ms
+Image progress events are coalesced separately and published at most every 100 ms
 (`EVENT_FLUSH_INTERVAL_MS`), so 2.4 million completions do not produce 2.4 million
-`PostUpdateEvent`/`ImageEvent` emissions.
+`ImageEvent` emissions. Each committed post batch publishes one revisioned
+`PostChangeEvent` (immutable upsert snapshots or delete tombstones) rather than one event
+per post mutation.
 
 ### FIFO ordering, barriers and atomic finish
 
@@ -265,27 +268,57 @@ lock. `AppManager.stop()` and the benchmark call `DownloadService.shutdown()` fo
 
 ## Events and status coalescing
 
-Structural changes publish immediately with ranks; hot-path progress events are rank-less
-and throttled to 100 ms. The rank list is only present on structural events. Every client
-keeps its last known ranks when it receives a rank-less progress event while
-`remaining > 0`, and accepts the empty rank list once `remaining == 0` (the queue is
-drained):
+Queue state is split into two independent contracts:
 
-- desktop GUI: ignores rank-less events for list order and only reads `running`/`remaining`
-  from them (`PostsTabController`, `PostInfoView`, `PostWorkspaceState`);
-- web UI (`vripper-web-ui`): merges `running`/`remaining` into `queueState` and keeps the
-  previous `rank` array (`application-endpoint.service.ts`);
-- mobile client (`vripper-mobile-client`): merges the counters while keeping the previous
-  rank map (`PostsController`) and keeps the post's rank until the queue drains
-  (`PostDetailController`).
+- `QueueProgress(running, remaining)` is emitted by the coalescing progress timer.
+- `QueueRanks(postEntityIds)` is emitted on every structural change (restart, stop, move,
+  materialization failure, post completion/removal). Rank is not stored on the wire: it is
+  the 1-based index in `postEntityIds`, so a rank update can never disagree with the order.
+- `QueueState(progress, ranks)` is only the full snapshot returned by `getQueueState()`.
 
-Without this rule the web/mobile clients would clear their rank list on every progress
-event (which during downloads is the only event), losing queue positions and list order.
+Clients subscribe to the progress and rank streams separately (gRPC `onQueueProgress` /
+`onQueueRanks`, web STOMP `/topic/queue-progress` / `/topic/queue-ranks`) and keep the
+latest ranks keyed by post id. Every rank event is a complete ordered list, including the
+empty list when the queue drains, so no client needs to merge or preserve ranks across
+progress events:
+
+- desktop GUI (`PostController`): keeps the single rank stream in shared state;
+  `PostsTabController`, `PostInfoView` and `PostWorkspaceState` read that state and derive
+  their displayed rank from the post id with `rankOf(id)`.
+- web UI (`vripper-web-ui`): stores `queueProgress` and the ordered `queueRanks` list;
+  table and details rows derive their rank from the post id (`queueRank(postId)`).
+- mobile client (`vripper-mobile-client`): stores `queueProgress` and `queueRanks` in
+  `PostsController`; list and detail screens derive the rank from `QueueRanks.rankOf(id)`.
 
 `restartAll()` adds eligible posts in `addedOn` order, persists `PENDING`, skips posts
 already queued/loaded/running, and publishes exactly one queue snapshot (including a
 1,000-post restart). When background scheduling is disabled it materializes the bounded
 initial backlog synchronously before that snapshot.
+
+## Revisioned post state and client reducers
+
+Post lifecycle changes are owned by `PersistenceWriter`: every write transaction allocates
+the next durable revision from the `POST_REVISION` singleton row, stamps all changed posts
+with that revision, and publishes one `PostChangeEvent` after commit. Deletes publish
+tombstones with the same revision instead of a separate delete event. A transaction that
+changes nothing does not allocate a revision or emit an event.
+
+`getPostState()` returns a snapshot with its watermark (the current durable revision) and
+the posts, including any buffered dirty snapshots. Clients consume one change stream per
+endpoint:
+
+- subscribe to the change stream first, then fetch the snapshot;
+- apply upserts/tombstones only when their revision is newer than the snapshot watermark and
+  the per-post revision/tombstone;
+- treat a revision gap as a signal to refetch the snapshot, then replay buffered changes;
+- never let a snapshot regress a row whose per-post revision is newer than the snapshot
+  watermark.
+
+Desktop GUI and mobile implement this in `PostStateReducer`/`postStateFlow`; the web UI
+uses the same reducer logic and `/api/post/state` for gap resync. Only the post-state RPC
+and stream exist on the wire (`getPostState`/`onPostChanges`), backed by `PostState` and
+`PostChange`; metadata and actions remain separate overlays. Because ranks are derived from
+`QueueRanks` and not stored on posts, post-state reductions never disturb queue order.
 
 ## Lifecycle and stop/restart ordering
 
@@ -416,7 +449,8 @@ end to end with zero errors, and stops promptly.
 | Public download API adapter and candidate-selection rule | `vripper-core/.../services/download/DownloadService.kt` |
 | Single-owner queue, materializer, scheduling, workers, events, timers | `vripper-core/.../services/download/DownloadCoordinator.kt` |
 | Worker snapshot/reporter and download execution | `vripper-core/.../services/download/ImageDownloadRunnable.kt` |
-| Ordered persistence writer, dirty snapshots, barriers, bulk finish | `vripper-core/.../services/PersistenceWriter.kt` |
+| Ordered persistence writer, revisions, dirty snapshots, barriers, bulk finish | `vripper-core/.../services/PersistenceWriter.kt` |
+| Revisioned post-state snapshot/change contract and reducers | `vripper-core/.../model/PostState.kt`, `vripper-gui/.../controller/PostStateReducer.kt`, `vripper-mobile-client/.../ui/PostStateReducer.kt`, `vripper-web-ui/src/app/services/post-state-reducer.ts` |
 | Narrow download-pipeline persistence contract | `vripper-core/.../services/DownloadPersistence.kt` |
 | Compatibility facade and dependency wiring | `vripper-core/.../services/DataAccessService.kt` |
 | Post creation, deletion/automation, artifact cleanup | `vripper-core/.../services/PostCreationService.kt`, `PostDeletionService.kt`, `PostArtifactCleaner.kt` |

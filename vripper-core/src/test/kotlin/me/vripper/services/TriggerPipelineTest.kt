@@ -328,6 +328,117 @@ class TriggerPipelineTest {
     }
 
     @Test
+    fun `records moved artifact when post update fails after move`() {
+        val destination = fixture.workDir.resolve("moved-fail-update")
+        settingsService.settings = settingsService.settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.MOVE,
+                moveDestination = destination.toString(),
+            ),
+        )
+        val post = fixture.savePost(vgPostId = 1, status = Status.FINISHED, done = 1)
+        val folder = Files.createDirectories(Path.of(post.downloadDirectory, post.folderName))
+        Files.writeString(folder.resolve("image.jpg"), "data")
+        saveTriggerAction(post.id)
+        fixture.executeSql(
+            "CREATE TRIGGER fail_post_update BEFORE UPDATE ON POST BEGIN SELECT RAISE(ABORT, 'update boom'); END"
+        )
+
+        pipeline.execute(post.id)
+
+        val action = data.findPostAction(post.id)!!
+        assertEquals(ActionState.FAILED, action.state)
+        assertEquals(destination.resolve(post.folderName).toString(), action.artifactPath)
+        assertEquals(ArtifactType.FOLDER, action.artifactType)
+        assertTrue(action.lastError.contains("update boom"))
+    }
+
+    @Test
+    fun `runs script with parent directory fallback when post folder is absent`() {
+        val java = Path.of(System.getProperty("java.home"), "bin", if (isWindows()) "java.exe" else "java")
+        val post = fixture.savePost(vgPostId = 1, status = Status.FINISHED, done = 1)
+        val artifactDirectory = Files.createDirectories(fixture.workDir.resolve("artifact-only"))
+        val artifact = Files.writeString(artifactDirectory.resolve("result.bin"), "artifact")
+        saveTriggerAction(post.id, artifactPath = artifact.toString(), artifactType = ArtifactType.ZIP)
+        settingsService.settings = settingsService.settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.SCRIPT,
+                scriptPath = java.toString(),
+                scriptArguments = "-version",
+            ),
+        )
+
+        pipeline.execute(post.id)
+
+        val action = data.findPostAction(post.id)!!
+        assertEquals(ActionState.DONE, action.state)
+    }
+
+    @Test
+    fun `ignores invalid artifact paths and falls back to persisted compressed artifact`() {
+        val java = Path.of(System.getProperty("java.home"), "bin", if (isWindows()) "java.exe" else "java")
+        val post = fixture.savePost(vgPostId = 1, status = Status.FINISHED, done = 1)
+        val folder = Files.createDirectories(Path.of(post.downloadDirectory, post.folderName))
+        Files.writeString(folder.resolve("image.jpg"), "data")
+        val zip = fixture.workDir.resolve("persisted.zip")
+        Files.writeString(zip, "zip")
+        data.savePostAction(
+            PostActionEntity(
+                postIdRef = post.id,
+                type = PostActionType.POST_PROCESSING,
+                processingAction = PostProcessingAction.COMPRESS,
+                processingState = ProcessingState.DONE,
+                artifactPath = zip.toString(),
+                artifactType = ArtifactType.ZIP,
+            )
+        )
+        saveTriggerAction(post.id, artifactPath = "bad\u0000path")
+        settingsService.settings = settingsService.settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.SCRIPT,
+                scriptPath = java.toString(),
+                scriptArguments = "-version",
+                compress = true,
+            ),
+        )
+
+        pipeline.execute(post.id)
+
+        val action = data.findPostAction(post.id)!!
+        assertEquals(ActionState.DONE, action.state)
+    }
+
+    @Test
+    fun `uses download directory fallback when artifact has no parent and post folder is missing`() {
+        val java = Path.of(System.getProperty("java.home"), "bin", if (isWindows()) "java.exe" else "java")
+        val post = fixture.savePost(
+            vgPostId = 1,
+            status = Status.FINISHED,
+            done = 1,
+            downloadDirectory = "",
+            folderName = "missing-folder",
+        )
+        saveTriggerAction(post.id)
+        settingsService.settings = settingsService.settings.copy(
+            automationSettings = AutomationSettings(
+                enabled = true,
+                action = TriggerAction.SCRIPT,
+                scriptPath = java.toString(),
+                scriptArguments = "-version",
+            ),
+        )
+
+        pipeline.execute(post.id)
+
+        val action = data.findPostAction(post.id)!!
+        assertEquals(ActionState.FAILED, action.state)
+        assertTrue(action.lastError.isNotBlank())
+    }
+
+    @Test
     fun `removes post after success when clearCompleted is enabled`() {
         val destination = fixture.workDir.resolve("moved")
         settingsService.settings = settingsService.settings.copy(

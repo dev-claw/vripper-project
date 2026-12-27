@@ -40,8 +40,8 @@ sequenceDiagram
     C->>P: queuePostAndImage / queueImage(final snapshot)
     P->>PW: replace latest dirty snapshot by id
 
-    PW->>DB: one batched transaction every 200 ms
-    PW->>E: coalesced PostUpdateEvent / ImageEvent every 100 ms
+    PW->>DB: one batched transaction every 200 ms (one durable post revision per batch)
+    PW->>E: revisioned PostChangeEvent per committed batch / coalesced ImageEvent every 100 ms
 
     C->>P: finishPost(postId)
     P->>PW: FIFO barrier after prior progress commands
@@ -50,4 +50,4 @@ sequenceDiagram
     PW->>E: PostCompletedEvent / ErrorCountEvent
 
     Note over C,PW: Stop / Stop All use bulk stopImages + finishPosts instead of one transaction per post.
-    Note over C,E: UI queue updates are coalesced, while structural changes publish QueueStateEvent immediately.
+    Note over C,E: UI progress updates are coalesced, while structural changes publish QueueRanksEvent immediately.

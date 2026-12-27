@@ -14,10 +14,15 @@ import java.util.concurrent.atomic.AtomicLong
  * all recording methods are cheap no-ops.
  */
 object BenchmarkMetrics {
-    val enabled: Boolean = System.getenv("VRIPPER_BENCHMARK")
+    private val configuredEnabled: Boolean = System.getenv("VRIPPER_BENCHMARK")
         ?.let { it == "1" || it.equals("true", ignoreCase = true) } == true ||
             System.getProperty("vripper.benchmark")
                 ?.let { it == "1" || it.equals("true", ignoreCase = true) } == true
+
+    @Volatile
+    internal var enabledOverride: Boolean? = null
+
+    val enabled: Boolean get() = enabledOverride ?: configuredEnabled
 
     private const val REPORT_INTERVAL_SECONDS = 5L
     private const val RESERVOIR_SIZE = 4096

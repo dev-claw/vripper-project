@@ -182,7 +182,7 @@ class MenuBarView : View() {
                             return@action
                         }
 
-                        val latestVersion = ApplicationProperties.latestVersion()
+                        val latestVersion = ApplicationProperties.latestVersion(ApplicationProperties.RELEASE_URL)
                         val currentVersion = ApplicationProperties.VERSION
                         if (latestVersion == null) {
                             information(
@@ -236,7 +236,7 @@ class MenuBarView : View() {
             }
         }
         downloadActiveProperty.bind(running.greaterThan(0))
-        actionBarController.onQueueStateUpdate.let { flow ->
+        actionBarController.queueProgress.let { flow ->
             coroutineScope.launch {
                 flow.collect {
                     runLater {

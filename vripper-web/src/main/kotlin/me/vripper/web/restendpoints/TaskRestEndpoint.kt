@@ -2,6 +2,7 @@ package me.vripper.web.restendpoints
 
 import kotlinx.coroutines.runBlocking
 import me.vripper.entities.TaskEntity
+import me.vripper.model.StateSnapshot
 import me.vripper.services.IAppEndpointService
 import me.vripper.web.restendpoints.domain.TaskRequest
 import org.koin.core.component.KoinComponent
@@ -18,8 +19,8 @@ class TaskRestEndpoint : KoinComponent {
 
     @GetMapping("/tasks")
     @ResponseStatus(value = HttpStatus.OK)
-    fun findAllTasks(): List<TaskEntity> {
-        return runBlocking { appEndpointService.findAllTasks() }
+    fun tasks(): StateSnapshot<TaskEntity> {
+        return runBlocking { appEndpointService.getTaskState() }
     }
 
     @PostMapping("/tasks/clear")

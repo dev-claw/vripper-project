@@ -44,7 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.vripper.data.Post
-import me.vripper.data.QueueState
+import me.vripper.data.QueueProgress
+import me.vripper.data.QueueRanks
 import me.vripper.session.SessionState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,12 +57,13 @@ fun PostsScreen(
     onDisconnect: () -> Unit,
 ) {
     val posts by controller.posts.collectAsState()
-    val queue by controller.queueState.collectAsState()
+    val queueProgress by controller.queueProgress.collectAsState()
+    val queueRanks by controller.queueRanks.collectAsState()
     var showAddLinks by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
 
-    val visiblePosts = remember(posts, controller.query, queue.ranks) {
+    val visiblePosts = remember(posts, controller.query, queueRanks) {
         val term = controller.query.trim()
         val filtered = if (term.isBlank()) {
             posts
@@ -74,7 +76,7 @@ fun PostsScreen(
             }
         }
         filtered.sortedWith(
-            compareBy<Post> { queue.ranks[it.id] ?: Long.MAX_VALUE }
+            compareBy<Post> { queueRanks.rankOf(it.id) ?: Long.MAX_VALUE }
                 .thenByDescending { it.addedOn }
                 .thenByDescending { it.id },
         )
@@ -161,7 +163,7 @@ fun PostsScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            QueueSummary(queue = queue, posts = posts.size)
+            QueueSummary(progress = queueProgress, posts = posts.size)
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = controller.query,
@@ -217,7 +219,7 @@ fun PostsScreen(
                         items(visiblePosts, key = { it.id }) { post ->
                             PostCard(
                                 post = post,
-                                queueRank = queue.ranks[post.id],
+                                queueRank = queueRanks.rankOf(post.id),
                                 loadPreviews = controller::findPreviews,
                                 onClick = { onOpenPost(post) },
                             )
@@ -288,13 +290,13 @@ private fun AddLinksDialog(
 }
 
 @Composable
-private fun QueueSummary(queue: QueueState, posts: Int) {
+private fun QueueSummary(progress: QueueProgress, posts: Int) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SummaryTile(label = "Running", value = queue.running.toString(), modifier = Modifier.weight(1f))
-        SummaryTile(label = "Remaining", value = queue.remaining.toString(), modifier = Modifier.weight(1f))
+        SummaryTile(label = "Running", value = progress.running.toString(), modifier = Modifier.weight(1f))
+        SummaryTile(label = "Remaining", value = progress.remaining.toString(), modifier = Modifier.weight(1f))
         SummaryTile(label = "Posts", value = posts.toString(), modifier = Modifier.weight(1f))
     }
 }

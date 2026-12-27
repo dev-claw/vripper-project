@@ -207,11 +207,7 @@ export class DownloadTableComponent {
   readonly isActionStateVisible = isActionStateVisible;
 
   position(post: Post): number | null {
-    return (
-      this.endpoint
-        .queueState()
-        .rank.find((entry) => entry.postEntityId === post.id)?.rank ?? null
-    );
+    return this.endpoint.queueRank(post.id);
   }
 
   isSelected(post: Post): boolean {

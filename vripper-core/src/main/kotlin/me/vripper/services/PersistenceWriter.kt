@@ -9,7 +9,9 @@ import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
 import me.vripper.event.ImageEvent
-import me.vripper.event.PostUpdateEvent
+import me.vripper.event.PostChangeEvent
+import me.vripper.event.PostStateChange
+import me.vripper.model.PostState
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
 import java.util.concurrent.CompletableFuture
@@ -21,16 +23,22 @@ import kotlin.concurrent.withLock
 /**
  * Single-owner writer for download progress and post/image state changes.
  *
+ * Every post mutation is assigned a durable, globally monotonic revision inside the same
+ * database transaction that writes the post rows. After the transaction commits, immutable
+ * [PostStateChange] rows are published through [PostChangeEvent]. This makes the change
+ * stream a faithful record of persisted post state and lets clients reduce snapshots and
+ * live changes by revision.
+ *
  * All mutating commands are executed in FIFO order on one writer thread:
  *
  *  - Hot-path progress updates only replace the latest snapshot in the in-memory dirty maps
- *    ([dirtyPosts] / [dirtyImages]) and coalesce UI events. They never touch SQLite.
+ *    ([dirtyPosts] / [dirtyImages]) and coalesce image events. They never touch SQLite.
  *  - A timed batch (every [PERSISTENCE_FLUSH_INTERVAL_MS]) writes every dirty post/image in a
- *    single transaction.
+ *    single transaction, allocating one revision for the batch.
  *  - Commands that must observe earlier hot-path updates (`finishPost`, `finishPosts`, queue
- *    status reconciliation, reads used to materialize a post) are queued on the same mailbox.
- *    Because the writer is single-threaded, they naturally see every update queued before them
- *    and cannot be reordered with a background batch flush.
+ *    status reconciliation, creation, deletion, reads used to materialize a post) are queued
+ *    on the same mailbox. Because the writer is single-threaded, they naturally see every
+ *    update queued before them and cannot be reordered with a background batch flush.
  *  - Callers that need a read barrier can use [flushPersistence] or [flushPersistenceAndEvents].
  *
  * The dirty maps are owned exclusively by the writer thread. Other threads only read/write
@@ -55,7 +63,7 @@ internal class PersistenceWriter(
 
     private class WriterCommand(
         val run: () -> Any?,
-        val future: CompletableFuture<Any?>? = null,
+        val future: CompletableFuture<Any?>?,
     )
 
     // The mailbox is guarded only for cross-thread hand-off; all domain state and all
@@ -69,8 +77,7 @@ internal class PersistenceWriter(
     private val dirtyPosts = LinkedHashMap<Long, PostEntity>()
     private val dirtyImages = LinkedHashMap<Long, ImageEntity>()
 
-    /** Coalesced UI events. They are drained on a faster timer than persistence. */
-    private val pendingPostUpdates = LinkedHashMap<Long, PostEntity>()
+    /** Coalesced image events. They are drained on a faster timer than persistence. */
     private val pendingImageUpdates = LinkedHashMap<Long, ImageEntity>()
 
     private var persistenceDueAtNanos = 0L
@@ -140,7 +147,7 @@ internal class PersistenceWriter(
                 if (awaitResult) {
                     action()
                 } else {
-                    executeCommand(WriterCommand(action))
+                    executeCommand(WriterCommand(action, null))
                     null
                 }
             }
@@ -291,32 +298,16 @@ internal class PersistenceWriter(
     }
 
     private fun stageDirtyPost(post: PostEntity) {
-        val snapshot = post.copy()
-        dirtyPosts[snapshot.id] = snapshot
-        pendingPostUpdates[snapshot.id] = snapshot.copy()
+        dirtyPosts[post.id] = post.copy(hosts = post.hosts.toSet())
     }
 
     private fun stageDirtyImage(image: ImageEntity) {
-        val snapshot = image.copy()
-        dirtyImages[snapshot.id] = snapshot
-        pendingImageUpdates[snapshot.id] = snapshot.copy()
+        dirtyImages[image.id] = image.copy()
     }
 
     private fun markDirtyAndEvents() {
         markDirty()
         markEvents()
-    }
-
-    private fun notifyPost(post: PostEntity) {
-        pendingPostUpdates[post.id] = post.copy()
-        markEvents()
-    }
-
-    private fun notifyPosts(posts: List<PostEntity>) {
-        posts.forEach { pendingPostUpdates[it.id] = it.copy() }
-        if (posts.isNotEmpty()) {
-            markEvents()
-        }
     }
 
     private fun notifyImage(image: ImageEntity) {
@@ -329,6 +320,36 @@ internal class PersistenceWriter(
         if (images.isNotEmpty()) {
             markEvents()
         }
+    }
+
+    private fun publishPostChanges(posts: List<PostEntity>) {
+        if (posts.isEmpty()) return
+        val changes = posts.map { post ->
+            PostStateChange(
+                revision = post.revision,
+                postEntityId = post.id,
+                deleted = false,
+                postEntity = post,
+            )
+        }
+        log.debug(
+            "[{}] Publishing event: PostChangeEvent with {} upsert(s), revision={}",
+            System.currentTimeMillis(),
+            changes.size,
+            posts.maxOf { it.revision },
+        )
+        eventBus.publishEvent(PostChangeEvent(changes))
+    }
+
+    private fun publishPostDeletes(changes: List<PostStateChange>) {
+        if (changes.isEmpty()) return
+        log.debug(
+            "[{}] Publishing event: PostChangeEvent with {} tombstone(s), revision={}",
+            System.currentTimeMillis(),
+            changes.size,
+            changes.first().revision,
+        )
+        eventBus.publishEvent(PostChangeEvent(changes))
     }
 
     // ---------------------------------------------------------------------------------
@@ -367,14 +388,15 @@ internal class PersistenceWriter(
     // FIFO synchronous writes
     // ---------------------------------------------------------------------------------
 
-    fun writePost(post: PostEntity) = writeNow(listOf(post), emptyList())
+    fun writePost(post: PostEntity) {
+        writeNow(listOf(post), emptyList())
+    }
 
-    fun writePosts(posts: List<PostEntity>) = writeNow(posts, emptyList())
+    fun writePosts(posts: List<PostEntity>) {
+        writeNow(posts, emptyList())
+    }
 
     fun writeImages(images: List<ImageEntity>) = writeNow(emptyList(), images)
-
-    fun writePostAndImages(posts: List<PostEntity>, images: List<ImageEntity>) =
-        writeNow(posts, images)
 
     fun writeImage(image: ImageEntity) = writeNow(emptyList(), listOf(image))
 
@@ -390,6 +412,39 @@ internal class PersistenceWriter(
     }
 
     /**
+     * Creates posts and their images atomically under the single writer, assigning the next
+     * durable revision and emitting immutable upsert snapshots. The initial status is taken
+     * from the entity supplied by [PostCreationService] so creation never exposes a transient
+     * STOPPED state for auto-started posts.
+     */
+    fun createPosts(posts: List<Pair<PostEntity, List<ImageEntity>>>): List<PostEntity> {
+        if (posts.isEmpty()) {
+            return emptyList()
+        }
+        return call {
+            val saved = DatabaseManager.writeTransaction {
+                val revision = postRepository.allocateRevision()
+                val toSave = posts.map { (post, _) ->
+                    post.copy(
+                        revision = revision,
+                        hosts = post.hosts.toSet(),
+                    )
+                }
+                val savedPosts = postRepository.save(toSave)
+                savedPosts.forEachIndexed { index, savedPost ->
+                    val images = posts[index].second.map { it.copy(postEntityId = savedPost.id) }
+                    if (images.isNotEmpty()) {
+                        imageRepository.save(images)
+                    }
+                }
+                savedPosts
+            }
+            publishPostChanges(saved)
+            saved
+        }
+    }
+
+    /**
      * Synchronous write-through used by non-download callers and terminal repair paths.
      * Dirty snapshots are removed only after the transaction succeeds, so a failed write
      * leaves the buffered snapshot available for the next timed batch.
@@ -397,23 +452,46 @@ internal class PersistenceWriter(
     private fun writeNow(posts: List<PostEntity>, images: List<ImageEntity>) {
         if (posts.isEmpty() && images.isEmpty()) return
         call {
-            persistRows(posts, images)
-            posts.forEach { dirtyPosts.remove(it.id) }
-            images.forEach { dirtyImages.remove(it.id) }
-            if (posts.isNotEmpty()) notifyPosts(posts)
-            if (images.isNotEmpty()) notifyImages(images)
-        }
-    }
-
-    private fun persistRows(posts: List<PostEntity>, images: List<ImageEntity>) {
-        if (posts.isEmpty() && images.isEmpty()) return
-        DatabaseManager.writeTransaction {
-            if (posts.isNotEmpty()) {
-                postRepository.update(posts)
+            val currentById = if (posts.isNotEmpty()) {
+                DatabaseManager.readTransaction {
+                    postRepository.findByIds(posts.map { it.id })
+                }.associateBy { it.id }
+            } else {
+                emptyMap()
+            }
+            val changedPosts = posts.filter { post ->
+                val normalized = post.copy(hosts = post.hosts.toSet())
+                val current = currentById[post.id]
+                current == null || current.copy(revision = normalized.revision) != normalized
+            }
+            val revisedPosts = if (changedPosts.isNotEmpty()) {
+                DatabaseManager.writeTransaction {
+                    val revision = postRepository.allocateRevision()
+                    val revised = changedPosts.map {
+                        it.copy(revision = revision, hosts = it.hosts.toSet())
+                    }
+                    postRepository.update(revised)
+                    revised
+                }
+            } else {
+                emptyList()
             }
             if (images.isNotEmpty()) {
-                imageRepository.update(images)
+                DatabaseManager.writeTransaction { imageRepository.update(images) }
             }
+            val writtenIds = changedPosts.mapTo(HashSet()) { it.id }
+            posts.forEach { post ->
+                val normalized = post.copy(hosts = post.hosts.toSet())
+                val dirty = dirtyPosts[post.id]
+                // A no-op write of an older snapshot must not discard a newer buffered
+                // snapshot. Only clear dirty state that was written or is identical to it.
+                if (post.id in writtenIds || dirty == null || dirty == normalized) {
+                    dirtyPosts.remove(post.id)
+                }
+            }
+            images.forEach { dirtyImages.remove(it.id) }
+            publishPostChanges(revisedPosts)
+            if (images.isNotEmpty()) notifyImages(images)
         }
     }
 
@@ -428,8 +506,23 @@ internal class PersistenceWriter(
         dirtyPosts.clear()
         dirtyImages.clear()
         return try {
-            persistRows(posts, images)
+            var revisedPosts: List<PostEntity> = emptyList()
+            if (posts.isNotEmpty() || images.isNotEmpty()) {
+                revisedPosts = DatabaseManager.writeTransaction {
+                    val revised = if (posts.isNotEmpty()) {
+                        val revision = postRepository.allocateRevision()
+                        posts.map { it.copy(revision = revision) }.also { postRepository.update(it) }
+                    } else {
+                        emptyList()
+                    }
+                    if (images.isNotEmpty()) {
+                        imageRepository.update(images)
+                    }
+                    revised
+                }
+            }
             persistenceDueAtNanos = 0L
+            publishPostChanges(revisedPosts)
             true
         } catch (e: Exception) {
             // Keep the snapshots so the next flush retries instead of losing completed
@@ -441,22 +534,16 @@ internal class PersistenceWriter(
                 "Unable to persist {} post(s) / {} image(s); retrying on the next flush",
                 posts.size,
                 images.size,
-                e
+                e,
             )
             false
         }
     }
 
     private fun flushEventsInternal() {
-        val posts = pendingPostUpdates.values.toList()
         val images = pendingImageUpdates.values.toList()
-        pendingPostUpdates.clear()
         pendingImageUpdates.clear()
         eventsDueAtNanos = 0L
-        if (posts.isNotEmpty()) {
-            log.debug("[{}] Publishing event: PostUpdateEvent for {} posts", System.currentTimeMillis(), posts.size)
-            eventBus.publishEvent(PostUpdateEvent(posts))
-        }
         if (images.isNotEmpty()) {
             log.debug("[{}] Publishing event: ImageEvent for {} images", System.currentTimeMillis(), images.size)
             eventBus.publishEvent(ImageEvent(images))
@@ -468,6 +555,25 @@ internal class PersistenceWriter(
     // ---------------------------------------------------------------------------------
 
     fun findPost(id: Long): PostEntity? = call { currentPost(id) }
+
+    /** Returns the current durable watermark together with a coherent post list. */
+    fun createPostStateSnapshot(): Pair<Long, List<PostEntity>> = call {
+        val (watermark, rows) = DatabaseManager.readTransaction {
+            postRepository.findCurrentRevision() to postRepository.findAll()
+        }
+        val merged = LinkedHashMap<Long, PostEntity>()
+        rows.forEach { merged[it.id] = it }
+        dirtyPosts.values.forEach { merged[it.id] = it.copy() }
+        watermark to merged.values.toList()
+    }
+
+    fun findAllPosts(): List<PostEntity> = call {
+        val rows = DatabaseManager.readTransaction { postRepository.findAll() }
+        val merged = LinkedHashMap<Long, PostEntity>()
+        rows.forEach { merged[it.id] = it }
+        dirtyPosts.values.forEach { merged[it.id] = it.copy() }
+        merged.values.toList()
+    }
 
     /** Reads an image row with the latest dirty snapshot taking precedence over SQLite. */
     fun findImage(id: Long): ImageEntity? = call {
@@ -592,37 +698,34 @@ internal class PersistenceWriter(
     fun updatePostQueueStatuses(statuses: Map<Long, Status>) {
         if (statuses.isEmpty()) return
         call {
-            val currentStatuses = DatabaseManager.readTransaction {
-                postRepository.findStatusesByIds(statuses.keys.toList())
+            val currentById = LinkedHashMap<Long, PostEntity>()
+            val missingIds = statuses.keys.filter { dirtyPosts[it] == null }
+            if (missingIds.isNotEmpty()) {
+                DatabaseManager.readTransaction { postRepository.findByIds(missingIds) }
+                    .forEach { currentById[it.id] = it }
             }
-            val changedStatuses = statuses.filter { (postEntityId, desired) ->
-                val dirty = dirtyPosts[postEntityId]
-                val current = dirty?.status ?: currentStatuses[postEntityId] ?: return@filter false
-                current != desired && (current == Status.PENDING || current == Status.DOWNLOADING)
+            statuses.keys.forEach { id ->
+                dirtyPosts[id]?.let { currentById[id] = it.copy() }
             }
-            if (changedStatuses.isEmpty()) {
+            val changed = statuses.mapNotNull { (postEntityId, desired) ->
+                val current = currentById[postEntityId] ?: return@mapNotNull null
+                if (current.status != desired &&
+                    (current.status == Status.PENDING || current.status == Status.DOWNLOADING)
+                ) {
+                    current.copy(status = desired)
+                } else {
+                    null
+                }
+            }
+            if (changed.isEmpty()) {
                 return@call
             }
-            DatabaseManager.writeTransaction {
-                changedStatuses.entries.groupBy { it.value }.forEach { (status, entries) ->
-                    postRepository.updateQueueStatusesIfActive(entries.map { it.key }, status)
-                }
+            val updated = DatabaseManager.writeTransaction {
+                val revision = postRepository.allocateRevision()
+                changed.map { it.copy(revision = revision) }.also { postRepository.update(it) }
             }
-            changedStatuses.forEach { (postEntityId, status) ->
-                val dirty = dirtyPosts[postEntityId]
-                if (dirty != null) {
-                    val updated = dirty.copy(status = status)
-                    dirtyPosts[postEntityId] = updated
-                    notifyPost(updated)
-                }
-            }
-            // Non-dirty posts need their persisted row for the update event. Read them after
-            // the write so subscribers receive the new status and all current counters.
-            val missingIds = changedStatuses.keys.filter { id -> dirtyPosts[id] == null }
-            if (missingIds.isNotEmpty()) {
-                val loaded = DatabaseManager.readTransaction { postRepository.findByIds(missingIds) }
-                notifyPosts(loaded)
-            }
+            updated.forEach { dirtyPosts.remove(it.id) }
+            publishPostChanges(updated)
         }
     }
 
@@ -641,19 +744,22 @@ internal class PersistenceWriter(
         val errorCount = countErrorsForPost(id)
         val resolved = resolve(post, errorCount)
         val images = dirtyImages.values.filter { it.postEntityId == id }.map { it.copy() }
-        DatabaseManager.writeTransaction {
-            postRepository.update(resolved)
+        val revised = DatabaseManager.writeTransaction {
+            val revision = postRepository.allocateRevision()
+            val updated = resolved.copy(revision = revision)
+            postRepository.update(updated)
             if (images.isNotEmpty()) {
                 imageRepository.update(images)
             }
+            updated
         }
         dirtyPosts.remove(id)
         images.forEach { dirtyImages.remove(it.id) }
-        notifyPost(resolved)
+        publishPostChanges(listOf(revised))
         if (images.isNotEmpty()) {
             notifyImages(images)
         }
-        resolved
+        revised
     }
 
     /**
@@ -688,17 +794,43 @@ internal class PersistenceWriter(
         } else {
             posts.associate { it.id to countErrorsForPost(it.id) }
         }
-        val finished = ArrayList<PostEntity>()
-        val updated = posts.map { post ->
-            val resolved = resolve(post.copy(), errorCounts[post.id] ?: 0)
-            if (resolved.status == Status.FINISHED) {
-                finished.add(resolved)
-            }
-            resolved
+        val resolved = posts.map { post ->
+            resolve(post.copy(), errorCounts[post.id] ?: 0)
         }
-        DatabaseManager.writeTransaction { postRepository.update(updated) }
-        notifyPosts(updated)
-        finished
+        val updated = DatabaseManager.writeTransaction {
+            val revision = postRepository.allocateRevision()
+            resolved.map { it.copy(revision = revision) }
+                .also { postRepository.update(it) }
+        }
+        updated.forEach { dirtyPosts.remove(it.id) }
+        publishPostChanges(updated)
+        updated.filter { it.status == Status.FINISHED }
+    }
+
+    /** Stops every PENDING/DOWNLOADING post through the single revision-owning writer. */
+    fun setDownloadingToStopped() {
+        call {
+            val updated = DatabaseManager.writeTransaction {
+                val rows = postRepository.findByIds(postRepository.findAllIds())
+                val merged = LinkedHashMap<Long, PostEntity>()
+                rows.forEach { merged[it.id] = it }
+                dirtyPosts.values.forEach { dirty ->
+                    merged[dirty.id] = dirty.copy()
+                }
+                val current = merged.values.filter {
+                    it.status == Status.DOWNLOADING || it.status == Status.PENDING
+                }
+                if (current.isEmpty()) {
+                    emptyList()
+                } else {
+                    val revision = postRepository.allocateRevision()
+                    current.map { it.copy(status = Status.STOPPED, revision = revision) }
+                        .also { postRepository.update(it) }
+                }
+            }
+            updated.forEach { dirtyPosts.remove(it.id) }
+            publishPostChanges(updated)
+        }
     }
 
     // ---------------------------------------------------------------------------------
@@ -756,20 +888,35 @@ internal class PersistenceWriter(
 
     fun deletePosts(postEntityIds: List<Long>) {
         if (postEntityIds.isEmpty()) return
-        val deletedIds = postEntityIds.toSet()
+        val deletedIds = postEntityIds.distinct()
+        val deletedIdSet = deletedIds.toSet()
         call {
-            DatabaseManager.writeTransaction {
-                postActionRepository.deleteAllByPostIds(postEntityIds)
-                metadataRepository.deleteAllByPostEntityId(postEntityIds)
-                imageRepository.deleteAllByPostEntityId(postEntityIds)
-                postRepository.deleteAll(postEntityIds)
+            val (revision, removedIds) = DatabaseManager.writeTransaction {
+                val existing = postRepository.findByIds(deletedIds).map { it.id }
+                val allocated = if (existing.isNotEmpty()) postRepository.allocateRevision() else 0L
+                postActionRepository.deleteAllByPostIds(deletedIds)
+                metadataRepository.deleteAllByPostEntityId(deletedIds)
+                imageRepository.deleteAllByPostEntityId(deletedIds)
+                postRepository.deleteAll(deletedIds)
+                allocated to existing
             }
             // Drop buffered snapshots only after the delete commits; a failed delete must
             // not discard unflushed progress for rows that still exist.
-            deletedIds.forEach { dirtyPosts.remove(it) }
-            dirtyImages.entries.removeIf { it.value.postEntityId in deletedIds }
-            deletedIds.forEach { pendingPostUpdates.remove(it) }
-            pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIds }
+            deletedIdSet.forEach { dirtyPosts.remove(it) }
+            dirtyImages.entries.removeIf { it.value.postEntityId in deletedIdSet }
+            pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIdSet }
+            if (removedIds.isNotEmpty()) {
+                publishPostDeletes(
+                    removedIds.map { id ->
+                        PostStateChange(
+                            revision = revision,
+                            postEntityId = id,
+                            deleted = true,
+                            postEntity = null,
+                        )
+                    }
+                )
+            }
         }
     }
 }

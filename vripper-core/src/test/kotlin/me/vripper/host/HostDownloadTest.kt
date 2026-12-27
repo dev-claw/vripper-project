@@ -24,6 +24,8 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class HostDownloadTest {
 
@@ -134,6 +136,104 @@ class HostDownloadTest {
         assertTrue(mismatch.message!!.contains("Unsupported image type"))
     }
 
+    @Test
+    fun `reports periodic progress during a streaming download`() {
+        val firstChunk = ByteArray(8) { 1 }
+        val secondChunk = ByteArray(8) { 2 }
+        val progressReported = CountDownLatch(1)
+        server.createContext("/stream.jpg") { exchange ->
+            if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
+                exchange.responseHeaders.add("Content-Type", "image/jpeg")
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+                return@createContext
+            }
+            exchange.responseHeaders.add("Content-Type", "image/jpeg")
+            exchange.sendResponseHeaders(200, (firstChunk.size + secondChunk.size).toLong())
+            exchange.responseBody.write(firstChunk)
+            exchange.responseBody.flush()
+            progressReported.await(5, TimeUnit.SECONDS)
+            exchange.responseBody.write(secondChunk)
+            exchange.close()
+        }
+        if (!started) {
+            server.start()
+            started = true
+        }
+        val reporter = object : ImageDownloadReporter {
+            override fun onSize(image: ImageEntity) = Unit
+            override fun onProgress(image: ImageEntity) {
+                progress.add(image.downloaded)
+                progressReported.countDown()
+            }
+            override fun onFinished(image: ImageEntity) = Unit
+        }
+        val context = ImageDownloadRunnable.Context(
+            ImageEntity(url = url("/stream.jpg"), thumbUrl = "", host = 6, index = 0, postEntityId = 1),
+            Settings(systemSettings = SystemSettings(tempPath = tempDir.resolve("temp").toString())),
+            reporter,
+        ).also {
+            it.init()
+            contexts.add(it)
+        }
+
+        val downloaded = host.downloadInternal(context)
+
+        assertEquals(firstChunk.size + secondChunk.size, Files.size(downloaded.path).toInt())
+        assertTrue(progress.isNotEmpty())
+    }
+
+    @Test
+    fun `imx downloadInternal resolves and downloads through injected base urls`() {
+        val payload = "imx-image".toByteArray()
+        route("/i/abc.jpg", payload, "image/png")
+        val imx = ImxHost(
+            httpServiceDependency = httpService,
+            downloadSpeedServiceDependency = DownloadSpeedService(EventBus),
+            pageBaseUrl = url("/i/"),
+            imageBaseUrl = url("/i/"),
+        )
+        val context = context(
+            url = url("/img-abc.jpg"),
+            thumbUrl = "https://image.imx.to/u/t/abc.jpg",
+        )
+
+        val downloaded = imx.downloadInternal(context)
+
+        assertEquals("abc", downloaded.name)
+        assertEquals(ImageMimeType.IMAGE_PNG, downloaded.type)
+        assertArrayEquals(payload, Files.readAllBytes(downloaded.path))
+        assertEquals(listOf("GET"), context.requests.map { it.method })
+    }
+
+    @Test
+    fun `failed downloads remove their temporary file`() {
+        server.createContext("/truncated.png") { exchange ->
+            if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
+                exchange.responseHeaders.add("Content-Type", "image/png")
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+                return@createContext
+            }
+            exchange.responseHeaders.add("Content-Type", "image/png")
+            exchange.sendResponseHeaders(200, 64)
+            exchange.responseBody.write(byteArrayOf(1, 2, 3))
+            exchange.responseBody.flush()
+            exchange.close()
+        }
+        if (!started) {
+            server.start()
+            started = true
+        }
+        val context = context(url("/truncated.png"))
+
+        assertThrows(Exception::class.java) {
+            host.downloadInternal(context)
+        }
+        val tempDirectory = tempDir.resolve("temp")
+        assertTrue(Files.list(tempDirectory).use { files -> files.noneMatch { it.fileName.toString().startsWith("vripper_") } })
+    }
+
     private fun route(
         path: String,
         body: ByteArray,
@@ -172,8 +272,8 @@ class HostDownloadTest {
 
     private fun url(path: String): String = "http://127.0.0.1:${server.address.port}$path"
 
-    private fun context(url: String) = ImageDownloadRunnable.Context(
-        ImageEntity(url = url, thumbUrl = "", host = 6, index = 0, postEntityId = 1),
+    private fun context(url: String, thumbUrl: String = "") = ImageDownloadRunnable.Context(
+        ImageEntity(url = url, thumbUrl = thumbUrl, host = 6, index = 0, postEntityId = 1),
         Settings(systemSettings = SystemSettings(tempPath = tempDir.resolve("temp").toString())),
         object : ImageDownloadReporter {
             override fun onSize(image: ImageEntity) {

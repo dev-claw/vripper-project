@@ -217,7 +217,6 @@ export class AppComponent {
           message: 'Confirm clearing all subscriptions?',
           confirmCallback: () =>
             this.endpoint.clearSubscriptions().subscribe(() => {
-              this.endpoint.subscriptions.set([]);
               confirmDialog.close();
             }),
         },
@@ -231,7 +230,6 @@ export class AppComponent {
           message: 'Confirm clearing the Thread Library?',
           confirmCallback: () =>
             this.endpoint.clearThreads().subscribe(() => {
-              this.endpoint.threads.set([]);
               confirmDialog.close();
             }),
         },

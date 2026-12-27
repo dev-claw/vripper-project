@@ -1,11 +1,11 @@
 package me.vripper.data.repositories.impl
 
 import me.vripper.data.repositories.PostRepository
+import me.vripper.data.tables.PostRevisionTable
 import me.vripper.data.tables.PostTable
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import java.sql.Connection
 
@@ -38,6 +38,7 @@ internal class PostRepositoryImpl :
             this[PostTable.userId] = post.userId
             this[PostTable.postDate] = post.postDate
             this[PostTable.edited] = post.edited
+            this[PostTable.revision] = post.revision
         }.map(::transform)
     }
 
@@ -60,14 +61,6 @@ internal class PostRepositoryImpl :
         }
     }
 
-    override fun findStatusesByIds(ids: List<Long>): Map<Long, Status> {
-        return ids.distinct().chunked(maxQueryParameters).flatMap { chunk ->
-            PostTable.select(PostTable.id, PostTable.status)
-                .where { PostTable.id inList chunk }
-                .map { it[PostTable.id].value to Status.valueOf(it[PostTable.status]) }
-        }.toMap()
-    }
-
     override fun findAll(): List<PostEntity> {
         return PostTable.selectAll().map { transform(it) }
     }
@@ -84,16 +77,6 @@ internal class PostRepositoryImpl :
         return PostTable.select(PostTable.postId).where { PostTable.postId eq postId }.count() > 0
     }
 
-    override fun setDownloadingToStopped(): Int {
-        return PostTable.update({ (PostTable.status eq Status.DOWNLOADING.name) or (PostTable.status eq Status.PENDING.name) }) {
-            it[status] = Status.STOPPED.name
-        }
-    }
-
-    override fun deleteByPostEntityId(postEntityId: Long): Int {
-        return PostTable.deleteWhere { PostTable.id eq postEntityId }
-    }
-
     override fun update(postEntity: PostEntity) {
         PostTable.update({ PostTable.id eq postEntity.id }) {
             it[status] = postEntity.status.name
@@ -107,18 +90,7 @@ internal class PostRepositoryImpl :
             it[userId] = postEntity.userId
             it[postDate] = postEntity.postDate
             it[edited] = postEntity.edited
-        }
-    }
-
-    override fun updateQueueStatusesIfActive(postEntityIds: List<Long>, status: Status): Int {
-        return postEntityIds.distinct().chunked(maxQueryParameters).sumOf { ids ->
-            PostTable.update({
-                (PostTable.id inList ids) and
-                    ((PostTable.status eq Status.PENDING.name) or (PostTable.status eq Status.DOWNLOADING.name)) and
-                    (PostTable.status neq status.name)
-            }) {
-                it[PostTable.status] = status.name
-            }
+            it[revision] = postEntity.revision
         }
     }
 
@@ -146,10 +118,14 @@ internal class PostRepositoryImpl :
             this[PostTable.userId] = post.userId
             this[PostTable.postDate] = post.postDate
             this[PostTable.edited] = post.edited
+            this[PostTable.revision] = post.revision
         }
     }
 
     override fun deleteAll(postEntityIds: List<Long>) {
+        if (postEntityIds.isEmpty()) {
+            return
+        }
         val conn = TransactionManager.current().connection.connection as Connection
         conn.prepareStatement("CREATE TEMPORARY TABLE IF NOT EXISTS POSTS_DELETE(ID BIGINT PRIMARY KEY)")
             .use {
@@ -178,16 +154,37 @@ internal class PostRepositoryImpl :
         }
     }
 
-    override fun stopAll() {
-        PostTable.update {
-            it[status] = Status.STOPPED.name
-        }
-    }
-
     override fun findAllNonCompletedPostEntityIds(): List<Long> {
         return PostTable.select(PostTable.id).where {
             PostTable.status neq Status.FINISHED.name
         }.map { it[PostTable.id].value }
+    }
+
+    override fun findCurrentRevision(): Long =
+        PostRevisionTable.select(PostRevisionTable.revision)
+            .where { PostRevisionTable.id eq 1 }
+            .firstOrNull()
+            ?.get(PostRevisionTable.revision)
+            ?: 0L
+
+    override fun allocateRevision(): Long {
+        val current = PostRevisionTable.select(PostRevisionTable.revision)
+            .where { PostRevisionTable.id eq 1 }
+            .firstOrNull()
+            ?.get(PostRevisionTable.revision)
+        return if (current == null) {
+            PostRevisionTable.insert {
+                it[id] = 1
+                it[revision] = 1L
+            }
+            1L
+        } else {
+            val next = current + 1L
+            PostRevisionTable.update({ PostRevisionTable.id eq 1 }) {
+                it[revision] = next
+            }
+            next
+        }
     }
 
     private fun transform(resultRow: ResultRow): PostEntity {
@@ -232,6 +229,10 @@ internal class PostRepositoryImpl :
             userId = resultRow[PostTable.userId] ?: -1,
             postDate = resultRow[PostTable.postDate] ?: "",
             edited = resultRow[PostTable.edited] ?: "",
+            // Liquibase's SQLite ADD COLUMN cannot enforce NOT NULL/defaults on existing
+            // tables, so legacy rows can briefly hold NULL until migration 0023 backfills
+            // them. Treat a missing revision as 0 instead of failing the whole read.
+            revision = resultRow.getOrNull(PostTable.revision) ?: 0L,
         )
     }
 }

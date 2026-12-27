@@ -8,7 +8,8 @@ interface IDownloadEndpoint {
     suspend fun download(posts: List<ThreadPostId>)
     fun onDownloadSpeed(): Flow<DownloadSpeed>
     suspend fun getQueueState(): QueueState
-    fun onQueueStateUpdate(): Flow<QueueState>
+    fun onQueueProgress(): Flow<QueueProgress>
+    fun onQueueRanks(): Flow<QueueRanks>
     fun onErrorCountUpdate(): Flow<ErrorCount>
     fun onTasksRunning(): Flow<Boolean>
     suspend fun move(postEntityId: Long, position: MovePosition)

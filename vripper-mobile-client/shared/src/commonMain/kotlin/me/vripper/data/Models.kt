@@ -8,12 +8,25 @@ import me.vripper.proto.ImageChunk as ProtoImageChunk
 import me.vripper.proto.Log as ProtoLog
 import me.vripper.proto.Metadata as ProtoMetadata
 import me.vripper.proto.Post as ProtoPost
+import me.vripper.proto.PostChange as ProtoPostChange
+import me.vripper.proto.PostState as ProtoPostState
 import me.vripper.proto.PostSelection as ProtoPostSelection
+import me.vripper.proto.QueueProgress as ProtoQueueProgress
+import me.vripper.proto.QueueRanks as ProtoQueueRanks
 import me.vripper.proto.QueueState as ProtoQueueState
 import me.vripper.proto.Settings as ProtoSettings
 import me.vripper.proto.SystemSettings as ProtoSystemSettings
+import me.vripper.proto.SubscriptionChange as ProtoSubscriptionChange
+import me.vripper.proto.SubscriptionState as ProtoSubscriptionState
+import me.vripper.proto.SubscriptionStreamEvent as ProtoSubscriptionStreamEvent
 import me.vripper.proto.Task as ProtoTask
+import me.vripper.proto.TaskChange as ProtoTaskChange
+import me.vripper.proto.TaskState as ProtoTaskState
+import me.vripper.proto.TaskStreamEvent as ProtoTaskStreamEvent
 import me.vripper.proto.Thread as ProtoThread
+import me.vripper.proto.ThreadChange as ProtoThreadChange
+import me.vripper.proto.ThreadState as ProtoThreadState
+import me.vripper.proto.ThreadStreamEvent as ProtoThreadStreamEvent
 import me.vripper.proto.ViperSettings as ProtoViperSettings
 
 data class Post(
@@ -36,6 +49,7 @@ data class Post(
     val downloadDirectory: String,
     val author: String,
     val resolvedNames: List<String>,
+    val revision: Long = 0,
 ) {
     val progress: Float
         get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
@@ -52,13 +66,61 @@ data class PostMetadata(
     val resolvedNames: List<String>,
 )
 
-data class QueueState(
+data class PostChange(
+    val revision: Long = 0,
+    val postEntityId: Long = 0,
+    val deleted: Boolean = false,
+    val post: Post? = null,
+)
+
+data class PostState(
+    val revision: Long = 0,
+    val posts: List<Post> = emptyList(),
+)
+
+enum class StateChangeType {
+    UPSERT,
+    DELETED,
+    CLEARED,
+}
+
+data class StateSnapshot<T>(
+    val revision: Long = 0,
+    val items: List<T> = emptyList(),
+)
+
+data class StateChange<T>(
+    val revision: Long = 0,
+    val id: Long = 0,
+    val type: StateChangeType = StateChangeType.UPSERT,
+    val item: T? = null,
+)
+
+sealed interface StateStreamEvent<out T> {
+    data class Snapshot<T>(val snapshot: StateSnapshot<T>) : StateStreamEvent<T>
+    data class Change<T>(val change: StateChange<T>) : StateStreamEvent<T>
+}
+
+data class QueueProgress(
     val running: Int = 0,
     val remaining: Int = 0,
-    val ranks: Map<Long, Long> = emptyMap(),
+)
+
+data class QueueRanks(
+    val postEntityIds: List<Long> = emptyList(),
+) {
+    fun rankOf(postId: Long): Long? {
+        val index = postEntityIds.indexOf(postId)
+        return if (index < 0) null else (index + 1).toLong()
+    }
+}
+
+data class QueueState(
+    val progress: QueueProgress = QueueProgress(),
+    val ranks: QueueRanks = QueueRanks(),
 ) {
     val isEmpty: Boolean
-        get() = running == 0 && remaining == 0
+        get() = progress.running == 0 && progress.remaining == 0
 }
 
 data class Image(
@@ -233,12 +295,73 @@ fun ProtoPost.toDomain(): Post = Post(
     downloadDirectory = downloadDirectory,
     author = author,
     resolvedNames = resolvedNames,
+    revision = revision,
 )
 
-fun ProtoQueueState.toDomain(): QueueState = QueueState(
+fun ProtoPostChange.toDomain(): PostChange = PostChange(
+    revision = revision,
+    postEntityId = postEntityId,
+    deleted = deleted,
+    post = post?.toDomain(),
+)
+
+fun ProtoPostState.toDomain(): PostState = PostState(
+    revision = revision,
+    posts = posts.map { it.toDomain() },
+)
+
+private fun me.vripper.proto.StateChangeType.toDomain(): StateChangeType = when (this) {
+    me.vripper.proto.StateChangeType.UPSERT -> StateChangeType.UPSERT
+    me.vripper.proto.StateChangeType.DELETED -> StateChangeType.DELETED
+    me.vripper.proto.StateChangeType.CLEARED -> StateChangeType.CLEARED
+}
+
+fun ProtoThreadState.toDomain(): StateSnapshot<ForumThread> =
+    StateSnapshot(revision = revision, items = threads.map { it.toDomain() })
+
+fun ProtoThreadChange.toDomain(): StateChange<ForumThread> =
+    StateChange(revision = revision, id = id, type = type.toDomain(), item = thread?.toDomain())
+
+fun ProtoThreadStreamEvent.toDomain(): StateStreamEvent<ForumThread> {
+    snapshot?.let { return StateStreamEvent.Snapshot(it.toDomain()) }
+    change?.let { return StateStreamEvent.Change(it.toDomain()) }
+    error("Empty thread stream event")
+}
+
+fun ProtoSubscriptionState.toDomain(): StateSnapshot<ForumThread> =
+    StateSnapshot(revision = revision, items = subscriptions.map { it.toDomain() })
+
+fun ProtoSubscriptionChange.toDomain(): StateChange<ForumThread> =
+    StateChange(revision = revision, id = id, type = type.toDomain(), item = subscription?.toDomain())
+
+fun ProtoSubscriptionStreamEvent.toDomain(): StateStreamEvent<ForumThread> {
+    snapshot?.let { return StateStreamEvent.Snapshot(it.toDomain()) }
+    change?.let { return StateStreamEvent.Change(it.toDomain()) }
+    error("Empty subscription stream event")
+}
+
+fun ProtoTaskState.toDomain(): StateSnapshot<DownloadTask> =
+    StateSnapshot(revision = revision, items = tasks.map { it.toDomain() })
+
+fun ProtoTaskChange.toDomain(): StateChange<DownloadTask> =
+    StateChange(revision = revision, id = id, type = type.toDomain(), item = task?.toDomain())
+
+fun ProtoTaskStreamEvent.toDomain(): StateStreamEvent<DownloadTask> {
+    snapshot?.let { return StateStreamEvent.Snapshot(it.toDomain()) }
+    change?.let { return StateStreamEvent.Change(it.toDomain()) }
+    error("Empty task stream event")
+}
+
+fun ProtoQueueProgress.toDomain(): QueueProgress = QueueProgress(
     running = running,
     remaining = remaining,
-    ranks = rank.associate { it.postEntityId to it.rank },
+)
+
+fun ProtoQueueRanks.toDomain(): QueueRanks = QueueRanks(postEntityIds = postEntityIds)
+
+fun ProtoQueueState.toDomain(): QueueState = QueueState(
+    progress = progress?.toDomain() ?: QueueProgress(),
+    ranks = ranks?.toDomain() ?: QueueRanks(),
 )
 
 fun ProtoMetadata.toDomain(): PostMetadata = PostMetadata(

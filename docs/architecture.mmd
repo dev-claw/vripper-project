@@ -11,7 +11,7 @@ flowchart TB
     TaskService["TaskService<br/>template-method task runner<br/>register → RUNNING → complete"]
     TaskFactory["TaskFactory<br/>explicit task construction"]
     Tasks["ITask implementations<br/>stateless · return immutable TaskResult<br/>scan · rename · metadata · subscriptions"]
-    TaskEvents["Task events<br/>TaskCreate / TaskUpdate / Clear / Dismiss"]
+    TaskEvents["Task state events<br/>TaskChangeEvent UPSERT / DELETED / CLEARED<br/>StateStream revision"]
     PostLock["PostMutationLock<br/>shared keyed reentrant lock<br/>PostActionService + RenameTask"]
 
     subgraph DownloadPipeline["Download pipeline"]
@@ -36,8 +36,8 @@ flowchart TB
         Cleaner["PostArtifactCleaner"]
         Metadata["MetadataStore"]
         Actions["PostActionStore"]
-        Threads["ThreadStore"]
-        Subs["SubscriptionStore"]
+        Threads["ThreadStore<br/>StateStream"]
+        Subs["SubscriptionStore<br/>StateStream"]
         DbExec["DatabaseExecutor<br/>transactions · async queries · metrics"]
         DB[("SQLite")]
     end
@@ -71,6 +71,9 @@ flowchart TB
     Endpoint --> TaskFactory
     TaskFactory --> TaskService
     TaskFactory --> Tasks
+    Endpoint -->|state streams| TaskService
+    Endpoint -->|state streams| Threads
+    Endpoint -->|state streams| Subs
     Endpoint --> PostActions
     Endpoint --> Cache
     TaskService -->|template lifecycle| Tasks
@@ -132,10 +135,10 @@ flowchart TB
     Creation --> EventBus
     Deletion --> EventBus
     Metadata --> EventBus
-    Threads --> EventBus
-    Subs --> EventBus
+    Threads -->|thread state changes| EventBus
+    Subs -->|subscription state changes| EventBus
     PostActions -->|PostActionUpdateEvent| EventBus
-    TaskService -->|task lifecycle events| EventBus
+    TaskService -->|task state changes| EventBus
     EventBus -->|typed subscribe&lt;T&gt; flows| GUI
     EventBus -->|typed subscribe&lt;T&gt; flows| WEB
 

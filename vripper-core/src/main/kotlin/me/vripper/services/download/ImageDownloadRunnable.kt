@@ -127,7 +127,7 @@ internal class ImageDownloadRunnable(
         fun launchCoroutine(block: suspend CoroutineScope.() -> Unit): Job {
             val scope = coroutineScope
                 ?: throw IllegalStateException("Download context has not been initialized")
-            return scope.launch(block = block).also { job -> jobs.add(job) }
+            return scope.launch(start = CoroutineStart.UNDISPATCHED, block = block).also { job -> jobs.add(job) }
         }
 
         /** Report the detected image size (header or embedded payload). */

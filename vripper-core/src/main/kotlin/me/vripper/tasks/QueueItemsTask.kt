@@ -70,11 +70,6 @@ internal class QueueItemsTask(
                         }
 
                         when {
-                            threadItem == null -> {
-                                log.error("Failed to load $link")
-                                failed.add(postId to "Failed to load $link")
-                            }
-
                             threadItem.error.isNotBlank() -> {
                                 log.error("Error loading $link: ${threadItem.error}")
                                 failed.add(postId to "Error loading $link: ${threadItem.error}")

@@ -38,14 +38,16 @@ message DownloadSpeed {
 message VGUser {
   string user = 1;
 }
-message Rank {
-  int64 postEntityId = 1;
-  int64 rank = 2;
-}
-message QueueState {
+message QueueProgress {
   int32 running = 1;
   int32 remaining = 2;
-  repeated Rank rank = 3;
+}
+message QueueRanks {
+  repeated int64 postEntityIds = 1;
+}
+message QueueState {
+  QueueProgress progress = 1;
+  QueueRanks ranks = 2;
 }
 message ErrorCount {
   int32 count = 1;
@@ -199,13 +201,64 @@ message ImageChunk {
   bool isLast = 5;
 }
 
+enum StateChangeType {
+  UPSERT = 0;
+  DELETED = 1;
+  CLEARED = 2;
+}
+message ThreadChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Thread thread = 4;
+}
+message ThreadState {
+  int64 revision = 1;
+  repeated Thread threads = 2;
+}
+message ThreadStreamEvent {
+  oneof event {
+    ThreadState snapshot = 1;
+    ThreadChange change = 2;
+  }
+}
+message SubscriptionChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Thread subscription = 4;
+}
+message SubscriptionState {
+  int64 revision = 1;
+  repeated Thread subscriptions = 2;
+}
+message SubscriptionStreamEvent {
+  oneof event {
+    SubscriptionState snapshot = 1;
+    SubscriptionChange change = 2;
+  }
+}
+message TaskChange {
+  int64 revision = 1;
+  int64 id = 2;
+  StateChangeType type = 3;
+  Task task = 4;
+}
+message TaskState {
+  int64 revision = 1;
+  repeated Task tasks = 2;
+}
+message TaskStreamEvent {
+  oneof event {
+    TaskState snapshot = 1;
+    TaskChange change = 2;
+  }
+}
+
 service EndpointService {
   rpc scanLinks (Links) returns (EmptyResponse) {}
-  rpc onNewPosts (EmptyRequest) returns (stream Post) {}
-  rpc onUpdatePosts (EmptyRequest) returns (stream Post) {}
-  rpc onDeletePosts (EmptyRequest) returns (stream Id) {}
-  rpc onDeletePostBatches (EmptyRequest) returns (stream PostIdList) {}
-  rpc findAllPosts (EmptyRequest) returns (Posts) {}
+  rpc onPostChanges (EmptyRequest) returns (stream PostChange) {}
+  rpc getPostState (EmptyRequest) returns (PostState) {}
   rpc restartAll (IdList) returns (EmptyResponse) {}
   rpc stopAll (IdList) returns (EmptyResponse) {}
   rpc findPost (Id) returns (Post) {}
@@ -215,18 +268,16 @@ service EndpointService {
   rpc onUpdateImages (EmptyRequest) returns (stream Image) {}
   rpc onDownloadSpeed (EmptyRequest) returns (stream DownloadSpeed) {}
   rpc onVGUserUpdate (EmptyRequest) returns (stream VGUser) {}
-  rpc onQueueStateUpdate (EmptyRequest) returns (stream QueueState) {}
+  rpc onQueueProgress (EmptyRequest) returns (stream QueueProgress) {}
+  rpc onQueueRanks (EmptyRequest) returns (stream QueueRanks) {}
   rpc getQueueState (EmptyRequest) returns (QueueState) {}
   rpc onErrorCountUpdate (EmptyRequest) returns (stream ErrorCount) {}
   rpc onTasksRunning (EmptyRequest) returns (stream TasksRunning) {}
-  rpc findAllTasks (EmptyRequest) returns (Tasks) {}
+  rpc getTaskState (EmptyRequest) returns (TaskState) {}
+  rpc onTaskChanges (EmptyRequest) returns (stream TaskStreamEvent) {}
   rpc findTasksByPostId (Id) returns (Tasks) {}
-  rpc onNewTask (EmptyRequest) returns (stream Task) {}
-  rpc onUpdateTask (EmptyRequest) returns (stream Task) {}
   rpc dismissTask (Id) returns (EmptyResponse) {}
-  rpc onDismissTask (EmptyRequest) returns (stream Id) {}
   rpc clearTasks (EmptyRequest) returns (EmptyResponse) {}
-  rpc onClearTasks (EmptyRequest) returns (stream EmptyResponse) {}
   rpc onUpdateMetadata (EmptyRequest) returns (stream Metadata) {}
   rpc remove (IdList) returns (EmptyResponse) {}
   rpc clearCompleted (EmptyRequest) returns (IdList) {}
@@ -242,19 +293,13 @@ service EndpointService {
   rpc updateCustomFields (CustomFieldsUpdate) returns (EmptyResponse) {}
   rpc onStopped (EmptyRequest) returns (stream Id) {}
   rpc onNewLog (EmptyRequest) returns (stream Log) {}
-  rpc onNewThread (EmptyRequest) returns (stream Thread) {}
-  rpc onUpdateThread (EmptyRequest) returns (stream Thread) {}
-  rpc onDeleteThread (EmptyRequest) returns (stream Id) {}
-  rpc onClearThreads (EmptyRequest) returns (stream EmptyResponse) {}
+  rpc onThreadChanges (EmptyRequest) returns (stream ThreadStreamEvent) {}
+  rpc getThreadState (EmptyRequest) returns (ThreadState) {}
   rpc onThreadNewPosts (EmptyRequest) returns (stream ThreadNewPosts) {}
-  rpc findAllThreads (EmptyRequest) returns (Threads) {}
   rpc threadRemove (IdList) returns (EmptyResponse) {}
   rpc threadClear (EmptyRequest) returns (EmptyResponse) {}
-  rpc onNewSubscription (EmptyRequest) returns (stream Thread) {}
-  rpc onUpdateSubscription (EmptyRequest) returns (stream Thread) {}
-  rpc onDeleteSubscription (EmptyRequest) returns (stream Id) {}
-  rpc onClearSubscriptions (EmptyRequest) returns (stream EmptyResponse) {}
-  rpc findAllSubscriptions (EmptyRequest) returns (Threads) {}
+  rpc onSubscriptionChanges (EmptyRequest) returns (stream SubscriptionStreamEvent) {}
+  rpc getSubscriptionState (EmptyRequest) returns (SubscriptionState) {}
   rpc subscriptionRemove (IdList) returns (EmptyResponse) {}
   rpc subscriptionClear (EmptyRequest) returns (EmptyResponse) {}
   rpc refreshSubscriptions (EmptyRequest) returns (EmptyResponse) {}

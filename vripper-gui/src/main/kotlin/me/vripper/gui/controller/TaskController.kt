@@ -13,12 +13,13 @@ import kotlinx.coroutines.launch
 import me.vripper.entities.TaskEntity
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.TaskModel
-import me.vripper.gui.utils.AppEndpointManager
 import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
 import me.vripper.gui.utils.GuiErrorReporter
+import me.vripper.model.StateChangeType
+import me.vripper.model.StateStreamEvent
 import me.vripper.tasks.TaskStatus
 import me.vripper.gui.fx.Controller
 
@@ -43,61 +44,24 @@ class TaskController : Controller() {
         }
         .stateIn(taskScope, SharingStarted.Eagerly, null)
 
-    val newTask = ChannelFlowBuilder.build(
-        { localAppEndpointService.onNewTask().map(::mapper) },
-        { remoteAppEndpointService.onNewTask().map(::mapper) },
-    )
-
-    val updateTask = ChannelFlowBuilder.build(
-        { localAppEndpointService.onUpdateTask().map(::mapper) },
-        { remoteAppEndpointService.onUpdateTask().map(::mapper) },
-    )
-
-    val clearTasks = ChannelFlowBuilder.build(
-        localAppEndpointService::onClearTasks,
-        remoteAppEndpointService::onClearTasks,
-    )
-
-    val dismissTask = ChannelFlowBuilder.build(
-        localAppEndpointService::onDismissTask,
-        remoteAppEndpointService::onDismissTask,
+    private val taskChanges = ChannelFlowBuilder.build(
+        localAppEndpointService::onTaskChanges,
+        remoteAppEndpointService::onTaskChanges,
+        "task-state",
     )
 
     init {
         taskScope.launch {
-            newTask.collect { upsert(it) }
-        }
-        taskScope.launch {
-            updateTask.collect { upsert(it) }
-        }
-        taskScope.launch {
-            clearTasks.collect { taskMap.value = emptyMap() }
-        }
-        taskScope.launch {
-            dismissTask.collect { taskId ->
-                taskMap.update { current -> current - taskId }
-            }
+            taskChanges.collect(::applyStateEvent)
         }
         taskScope.launch {
             GuiEventBus.events.collect { event ->
                 when (event) {
-                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> refresh()
                     GuiEventBus.ChangingSession, is GuiEventBus.RemoteError -> taskMap.value = emptyMap()
                     else -> {}
                 }
             }
         }
-        if (AppEndpointManager.currentAppState() == GuiEventBus.LocalSession ||
-            AppEndpointManager.currentAppState() == GuiEventBus.RemoteSession
-        ) {
-            taskScope.launch { refresh() }
-        }
-    }
-
-    suspend fun findAll(): List<TaskModel> {
-        return GuiErrorReporter.call("tasks.findAll") {
-            currentAppEndpointService().findAllTasks().map(::mapper)
-        }.getOrDefault(emptyList())
     }
 
     suspend fun dismiss(taskId: Long) {
@@ -108,12 +72,24 @@ class TaskController : Controller() {
         GuiErrorReporter.call("tasks.clear") { currentAppEndpointService().clearTasks() }
     }
 
-    private suspend fun refresh() {
-        taskMap.value = findAll().associateBy { it.id }
-    }
+    private fun applyStateEvent(event: StateStreamEvent<TaskEntity>) {
+        when (event) {
+            is StateStreamEvent.Snapshot -> {
+                taskMap.value = event.snapshot.items.associate { it.id to mapper(it) }
+            }
 
-    private fun upsert(task: TaskModel) {
-        taskMap.update { current -> current + (task.id to task) }
+            is StateStreamEvent.Change -> {
+                val change = event.change
+                when (change.type) {
+                    StateChangeType.UPSERT -> change.item?.let { task ->
+                        taskMap.update { current -> current + (task.id to mapper(task)) }
+                    }
+
+                    StateChangeType.DELETED -> taskMap.update { current -> current - change.id }
+                    StateChangeType.CLEARED -> taskMap.value = emptyMap()
+                }
+            }
+        }
     }
 
     private fun mapper(task: TaskEntity): TaskModel {

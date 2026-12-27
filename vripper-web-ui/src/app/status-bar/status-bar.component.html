@@ -19,9 +19,9 @@
     <span>{{ speedText() }}</span>
     @if (!handsetPortrait()) {
       <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
-      <span>Downloading: {{ queueState().running }}</span>
+      <span>Downloading: {{ queueProgress().running }}</span>
       <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
-      <span>Pending: {{ queueState().remaining }}</span>
+      <span>Pending: {{ queueProgress().remaining }}</span>
       <mat-divider [vertical]="true" style="height: 20px"></mat-divider>
       <span style="padding-right: 10px">Error: {{ errorCount().count }}</span>
     }

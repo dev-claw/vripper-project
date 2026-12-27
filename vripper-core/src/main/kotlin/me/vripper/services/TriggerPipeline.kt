@@ -145,7 +145,7 @@ internal class TriggerPipeline(
     private fun resolveArtifact(
         postEntityId: Long,
         post: PostEntity,
-        action: PostActionEntity? = null,
+        action: PostActionEntity?,
     ): Path {
         val triggerArtifact = action?.artifactPath
             ?.takeIf { it.isNotBlank() }

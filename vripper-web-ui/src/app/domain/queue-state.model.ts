@@ -1,12 +1,8 @@
-export interface QueueRank {
-  postEntityId: number;
-  rank: number;
+export interface QueueProgress {
+  running: number;
+  remaining: number;
 }
 
-export class QueueState {
-  constructor(
-    public running: number,
-    public remaining: number,
-    public rank: QueueRank[] = []
-  ) {}
+export interface QueueRanks {
+  postEntityIds: number[];
 }
