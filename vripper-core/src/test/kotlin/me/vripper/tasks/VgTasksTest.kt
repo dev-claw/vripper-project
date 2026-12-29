@@ -725,7 +725,7 @@ class VgTasksTest {
     @Test
     fun `rename task works with the shared default mutation lock`() = runBlocking {
         val post = app.base.savePost(vgPostId = 4, folderName = "old")
-        val task = RenameTask(post.id, "fresh", app.data)
+        val task = RenameTask(post.id, "fresh", app.data, app.downloadService)
 
         val result = task.run()
 

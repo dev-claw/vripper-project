@@ -99,7 +99,7 @@ internal class TaskFactory(
         )
 
     fun rename(postEntityId: Long, newName: String): RenameTask =
-        RenameTask(postEntityId, newName, dataAccessService, postMutationLock)
+        RenameTask(postEntityId, newName, dataAccessService, downloadService, postMutationLock)
 
     fun postAction(postEntityId: Long, postActionService: PostActionService): PostActionTask =
         PostActionTask(postEntityId, dataAccessService, postActionService)

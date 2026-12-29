@@ -22,6 +22,7 @@ import me.vripper.services.RetryPolicyService
 import me.vripper.services.VGAuthService
 import me.vripper.services.SettingsService
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.PathUtils
 import me.vripper.utilities.downloadRunner
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -63,6 +64,9 @@ private class PostEntry(
     var deferredImageCount: Int,
 ) {
     var post: PostEntity? = null
+
+    /** Folder chosen by a rename that ran while the post was still being loaded. */
+    var renamedFolder: String? = null
     val images: LinkedHashMap<Long, ImageState> = LinkedHashMap()
     var pendingImageCount: Int = 0
     var runningImageCount: Int = 0
@@ -90,6 +94,9 @@ internal class DownloadTask(
 ) {
     private var state: TaskState = TaskState.RUNNING
     private var runnable: ImageDownloadRunnable? = null
+
+    /** Folder the post was renamed to after this task took its snapshot, if any. */
+    internal var renamedFolder: String? = null
 
     internal val isRunning: Boolean get() = state == TaskState.RUNNING
     internal val isStopping: Boolean get() = state == TaskState.STOPPING
@@ -393,6 +400,23 @@ internal class DownloadCoordinator(
 
     fun move(postEntityId: Long, position: MovePosition) {
         call { moveInternal(postEntityId, position) }
+    }
+
+    /**
+     * Runs [applyRename] (files and database) on the coordinator thread, then switches the
+     * post's in-memory copy to [folderName]. No image can complete in between, so every
+     * finished image is moved either by [applyRename] or by [moveToRenamedFolder].
+     */
+    fun rename(postEntityId: Long, folderName: String, applyRename: () -> Unit) {
+        call {
+            applyRename()
+            listOfNotNull(entryByPostId[postEntityId], pendingStop?.stoppedEntries?.get(postEntityId))
+                .forEach { entry ->
+                    entry.post = entry.post?.copy(folderName = folderName)
+                    if (entry.phase == PostPhase.LOADING) entry.renamedFolder = folderName
+                }
+            activeTasks.values.filter { it.post.id == postEntityId }.forEach { it.renamedFolder = folderName }
+        }
     }
 
     fun getQueueState(): QueueState {
@@ -934,7 +958,8 @@ internal class DownloadCoordinator(
         deferredImages -= entry.deferredImageCount
         entry.deferredImageCount = 0
         entry.phase = PostPhase.READY
-        entry.post = post
+        entry.post = entry.renamedFolder?.let { post.copy(folderName = it) } ?: post
+        entry.renamedFolder = null
         entry.images.clear()
         readyImages.forEach { image -> entry.images[image.id] = ImageState(image) }
         entry.pendingImageCount = readyImages.size
@@ -1201,6 +1226,7 @@ internal class DownloadCoordinator(
             return
         }
         activeTasks.remove(task.image.id)
+        moveToRenamedFolder(task, finalImage)
         if (active.isStopping) {
             handleStoppedWorkerFinished(active, finalImage)
             return
@@ -1253,6 +1279,17 @@ internal class DownloadCoordinator(
         scheduleDownloadsInternal()
         requestMaterializationInternal()
         reportQueueProgressInternal()
+    }
+
+    /** The worker saved into the folder from its snapshot; follow a rename that happened since. */
+    private fun moveToRenamedFolder(task: DownloadTask, image: ImageEntity) {
+        val folderName = task.renamedFolder ?: return
+        if (image.status != Status.FINISHED) return
+        try {
+            PathUtils.rename(listOf(image), task.post.downloadDirectory, task.post.folderName, folderName)
+        } catch (e: Exception) {
+            log.error("Failed to move image {} to renamed folder {}", image.filename, folderName, e)
+        }
     }
 
     /**

@@ -120,6 +120,11 @@ internal class DownloadService(
         coordinator.move(postEntityId, position)
     }
 
+    /** Renames a post's folder without racing its running downloads. */
+    fun rename(postEntityId: Long, folderName: String, applyRename: () -> Unit) {
+        coordinator.rename(postEntityId, folderName, applyRename)
+    }
+
     fun getQueueState(): QueueState {
         return coordinator.getQueueState()
     }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
@@ -19,6 +20,8 @@ import me.vripper.host.HostRegistry
 import me.vripper.host.ImageMimeType
 import me.vripper.model.ConnectionSettings
 import me.vripper.model.QueueState
+import me.vripper.tasks.RenameTask
+import me.vripper.tasks.TaskStatus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -204,6 +207,42 @@ class DownloadPipelineIntegrationTest {
         assertEquals(1, maxActive.get())
         val filenames = fixture.dataAccessService.findImagesByPostEntityId(post.id).map { it.filename }.toSet()
         assertEquals(setOf("image-0.jpg", "image-1.jpg"), filenames)
+    }
+
+    @Test
+    fun `renaming a downloading post keeps all its images in the new folder`() {
+        val secondStarted = CountDownLatch(1)
+        val renamed = CountDownLatch(1)
+        val host = FakeHost { context, invocation ->
+            if (invocation == 2) {
+                secondStarted.countDown()
+                check(renamed.await(10, TimeUnit.SECONDS))
+            }
+            writeSuccessfulImage(context)
+        }
+        val fixture = fixtureWithHost(host)
+        fixture.settingsService.settings = fixture.settingsService.settings.copy(
+            connectionSettings = ConnectionSettings(maxConcurrentPerHost = 1),
+        )
+        val post = fixture.savePost(vgPostId = 4, host = 1, imageCount = 3)
+
+        fixture.downloadService.init()
+        fixture.downloadService.restartAll(listOf(post))
+        assertTrue(secondStarted.await(10, TimeUnit.SECONDS))
+        val result = runBlocking {
+            RenameTask(post.id, "renamed", fixture.dataAccessService, fixture.downloadService).run()
+        }
+        renamed.countDown()
+
+        assertEquals(TaskStatus.SUCCESS, result.status)
+        val finished = awaitPost(fixture, post.id) { it.status == Status.FINISHED && it.done == 3 }
+        val downloads = fixture.workDir.resolve("downloads")
+        assertEquals(
+            setOf("image-0.JPG", "image-1.JPG", "image-2.JPG"),
+            downloads.resolve("renamed").toFile().list().orEmpty().toSet(),
+        )
+        assertEquals("renamed", finished.folderName)
+        assertTrue(Files.notExists(downloads.resolve(post.folderName)))
     }
 
     @Test
