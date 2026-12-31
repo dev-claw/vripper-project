@@ -469,7 +469,7 @@ class PostsTabController : Controller() {
         planPostUpdateOperations(updates).forEach { operation ->
             when (operation) {
                 is PostUpdateOperation.Remove -> removePostsByIds(operation.ids)
-                is PostUpdateOperation.Upsert -> operation.posts.forEach(::upsertPostModel)
+                is PostUpdateOperation.Upsert -> upsertPostModels(operation.posts)
             }
         }
         if (updates.any { it.snapshot }) {
@@ -479,15 +479,23 @@ class PostsTabController : Controller() {
         requestSort()
     }
 
-    private fun upsertPostModel(post: Post) {
+    private fun upsertPostModels(posts: List<Post>) {
+        // Every change to the list makes the views go through all of it, so add new posts together.
+        val added = posts.mapNotNull(::upsertPostModel)
+        if (added.isNotEmpty()) {
+            items.items.addAll(added)
+        }
+    }
+
+    /** Updates the model of [post], or returns a new one that still has to be added to the list. */
+    private fun upsertPostModel(post: Post): PostModel? {
         val existing = postsById[post.id]
         if (existing == null) {
             val model = postController.toModel(post).also {
                 it.order = postController.queueRanks.value.rankOf(post.id) ?: -1L
             }
             postsById[post.id] = model
-            items.items.add(model)
-            return
+            return model
         }
         existing.vgPostId = post.postId
         existing.vgThreadId = post.threadId
@@ -501,6 +509,7 @@ class PostsTabController : Controller() {
         existing.progress = postController.progress(post.total, post.done)
         existing.path = post.getDownloadFolder()
         existing.folderName = post.folderName
+        return null
     }
 
     private fun updateQueueRanks(ranks: QueueRanks) {
