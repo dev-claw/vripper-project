@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -201,4 +203,19 @@ class PathUtilsTest {
         index = 0,
         filename = filename,
     )
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `saved paths follow the portable app to another drive letter`() {
+        val before = Path.of("D:\\VRipper")
+        val after = Path.of("H:\\VRipper")
+        fun afterMove(path: String) = PathUtils.fromSavedPath(PathUtils.toSavedPath(path, before), after)
+
+        assertEquals("H:\\VRipper\\vripper\\downloads", afterMove("D:\\VRipper\\vripper\\downloads"))
+        assertEquals("H:\\Downloads\\Forum", afterMove("D:\\Downloads\\Forum"))
+        assertEquals("H:\\", afterMove("D:\\"))
+        assertEquals("E:\\Downloads", afterMove("E:\\Downloads"))
+        assertEquals("\\\\server\\share\\Downloads", afterMove("\\\\server\\share\\Downloads"))
+        assertEquals("D:\\Downloads", PathUtils.toSavedPath("D:\\Downloads", null))
+    }
 }

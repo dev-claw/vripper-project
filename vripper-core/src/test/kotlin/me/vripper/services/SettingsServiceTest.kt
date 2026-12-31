@@ -130,30 +130,6 @@ class SettingsServiceTest {
     }
 
     @Test
-    fun `folders inside the portable app follow it to another location`() {
-        val before = Files.createDirectories(tempDir.resolve("before"))
-        val after = Files.createDirectories(tempDir.resolve("after"))
-        val elsewhere = Files.createDirectories(tempDir.resolve("elsewhere"))
-        listOf(before, after).forEach { Files.createDirectories(it.resolve("vripper/downloads")) }
-        val service = SettingsService(EventBus, before, before)
-        service.init()
-        service.newSettings(
-            Settings(
-                downloadSettings = DownloadSettings(downloadPath = before.resolve("vripper/downloads").toString()),
-                systemSettings = SystemSettings(tempPath = elsewhere.toString()),
-            )
-        )
-        assertEquals(before.resolve("vripper/downloads").toString(), service.settings.downloadSettings.downloadPath)
-
-        Files.copy(before.resolve("config.json"), after.resolve("config.json"))
-        val moved = SettingsService(EventBus, after, after)
-        moved.init()
-
-        assertEquals(after.resolve("vripper/downloads").toString(), moved.settings.downloadSettings.downloadPath)
-        assertEquals(elsewhere.toString(), moved.settings.systemSettings.tempPath)
-    }
-
-    @Test
     fun `newSettings hashes changed passwords without rehashing and clears credentials when disabled`() {
         val service = SettingsService(EventBus, tempDir)
         val received = CopyOnWriteArrayList<Settings>()
@@ -201,6 +177,30 @@ class SettingsServiceTest {
         } finally {
             collector.cancel()
         }
+    }
+
+    @Test
+    fun `folders inside the portable app follow it to another location`() {
+        val before = Files.createDirectories(tempDir.resolve("before"))
+        val after = Files.createDirectories(tempDir.resolve("after"))
+        val elsewhere = Files.createDirectories(tempDir.resolve("elsewhere"))
+        listOf(before, after).forEach { Files.createDirectories(it.resolve("vripper/downloads")) }
+        val service = SettingsService(EventBus, before, before)
+        service.init()
+        service.newSettings(
+            Settings(
+                downloadSettings = DownloadSettings(downloadPath = before.resolve("vripper/downloads").toString()),
+                systemSettings = SystemSettings(tempPath = elsewhere.toString()),
+            )
+        )
+        assertEquals(before.resolve("vripper/downloads").toString(), service.settings.downloadSettings.downloadPath)
+
+        Files.copy(before.resolve("config.json"), after.resolve("config.json"))
+        val moved = SettingsService(EventBus, after, after)
+        moved.init()
+
+        assertEquals(after.resolve("vripper/downloads").toString(), moved.settings.downloadSettings.downloadPath)
+        assertEquals(elsewhere.toString(), moved.settings.systemSettings.tempPath)
     }
 
     @Test
