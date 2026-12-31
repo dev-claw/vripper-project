@@ -9,7 +9,9 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlin.io.path.Path
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.pathString
 
 
 internal object PathUtils {
@@ -25,6 +27,24 @@ internal object PathUtils {
     }
     private const val MAX_COMPONENT_BYTES = 240
 
+
+    /**
+     * How [path] is saved: relative when it is inside [portableDir], so it still works when the
+     * portable app is opened from another drive letter or folder. Other paths are kept as they are.
+     */
+    fun toSavedPath(path: String, portableDir: Path? = ApplicationProperties.PORTABLE_DIR): String {
+        portableDir ?: return path
+        val absolute = runCatching { portableDir.resolve(path).normalize() }.getOrNull() ?: return path
+        if (!absolute.startsWith(portableDir)) return path
+        return portableDir.relativize(absolute).invariantSeparatorsPathString.ifEmpty { "." }
+    }
+
+    /** The full path for a path saved by [toSavedPath]. */
+    fun fromSavedPath(path: String, portableDir: Path? = ApplicationProperties.PORTABLE_DIR): String {
+        portableDir ?: return path
+        val saved = runCatching { Path.of(path) }.getOrNull() ?: return path
+        return if (saved.root == null) portableDir.resolve(saved).normalize().pathString else path
+    }
 
     fun calculateDownloadPath(
         forum: String, prefixId: String, threadTitle: String, settings: Settings

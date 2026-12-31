@@ -1,5 +1,6 @@
 package me.vripper.data.repositories
 
+import me.vripper.data.repositories.impl.PostRepositoryImpl
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.services.FullServiceTestFixture
@@ -153,6 +154,37 @@ class PostRepositoryIntegrationTest {
         assertNull(DatabaseManager.readTransaction { repository.findById(second.id) })
         DatabaseManager.writeTransaction { repository.deleteAll(emptyList()) }
         assertEquals(0, DatabaseManager.readTransaction { repository.findAll() }.size)
+    }
+
+    @Test
+    fun `posts inside the portable app follow it to another location`() {
+        val before = fixture.workDir.resolve("before")
+        val after = fixture.workDir.resolve("after")
+        val elsewhere = fixture.workDir.resolve("elsewhere").toString()
+        val original = PostRepositoryImpl(before)
+        val moved = PostRepositoryImpl(after)
+        fun folderAfterMove(id: Long) =
+            DatabaseManager.readTransaction { moved.findById(id) }!!.downloadDirectory
+
+        val inside = before.resolve("downloads/forum").toString()
+        val saved = DatabaseManager.writeTransaction {
+            original.save(
+                listOf(
+                    post(vgPostId = 11, postTitle = "Inside").copy(downloadDirectory = inside),
+                    post(vgPostId = 22, postTitle = "Elsewhere").copy(downloadDirectory = elsewhere),
+                )
+            )
+        }
+        assertEquals(listOf(inside, elsewhere), saved.map { it.downloadDirectory })
+        val expected = after.resolve("downloads/forum").toString()
+        assertEquals(expected, folderAfterMove(saved[0].id))
+        assertEquals(elsewhere, folderAfterMove(saved[1].id))
+
+        DatabaseManager.writeTransaction { original.update(saved[0]) }
+        assertEquals(expected, folderAfterMove(saved[0].id))
+        DatabaseManager.writeTransaction { original.update(saved) }
+        assertEquals(expected, folderAfterMove(saved[0].id))
+        assertEquals(elsewhere, folderAfterMove(saved[1].id))
     }
 
     private fun post(vgPostId: Long, postTitle: String) = PostEntity(
