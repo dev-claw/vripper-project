@@ -1,0 +1,1742 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Change session dialog UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button, input {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Backdrop app + modal dialog */
+        .desk-board {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: .32;
+            pointer-events: none;
+        }
+
+        .fake-app-bar {
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .fake-pill {
+            height: 9px;
+            width: 92px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+
+        .fake-pill.short {
+            width: 52px;
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 210px;
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+            align-content: start;
+            border-right: 1px solid var(--border-soft);
+            background: var(--sidebar);
+        }
+
+        .fake-side i {
+            display: block;
+            height: 26px;
+            border-radius: 6px;
+            background: var(--border-soft);
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .fake-main .row {
+            height: 58px;
+            border-radius: 8px;
+            background: var(--border-soft);
+            margin-bottom: 10px;
+        }
+
+        .fake-main .row.short {
+            width: 42%;
+        }
+
+        .os-window {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 2;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-2);
+            border-color: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.primary[disabled] {
+            background: var(--panel-2);
+            border-color: var(--border);
+            color: var(--muted);
+            cursor: default;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction (SessionFragment modal)
+           ============================================================ */
+        .cur-session {
+            width: 470px;
+            height: 348px;
+        }
+
+        .cur-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 5px;
+            background: var(--window);
+        }
+
+        .cur-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 11px 13px 12px;
+        }
+
+        .cur-card-title {
+            margin: 0 0 9px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .cur-row {
+            display: grid;
+            grid-template-columns: 72px minmax(0, 1fr);
+            align-items: center;
+            gap: 8px;
+            margin-top: 7px;
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-radio-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 5px 0;
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-radio {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            border: 1.5px solid var(--border);
+            display: grid;
+            place-items: center;
+        }
+
+        .cur-radio.selected {
+            border-color: var(--accent);
+        }
+
+        .cur-radio.selected::after {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .cur-input,
+        .cur-spinner {
+            height: 28px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel-2);
+            color: var(--muted);
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+        }
+
+        .cur-input.disabled {
+            opacity: .62;
+        }
+
+        .cur-spinner {
+            justify-content: space-between;
+            padding-right: 5px;
+        }
+
+        .cur-spin {
+            display: flex;
+            flex-direction: column;
+            font-size: 8px;
+            line-height: 8px;
+            color: var(--muted);
+        }
+
+        .cur-actions {
+            display: flex;
+            justify-content: flex-end;
+            padding: 5px;
+        }
+
+        .cur-btn {
+            display: inline-grid;
+            place-items: center;
+            min-width: 62px;
+            height: 28px;
+            padding: 0 12px;
+            border-radius: 5px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* ============================================================
+           PROPOSED — Change session dialog
+           ============================================================ */
+        .pro-session {
+            width: 640px;
+            height: 620px;
+        }
+
+        .pro-hero {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 18px 22px 16px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .hero-icon {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        .hero-icon .ico {
+            width: 20px;
+            height: 20px;
+        }
+
+        .hero-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .hero-copy h1 {
+            margin: 0;
+            font-size: 17px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .hero-copy p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.4;
+        }
+
+        .pro-body {
+            flex: 1;
+            min-height: 0;
+            padding: 14px 20px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--window);
+            overflow: hidden;
+        }
+
+        .session-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 13px 14px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-head {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -.005em;
+        }
+
+        .card-sub {
+            margin: 0;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .source-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .source-card {
+            appearance: none;
+            width: 100%;
+            min-width: 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 10px 11px;
+            text-align: left;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            cursor: pointer;
+            transition: border-color .14s ease, background .14s ease;
+        }
+
+        .source-card:hover {
+            border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+        }
+
+        .source-card[aria-checked="true"] {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+        }
+
+        .source-card:focus-visible {
+            outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+            outline-offset: 1px;
+        }
+
+        .source-icon {
+            width: 32px;
+            height: 32px;
+            flex: none;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            background: var(--panel);
+            border: 1px solid var(--border);
+        }
+
+        .source-icon .ico {
+            width: 15px;
+            height: 15px;
+        }
+
+        .source-card[aria-checked="true"] .source-icon {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+        }
+
+        .source-copy {
+            min-width: 0;
+        }
+
+        .source-title {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .source-card[aria-checked="true"] .source-title {
+            color: var(--accent);
+        }
+
+        .source-desc {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 10.8px;
+            line-height: 1.42;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            color: var(--text-2);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .info-row .ico {
+            width: 15px;
+            height: 15px;
+            margin-top: 2px;
+            color: var(--muted);
+        }
+
+        .field-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 124px;
+            gap: 10px;
+            align-items: start;
+        }
+
+        .field-col {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .field-label {
+            font-size: 11px;
+            font-weight: 650;
+            color: var(--text);
+        }
+
+        .field-hint {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.4;
+        }
+
+        .text-input {
+            width: 100%;
+            height: 31px;
+            padding: 0 9px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            color: var(--text);
+            font-size: 12px;
+            outline: none;
+        }
+
+        .text-input::placeholder {
+            color: var(--muted);
+            opacity: .8;
+        }
+
+        .text-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        .validation {
+            display: none;
+            align-items: flex-start;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: 7px;
+            background: var(--danger-soft);
+            border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
+            color: var(--danger);
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .validation.visible {
+            display: flex;
+        }
+
+        .validation .ico {
+            width: 12px;
+            height: 12px;
+            margin-top: 2px;
+            stroke-width: 2;
+        }
+
+        .target-panel[hidden] {
+            display: none;
+        }
+
+        .pro-footer {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px 11px;
+            background: var(--panel);
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-footer .hint {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .pro-footer .spacer {
+            flex: 1;
+        }
+
+        .footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 162px;
+            left: 1002px;
+        }
+
+        .c2 {
+            top: 286px;
+            left: 1006px;
+        }
+
+        .c3 {
+            top: 478px;
+            left: 1006px;
+        }
+
+        .c4 {
+            top: 692px;
+            left: 354px;
+        }
+
+        .c5 {
+            top: 692px;
+            left: 1002px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.4 1.4"/>
+        <path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24">
+        <line x1="22" y1="12" x2="2" y2="12"/>
+        <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+        <line x1="6" y1="16" x2="6.01" y2="16"/>
+        <line x1="10" y1="16" x2="10.01" y2="16"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24">
+        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+        <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+        <line x1="6" y1="6" x2="6.01" y2="6"/>
+        <line x1="6" y1="18" x2="6.01" y2="18"/>
+    </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="2" y1="12" x2="22" y2="12"/>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+    </symbol>
+    <symbol id="i-login" viewBox="0 0 24 24">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+        <polyline points="10 17 15 12 10 7"/>
+        <line x1="15" y1="12" x2="3" y2="12"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Change session dialog</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Change session</strong> — modal dialog reached from File → Change session (Shift+S) or the File
+            menu on the loading / retry screen; both views show the same local-to-remote intent.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction (SessionFragment modal)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Change Session dialog reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.6 reconstruction</strong><span class="pill">File → Change session (Shift+S)</span><span
+                        class="pill">also on the loading / retry screen</span></div>
+                <div class="board-note right"><span class="pill">content-sized (~470 × 350) · bare Form fieldset</span>
+                </div>
+
+                <div class="os-window cur-session" role="dialog" aria-label="Change Session">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Change Session</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="cur-body">
+                        <div class="cur-card">
+                            <h2 class="cur-card-title">Source</h2>
+                            <div class="cur-radio-row">
+                                <span class="cur-radio selected" aria-hidden="true"></span>
+                                <span>Start Local Session</span>
+                            </div>
+                            <div class="cur-radio-row">
+                                <span class="cur-radio" aria-hidden="true"></span>
+                                <span>Connect to Remote Session</span>
+                            </div>
+                            <div class="cur-row">
+                                <span>Host</span>
+                                <div class="cur-input disabled"
+                                     aria-label="Host, disabled while local is selected"></div>
+                            </div>
+                            <div class="cur-row">
+                                <span>Port</span>
+                                <div class="cur-spinner disabled" aria-label="Port, disabled while local is selected">
+                                    <span>30000</span>
+                                    <span class="cur-spin" aria-hidden="true"><span>▲</span><span>▼</span></span>
+                                </div>
+                            </div>
+                            <div class="cur-row">
+                                <span>Passcode</span>
+                                <div class="cur-input disabled"
+                                     aria-label="Passcode, disabled while local is selected"></div>
+                            </div>
+                        </div>
+                        <div class="cur-actions"><span class="cur-btn">Ok</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — Change session dialog
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Change session dialog">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note">
+                    <strong>Proposed · Change session</strong>
+                    <span class="pill">interactive in mockup — click Local / Remote, edit host or port</span>
+                </div>
+                <div class="board-note right"><span class="pill">640 × 620 · min 540 × 540</span></div>
+
+                <div class="os-window pro-session" role="dialog" aria-label="Change session">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Change session</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <div class="hero-icon" aria-hidden="true">
+                            <svg class="ico">
+                                <use href="#i-link"/>
+                            </svg>
+                        </div>
+                        <div class="hero-copy">
+                            <h1>Change session</h1>
+                            <p>Choose where VRipper runs. Switching stops the current session and reloads the
+                                workspace.</p>
+                        </div>
+                        <span class="status-pill accent" title="Session currently selected in VRipper">
+                            <svg class="ico"><use href="#i-drive"/></svg>
+                            Current · Local
+                        </span>
+                    </header>
+
+                    <div class="pro-body">
+                        <section class="session-card" aria-label="Session location">
+                            <div class="card-head">
+                                <h2 class="card-title">Where should VRipper run?</h2>
+                                <p class="card-sub">Local uses this computer. Remote connects the desktop app to a
+                                    VRipper server.</p>
+                            </div>
+                            <div class="source-grid" role="radiogroup" aria-label="Session source">
+                                <button type="button" class="source-card" id="localCard" role="radio"
+                                        aria-checked="false" data-source="local">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-drive"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Local session</span>
+                                        <span class="source-desc">Run VRipper and download on this computer, with no server connection.</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="source-card" id="remoteCard" role="radio"
+                                        aria-checked="true" data-source="remote">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-server"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Remote server</span>
+                                        <span class="source-desc">Connect to a VRipper server using its host, port and passcode.</span>
+                                    </span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="session-card target-panel" id="localPanel" aria-label="Local session details"
+                                 hidden>
+                            <div class="card-head">
+                                <h2 class="card-title">Runs on this computer</h2>
+                                <p class="card-sub">Downloads, queue history and settings stay on this computer.</p>
+                            </div>
+                            <div class="info-row">
+                                <svg class="ico" aria-hidden="true">
+                                    <use href="#i-folder"/>
+                                </svg>
+                                <span>Downloads use the local download folder from Settings.</span>
+                            </div>
+                            <div class="info-row">
+                                <svg class="ico" aria-hidden="true">
+                                    <use href="#i-drive"/>
+                                </svg>
+                                <span>No host, port or passcode is needed.</span>
+                            </div>
+                        </section>
+
+                        <section class="session-card target-panel" id="remotePanel"
+                                 aria-label="Remote server details">
+                            <div class="card-head">
+                                <h2 class="card-title">Connection details</h2>
+                                <p class="card-sub">Enter the address and passcode configured on the VRipper
+                                    server.</p>
+                            </div>
+                            <div class="field-grid">
+                                <label class="field-col">
+                                    <span class="field-label">Host</span>
+                                    <input class="text-input" id="hostInput" type="text" value="vripper.example.com"
+                                           placeholder="server.example.com or 192.168.1.20" autocomplete="off"
+                                           spellcheck="false"
+                                           aria-label="Host">
+                                </label>
+                                <label class="field-col">
+                                    <span class="field-label">Port</span>
+                                    <input class="text-input" id="portInput" type="text" value="30000"
+                                           placeholder="30000" inputmode="numeric" autocomplete="off"
+                                           aria-label="Port">
+                                </label>
+                            </div>
+                            <label class="field-col">
+                                <span class="field-label">Passcode</span>
+                                <input class="text-input" id="passcodeInput" type="password" value="123"
+                                       placeholder="Server passcode" autocomplete="off" aria-label="Passcode">
+                                <span class="field-hint">Must match the passcode configured on the server.</span>
+                            </label>
+                            <div class="validation" id="validationBanner" role="alert">
+                                <svg class="ico" aria-hidden="true">
+                                    <use href="#i-alert"/>
+                                </svg>
+                                <span id="validationText"></span>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint">Esc cancels · Enter confirms</span>
+                        <span class="spacer"></span>
+                        <div class="footer-actions">
+                            <button type="button" class="btn">Cancel</button>
+                            <button type="button" class="btn primary" id="primaryBtn">
+                                <svg class="ico sm" id="primaryIcon" aria-hidden="true">
+                                    <use href="#i-login"/>
+                                </svg>
+                                <span id="primaryLabel">Connect to server</span>
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Change session · local &amp; remote</div>
+    <h3>Make a session switch<br>an explicit, safe decision</h3>
+    <p class="lede">The current dialog is a bare Form fieldset: two radio labels in product jargon, disabled remote
+        fields, live-bound values that persist before confirmation, and an accent Ok button. The proposal keeps the
+        same local/remote startup flow and persisted settings, but frames the choice as a single-surface dialog with
+        context, staged edits and inline validation.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Bare Form controls · live-bound edits · no validation or Cancel
+    </div>
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Reachable from <code>File → Change session</code> (Shift+S) in the main menu
+                and from the loading / retry screen when a session fails to start or connect.
+            </li>
+            <li><span class="b"></span>Confirming Local sets <code>localSession</code> and <code>LoadingView</code>
+                starts <code>AppManager.start()</code>; confirming Remote saves host, port and passcode so
+                <code>LoadingView</code> connects the gRPC endpoint and runs the version check.
+            </li>
+            <li><span class="b"></span>Host, port and passcode persist through <code>WidgetSettings.RemoteSession</code>
+                (<code>host</code>, <code>port</code>, <code>passPhrase</code>) and survive restarts.
+            </li>
+            <li><span class="b"></span>The modal closes on Esc, and the current session is stopped and disconnected
+                before the new one starts.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>Bare, unlabeled chrome.</b> A 5 px padded VBox, default Form fieldset and
+                right-aligned accent <b>Ok</b> button ignore the shared hero / card / footer dialog language used by
+                About, Check for updates, Diagnostics, Add links and Keyboard shortcuts.
+            </li>
+            <li><span class="b"></span><b>Product jargon, no context.</b> “Start Local Session” and “Connect to Remote
+                Session” never say which session is active now, what local means (downloads stay on this PC) or what
+                happens when switching (the current session stops and the workspace reloads).
+            </li>
+            <li><span class="b"></span><b>Disabled fields are always visible.</b> Host, Port and Passcode sit disabled
+                under the Local radio, adding noise without explaining when they become relevant.
+            </li>
+            <li><span class="b"></span><b>Edits persist before confirmation.</b> Remote fields are bound directly to
+                <code>remoteSessionModel</code> with persistence listeners, so half-typed host or port values are saved
+                even if the user closes the dialog or keeps Local selected.
+            </li>
+            <li><span class="b"></span><b>No validation or escape path.</b> Blank hosts and invalid/out-of-range ports
+                (the Spinner allows 0–65535) are accepted; there is no Cancel button, no inline error and no staged
+                draft to discard. The <code>100 × 100</code> stage minimum is set by both entry points.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Proposed direction (implemented)</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Shared single-surface dialog.</b> 640 × 620 default, 540 × 540 minimum,
+                resizable; hero with <code>LINK_2</code> icon tile, <b>Change session</b> title, one-line consequence
+                copy and a <b>Current · Local / Remote</b> status pill.
+            </li>
+            <li><span class="n">2</span><b>Source cards instead of raw radios.</b> Two equal cards with icons and plain
+                descriptions: Local session runs on this computer; Remote server connects to a VRipper server using
+                host, port and passcode.
+            </li>
+            <li><span class="n">3</span><b>Target panel with real fields.</b> Local shows what stays on this computer;
+                Remote shows only the Host / Port / Passcode fields (Host + Port side by side, 124 px port column) with
+                labels, prompt text and passcode hint. Edits are staged until confirm, so Cancel/Esc never persists
+                half-typed values.
+            </li>
+            <li><span class="n">4</span><b>Inline validation.</b> Blank host and ports outside 1–65535 show a danger
+                banner and disable the primary action. The old 0–65535 Spinner is replaced by a validated text field;
+                valid edits are still trimmed before saving.
+            </li>
+            <li><span class="n">5</span><b>Contextual footer.</b> Hint reads <code>Esc cancels · Enter confirms</code>;
+                <b>Cancel</b> closes without changes; the accent default action reflects the choice (<b>Start local
+                    session</b> with play icon, or <b>Connect to server</b> with log-in icon). The switching flow,
+                saving
+                and LoadingView behavior are unchanged.
+            </li>
+        </ul>
+        <p class="note-callout">Shipped in <code>SessionFragment</code> with shared hero/card/footer chrome and
+            <code>.vripper-session-*</code> source-card and validation styles. Each open reloads the staged draft and
+            current-session pill from saved settings, and both entry points no longer override the stage minimum. The
+            proposed dialog in this mockup is interactive: click the local or remote card to swap panels and the
+            primary label, or edit Host / Port to see validation disable the primary action. All values are
+            illustrative; no session is actually switched.</p>
+    </div>
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/SessionFragment.kt</code>
+                <span>Implemented dialog: 640 × 620 default (540 × 540 minimum), hero + current pill, source cards,
+                    local/remote target panels, staged remote draft, validation, contextual primary button, Cancel and
+                    Esc discard, existing switch flow preserved.</span>
+            </div>
+            <div><code>.../components/views/MenuBarView.kt</code> · <code>LoadingView.kt</code><span>Entry points:
+                File → Change session (Shift+S) and the File menu on the loading / retry screen; both open
+                <code>SessionFragment</code> directly (no <code>100 × 100</code> stage override).</span>
+            </div>
+            <div><code>.../components/views/LoadingView.kt</code><span>Starts/stops local AppManager or connects
+                remote gRPC, checks server version, publishes LocalSession / RemoteSession and reports startup
+                failures.</span>
+            </div>
+            <div><code>.../utils/WidgetSettings.kt</code> · <code>WidgetsViewModel.kt</code> ·
+                <code>WidgetsController.kt</code><span>Persisted <code>localSession</code> and
+                    <code>RemoteSession(host, port, passPhrase)</code>; staged remote values are written only on
+                    confirmation.</span>
+            </div>
+            <div><code>.../components/fragments/AboutFragment.kt</code> · <code>AddLinksFragment.kt</code><span>Shared
+                single-surface hero/card/footer chrome, sizing and default-button patterns.</span>
+            </div>
+            <div><code>.../components/StatusPills.kt</code> · <code>IconGraphic.kt</code> ·
+                <code>Typography.kt</code><span>Current-session pill and <code>iconGraphic(...)</code> icon
+                    alignment; semantic typography tokens only.</span>
+            </div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code><span>Shared hero/footer selectors extended
+                with <code>.vripper-session-*</code> hero, source-card, detail-icon and validation styles.</span>
+            </div>
+            <div>
+                <code>vripper-gui/src/test/kotlin/me/vripper/gui/components/fragments/SessionFragmentValidationTest.kt</code>
+                <span>Covers blank host, missing / non-numeric / out-of-range ports and valid edge ports.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') setNotes(false);
+        });
+
+        // ------------------------------------------------------------------
+        // Proposed dialog: staged local/remote draft + inline validation
+        // (mirrors SessionFragment.sessionConnectionProblem)
+        // ------------------------------------------------------------------
+        const localCard = document.getElementById('localCard');
+        const remoteCard = document.getElementById('remoteCard');
+        const localPanel = document.getElementById('localPanel');
+        const remotePanel = document.getElementById('remotePanel');
+        const hostInput = document.getElementById('hostInput');
+        const portInput = document.getElementById('portInput');
+        const validationBanner = document.getElementById('validationBanner');
+        const validationText = document.getElementById('validationText');
+        const primaryBtn = document.getElementById('primaryBtn');
+        const primaryLabel = document.getElementById('primaryLabel');
+        const primaryIcon = document.getElementById('primaryIcon').querySelector('use');
+
+        let source = 'remote';
+
+        function connectionProblem(host, portText) {
+            if (!host || !host.trim()) return 'Enter a server host or IP address.';
+            const trimmed = (portText || '').trim();
+            const port = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+            if (!Number.isInteger(port) || port < 1 || port > 65535) {
+                return 'Port must be a number between 1 and 65535.';
+            }
+            return null;
+        }
+
+        function renderProposed() {
+            const remote = source === 'remote';
+            localCard.setAttribute('aria-checked', String(!remote));
+            remoteCard.setAttribute('aria-checked', String(remote));
+            localCard.tabIndex = remote ? 0 : -1;
+            remoteCard.tabIndex = remote ? -1 : 0;
+            localPanel.hidden = remote;
+            remotePanel.hidden = !remote;
+
+            const problem = remote ? connectionProblem(hostInput.value, portInput.value) : null;
+            validationBanner.classList.toggle('visible', problem !== null);
+            validationText.textContent = problem || '';
+            primaryBtn.disabled = problem !== null;
+            primaryLabel.textContent = remote ? 'Connect to server' : 'Start local session';
+            primaryIcon.setAttribute('href', remote ? '#i-login' : '#i-play');
+        }
+
+        localCard.addEventListener('click', () => {
+            source = 'local';
+            renderProposed();
+        });
+        remoteCard.addEventListener('click', () => {
+            source = 'remote';
+            renderProposed();
+        });
+        [hostInput, portInput].forEach(input => input.addEventListener('input', renderProposed));
+
+        renderProposed();
+    })();
+</script>
+</body>
+</html>

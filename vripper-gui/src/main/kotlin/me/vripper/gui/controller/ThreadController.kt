@@ -49,20 +49,25 @@ class ThreadController : KoinComponent, Controller() {
 
     private fun threadModelMapper(it: ThreadEntity): ThreadModel {
         return ThreadModel(
-            it.title,
-            it.link,
-            it.total,
-            it.threadId,
-            it.forum,
-            it.prefixId,
-            it.starter,
-            it.lastPost,
-            it.lastPoster,
-            it.replyCount,
-            it.views,
-            it.newestPostId,
-            it.sticky,
-            it.open,
+            id = it.id,
+            title = it.title,
+            link = it.link,
+            threadId = it.threadId,
+            total = it.total,
+            forumId = it.forumId,
+            forum = it.forum,
+            prefixId = it.prefixId,
+            starter = it.starter,
+            starterId = it.starterId,
+            created = it.created,
+            lastPost = it.lastPost,
+            lastPostId = it.lastPostId,
+            lastPoster = it.lastPoster,
+            replyCount = it.replyCount,
+            views = it.views,
+            open = it.open,
+            sticky = it.sticky,
+            newestPostId = it.newestPostId,
         )
     }
 
@@ -74,23 +79,33 @@ class ThreadController : KoinComponent, Controller() {
         GuiErrorReporter.call("threads.clear") { currentAppEndpointService().threadClear() }
     }
 
-    suspend fun grab(threadId: Long): List<ThreadSelectionModel> =
+    /**
+     * Loads every selectable post of a thread. The result keeps failures
+     * distinct from an empty list so the picker can show a retryable error.
+     */
+    suspend fun grab(threadId: Long): Result<List<ThreadSelectionModel>> =
         GuiErrorReporter.call("threads.grab") {
             currentAppEndpointService().grab(threadId).map { postItem ->
                 ThreadSelectionModel(
-                    postItem.number,
-                    postItem.title,
-                    postItem.url,
-                    postItem.hosts,
-                    postItem.postId,
-                    postItem.threadId,
-                    postItem.previews.take(4),
-                    postItem.prefixId,
+                    index = postItem.number,
+                    title = postItem.title,
+                    url = postItem.url,
+                    hosts = postItem.hosts,
+                    postId = postItem.postId,
+                    threadId = postItem.threadId,
+                    previewList = postItem.previews.take(4),
+                    prefixId = postItem.prefixId,
+                    threadTitle = postItem.threadTitle,
+                    imageCount = postItem.imageCount,
+                    forum = postItem.forum,
+                    author = postItem.author,
+                    postDate = postItem.postDate,
+                    edited = postItem.edited,
                 )
             }
-        }.getOrDefault(emptyList())
+        }
 
-    suspend fun download(selectedItems: List<ThreadSelectionModel>) {
+    suspend fun download(selectedItems: List<ThreadSelectionModel>): Result<Unit> =
         GuiErrorReporter.call("threads.download") {
             currentAppEndpointService().download(selectedItems.map {
                 ThreadPostId(
@@ -99,5 +114,4 @@ class ThreadController : KoinComponent, Controller() {
                 )
             })
         }
-    }
 }

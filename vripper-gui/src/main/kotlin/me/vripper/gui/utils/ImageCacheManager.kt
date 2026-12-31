@@ -97,7 +97,7 @@ object ImageCacheManager : KoinComponent {
         }
     }
 
-    private fun previewKey(postEntityId: Long, url: String): String = "preview:$postEntityId:$url"
+    private fun previewKey(cacheKey: String, url: String): String = "preview:$cacheKey:$url"
 
     private fun pathOf(key: String): Path = root.resolve(key.hash256() + SUFFIX)
 
@@ -202,7 +202,17 @@ object ImageCacheManager : KoinComponent {
         while (true) {
             // Someone else is already fetching (or has fetched) this key: share
             // their result instead of starting a duplicate download/store.
-            inFlight[key]?.let { return it.await() }
+            val existing = inFlight[key]
+            if (existing != null) {
+                try {
+                    return existing.await()
+                } catch (e: CancellationException) {
+                    // If this caller was cancelled, propagate it. If only the
+                    // shared loader was cancelled, retry as the new loader.
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
             val mine = CompletableDeferred<ByteArray?>()
             if (inFlight.putIfAbsent(key, mine) != null) continue
             try {
@@ -217,6 +227,11 @@ object ImageCacheManager : KoinComponent {
                 mine.complete(bytes)
                 return bytes
             } catch (t: Throwable) {
+                if (t is CancellationException) {
+                    // Remove the cancelled loader before waking waiters so their
+                    // retry does not race with the stale entry.
+                    inFlight.remove(key, mine)
+                }
                 mine.completeExceptionally(t)
                 throw t
             } finally {
@@ -231,8 +246,15 @@ object ImageCacheManager : KoinComponent {
     /**
      * Loads a remote preview image, caching it by post and URL.
      */
-    suspend fun load(postEntityId: Long, url: String): ByteArray {
-        val key = previewKey(postEntityId, url)
+    suspend fun load(postEntityId: Long, url: String): ByteArray =
+        loadPreview(postEntityId.toString(), url)
+
+    /**
+     * Loads a remote preview image under a caller-namespaced string key
+     * (for example a thread/post pair), caching it together with the URL.
+     */
+    suspend fun loadPreview(cacheKey: String, url: String): ByteArray {
+        val key = previewKey(cacheKey, url)
         return load(key) { openStream(url).use { it.readAllBytes() } } ?: ByteArray(0)
     }
 

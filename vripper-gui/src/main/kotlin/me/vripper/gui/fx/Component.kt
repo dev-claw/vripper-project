@@ -122,6 +122,13 @@ abstract class UIComponent(
 
     open fun onBeforeShow() = Unit
 
+    /**
+     * Gives a component a chance to consume Escape before the window helper
+     * closes its stage. Return true when the key was handled (for example
+     * exiting fullscreen or closing an in-window sheet).
+     */
+    open fun handleEscape(): Boolean = false
+
     open fun onDock() = Unit
 
     open fun onUndock() = Unit
@@ -174,7 +181,13 @@ abstract class UIComponent(
         if (owner != null) stage.initOwner(owner)
         if (escapeClosesWindow) {
             stage.addEventFilter(KeyEvent.KEY_PRESSED) { event ->
-                if (event.code == KeyCode.ESCAPE) close()
+                if (event.code == KeyCode.ESCAPE) {
+                    if (handleEscape()) {
+                        event.consume()
+                    } else {
+                        close()
+                    }
+                }
             }
         }
 

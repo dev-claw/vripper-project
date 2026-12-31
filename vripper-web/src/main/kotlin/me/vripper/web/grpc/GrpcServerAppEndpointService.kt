@@ -3,16 +3,12 @@ package me.vripper.web.grpc
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import me.vripper.entities.CustomField as EntityCustomField
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostActionEntity
 import me.vripper.entities.SubscriptionEntity
 import me.vripper.entities.TaskEntity
 import me.vripper.event.ThreadNewPostsEvent
 import me.vripper.model.*
-import me.vripper.model.QueueProgress
-import me.vripper.model.QueueRanks
-import me.vripper.model.QueueState
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.DownloadSpeed
 import me.vripper.proto.EndpointServiceOuterClass.ErrorCount
@@ -27,6 +23,7 @@ import org.koin.core.component.inject
 import org.koin.core.qualifier.named
 import org.springframework.stereotype.Service
 import java.time.format.DateTimeFormatter
+import me.vripper.entities.CustomField as EntityCustomField
 
 @Service
 class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCoroutineImplBase(), KoinComponent {
@@ -345,9 +342,6 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
     override suspend fun getServerInfo(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.ServerInfoResponse =
         mapper(appEndpointService.getServerInfo())
-
-    override suspend fun dbMigration(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.DBMigrationResponse =
-        EndpointServiceOuterClass.DBMigrationResponse.newBuilder().setMessage(appEndpointService.dbMigration()).build()
 
     override fun downloadImage(request: EndpointServiceOuterClass.DownloadRequest): Flow<EndpointServiceOuterClass.ImageChunk> {
         return appEndpointService.downloadImage(DownloadRequest(request.imageId)).map {

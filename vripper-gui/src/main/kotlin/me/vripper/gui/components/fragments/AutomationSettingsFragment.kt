@@ -6,6 +6,7 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.stage.FileChooser
 import me.vripper.gui.model.settings.AutomationSettingsModel
+import me.vripper.gui.utils.Typography
 import me.vripper.model.AutomationMode
 import me.vripper.model.AutomationPlaceholders
 import me.vripper.model.AutomationSettings
@@ -36,13 +37,13 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
 
         with(root) {
             form {
-                fieldset("Post-processing") {
+                fieldset("Post-processing", "Runs after a post finishes downloading") {
                     field("Compress post folder") {
                         checkbox { bind(automationSettingsModel.compressProperty) }
                     }
                 }
 
-                fieldset("Automation") {
+                fieldset("Automation", "Trigger controls for finished posts") {
                     field("Enable post automation") {
                         checkbox { bind(automationSettingsModel.enabledProperty) }
                     }
@@ -132,7 +133,7 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
                     scriptArgumentsField.managedWhen(automationSettingsModel.actionProperty.isEqualTo(TriggerAction.SCRIPT))
                 }
 
-                fieldset("Available attributes") {
+                fieldset("Available attributes", "Tokens accepted in destinations, URLs, payloads and scripts") {
                     label("Use these tokens in the move destination, webhook URL/payload and script path/arguments.") {
                         styleClass.add(Styles.TEXT_MUTED)
                         isWrapText = true
@@ -141,7 +142,7 @@ class AutomationSettingsFragment : Fragment("Automation Settings") {
                         AutomationPlaceholders.all.forEach { placeholder ->
                             hbox(8.0) {
                                 label("\${${placeholder.key}}") {
-                                    style = "-fx-font-family: monospace;"
+                                    addClass(Typography.MONO)
                                     minWidth = 190.0
                                 }
                                 label(placeholder.description) {

@@ -26,7 +26,7 @@ class SystemSettingsFragment : Fragment("System Settings") {
         systemSettingsModel.pollingRate = systemSettings.clipboardPollingRate
         with(root) {
             form {
-                fieldset("Storage") {
+                fieldset("Storage", "Temporary working files") {
                     field("Temporary Path") {
                         textfield(systemSettingsModel.tempPathProperty) {
                             editableWhen(widgetsController.currentSettings.localSessionProperty.not())
@@ -42,7 +42,7 @@ class SystemSettingsFragment : Fragment("System Settings") {
                         }
                     }
                 }
-                fieldset("Logging") {
+                fieldset("Logging", "Event log retention and verbosity") {
                     field("Max log entries") {
                         add(Spinner<Int>(10, 10000, systemSettingsModel.logEntries).apply {
                             valueProperty().onChange {
@@ -59,7 +59,7 @@ class SystemSettingsFragment : Fragment("System Settings") {
                         }
                     }
                 }
-                fieldset("Clipboard") {
+                fieldset("Clipboard", "Clipboard link detection") {
                     field("Clipboard monitoring") {
                         add(ToggleSwitch().apply {
                             isSelected = systemSettingsModel.enable

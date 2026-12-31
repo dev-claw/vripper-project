@@ -11,7 +11,7 @@ import me.vripper.event.EventBus
 import me.vripper.event.ImageEvent
 import me.vripper.event.PostChangeEvent
 import me.vripper.event.PostStateChange
-import me.vripper.model.PostState
+import me.vripper.services.PersistenceWriter.Companion.PERSISTENCE_FLUSH_INTERVAL_MS
 import me.vripper.utilities.DatabaseManager
 import me.vripper.utilities.LoggerDelegate
 import java.util.concurrent.CompletableFuture
@@ -76,6 +76,13 @@ internal class PersistenceWriter(
     /** Latest dirty snapshots, coalesced by entity id. Owned by the writer thread. */
     private val dirtyPosts = LinkedHashMap<Long, PostEntity>()
     private val dirtyImages = LinkedHashMap<Long, ImageEntity>()
+
+    /**
+     * Folder names last committed through an explicit post write (rename, automation
+     * layout). Download hot-path snapshots carry a frozen post copy and must never
+     * overwrite these values while they are being queued or flushed.
+     */
+    private val authoritativeFolderNames = HashMap<Long, String>()
 
     /** Coalesced image events. They are drained on a faster timer than persistence. */
     private val pendingImageUpdates = LinkedHashMap<Long, ImageEntity>()
@@ -298,11 +305,23 @@ internal class PersistenceWriter(
     }
 
     private fun stageDirtyPost(post: PostEntity) {
-        dirtyPosts[post.id] = post.copy(hosts = post.hosts.toSet())
+        val folderName = authoritativeFolderNames[post.id] ?: post.folderName
+        val snapshot = if (folderName == post.folderName) post else post.copy(folderName = folderName)
+        dirtyPosts[snapshot.id] = snapshot.copy(hosts = snapshot.hosts.toSet())
     }
 
-    private fun stageDirtyImage(image: ImageEntity) {
-        dirtyImages[image.id] = image.copy()
+    private fun stageDirtyAndNotifyImage(image: ImageEntity) {
+        val snapshot = image.copy()
+        dirtyImages[image.id] = snapshot
+        pendingImageUpdates[image.id] = snapshot
+    }
+
+    private fun stageDirtyAndNotifyImages(images: List<ImageEntity>) {
+        images.forEach { image ->
+            val snapshot = image.copy()
+            dirtyImages[image.id] = snapshot
+            pendingImageUpdates[image.id] = snapshot
+        }
     }
 
     private fun markDirtyAndEvents() {
@@ -359,14 +378,14 @@ internal class PersistenceWriter(
     fun queuePostAndImage(post: PostEntity, image: ImageEntity) {
         enqueue {
             stageDirtyPost(post)
-            stageDirtyImage(image)
+            stageDirtyAndNotifyImage(image)
             markDirtyAndEvents()
         }
     }
 
     fun queueImage(image: ImageEntity) {
         enqueue {
-            stageDirtyImage(image)
+            stageDirtyAndNotifyImage(image)
             markDirtyAndEvents()
         }
     }
@@ -374,7 +393,7 @@ internal class PersistenceWriter(
     fun queueImages(images: List<ImageEntity>) {
         if (images.isEmpty()) return
         enqueue {
-            images.forEach(::stageDirtyImage)
+            stageDirtyAndNotifyImages(images)
             markDirtyAndEvents()
         }
     }
@@ -479,6 +498,7 @@ internal class PersistenceWriter(
             if (images.isNotEmpty()) {
                 DatabaseManager.writeTransaction { imageRepository.update(images) }
             }
+            posts.forEach { authoritativeFolderNames[it.id] = it.folderName }
             val writtenIds = changedPosts.mapTo(HashSet()) { it.id }
             posts.forEach { post ->
                 val normalized = post.copy(hosts = post.hosts.toSet())
@@ -903,6 +923,7 @@ internal class PersistenceWriter(
             // Drop buffered snapshots only after the delete commits; a failed delete must
             // not discard unflushed progress for rows that still exist.
             deletedIdSet.forEach { dirtyPosts.remove(it) }
+            deletedIdSet.forEach { authoritativeFolderNames.remove(it) }
             dirtyImages.entries.removeIf { it.value.postEntityId in deletedIdSet }
             pendingImageUpdates.entries.removeIf { it.value.postEntityId in deletedIdSet }
             if (removedIds.isNotEmpty()) {

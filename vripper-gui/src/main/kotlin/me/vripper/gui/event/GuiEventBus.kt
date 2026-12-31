@@ -30,6 +30,9 @@ object GuiEventBus {
 
     data class ConnectionFailure(val source: String, val message: String) : GUIEvent
     data class ConnectionRecovered(val source: String) : GUIEvent
+
+    /** Transient confirmation shown in the status bar, for example after queueing posts. */
+    data class StatusMessage(val message: String) : GUIEvent
 }
 
 enum class ErrorKind {

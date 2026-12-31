@@ -16,10 +16,7 @@ import me.vripper.services.HTTPService
 import me.vripper.utilities.ApplicationProperties
 import org.apache.hc.client5.http.classic.methods.HttpGet
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -29,7 +26,7 @@ import org.koin.dsl.module
 import java.lang.reflect.InvocationTargetException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.UUID
+import java.util.*
 
 class ImageDownloadRunnableTest {
 
@@ -165,6 +162,46 @@ class ImageDownloadRunnableTest {
     }
 
     @Test
+    fun `finalization resolves the current post folder so a completed rename is not split`() {
+        val oldFolder = Files.createDirectory(tempDir.resolve("folder"))
+        val newFolder = Files.createDirectory(tempDir.resolve("renamed"))
+        val staging = Files.createTempFile(tempDir, "staging", ".tmp")
+        Files.writeString(staging, "payload")
+        val host = object : Host("fake", listOf("example.com"), 1) {
+            override fun resolve(context: ImageDownloadRunnable.Context): Pair<String, String> =
+                error("unused")
+
+            override fun downloadInternal(context: ImageDownloadRunnable.Context): DownloadedImage {
+                context.updateSize(7)
+                context.imageEntity.downloaded = 7
+                return DownloadedImage("image.jpg", staging, ImageMimeType.IMAGE_JPEG)
+            }
+        }
+        val currentPost = PostEntity(
+            id = 1,
+            postTitle = "post",
+            threadTitle = "thread",
+            forum = "forum",
+            url = "https://example.com/thread/1",
+            token = "token",
+            vgPostId = 1,
+            vgThreadId = 1,
+            total = 1,
+            hosts = setOf("1"),
+            downloadDirectory = tempDir.toString(),
+            folderName = "renamed",
+        )
+        val runnable = runnable(hostRegistry = HostRegistry(listOf(host)), resolvePost = { currentPost })
+
+        runnable.run()
+
+        assertEquals(Status.FINISHED, runnable.context.imageEntity.status)
+        assertEquals("image.JPG", runnable.context.imageEntity.filename)
+        assertTrue(Files.exists(newFolder.resolve("image.JPG")))
+        assertTrue(Files.list(oldFolder).use { it.count() == 0L })
+    }
+
+    @Test
     fun `run exits without downloading when stopped during init and force order prefixes names`() {
         val stoppedRunnable = runnable()
         stoppedRunnable.markStopped()
@@ -190,6 +227,7 @@ class ImageDownloadRunnableTest {
     private fun runnable(
         settings: Settings = Settings(),
         hostRegistry: HostRegistry? = null,
+        resolvePost: ((Long) -> PostEntity?)? = null,
     ) = ImageDownloadRunnable(
         DownloadTask(
             image = ImageEntity(
@@ -221,6 +259,7 @@ class ImageDownloadRunnableTest {
             override fun onFinished(image: ImageEntity) = Unit
         },
         hostRegistry = hostRegistry,
+        resolvePost = resolvePost,
     )
 
     private fun rename(

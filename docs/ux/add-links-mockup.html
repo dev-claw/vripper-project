@@ -1,0 +1,1808 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Add links window UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button, textarea {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Backdrop app + modal dialog */
+        .desk-board {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+            flex-wrap: wrap;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: .32;
+            pointer-events: none;
+        }
+
+        .fake-app-bar {
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .fake-pill {
+            height: 9px;
+            width: 92px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+
+        .fake-pill.short {
+            width: 52px;
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 210px;
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+            align-content: start;
+            border-right: 1px solid var(--border-soft);
+            background: var(--sidebar);
+        }
+
+        .fake-side i {
+            display: block;
+            height: 26px;
+            border-radius: 6px;
+            background: var(--border-soft);
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .fake-main .row {
+            height: 58px;
+            border-radius: 8px;
+            background: var(--border-soft);
+            margin-bottom: 10px;
+        }
+
+        .fake-main .row.short {
+            width: 42%;
+        }
+
+        .os-window {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 2;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.ghost {
+            background: transparent;
+            border-color: transparent;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .btn.ghost:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-2);
+            border-color: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.primary[disabled] {
+            background: var(--panel-2);
+            border-color: var(--border);
+            color: var(--muted);
+            cursor: default;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-pill.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-pill.warning {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 22%, transparent);
+        }
+
+        .status-pill.danger {
+            color: var(--danger);
+            background: var(--danger-soft);
+            border-color: color-mix(in srgb, var(--danger) 22%, transparent);
+        }
+
+        .status-pill.muted {
+            color: var(--muted);
+            background: var(--panel-2);
+            border-color: var(--border);
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction (AddLinksFragment modal)
+           ============================================================ */
+        .cur-add {
+            width: 430px;
+            height: 340px;
+        }
+
+        .cur-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 5px;
+            padding: 5px;
+            background: var(--window);
+        }
+
+        .cur-textarea {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            resize: none;
+            outline: none;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            background: var(--panel);
+            color: var(--text);
+            padding: 5px 6px;
+            font-family: var(--sans);
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: pre;
+            overflow: auto;
+        }
+
+        .cur-textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .cur-btn {
+            display: inline-grid;
+            place-items: center;
+            min-width: 58px;
+            height: 26px;
+            padding: 0 12px;
+            border-radius: 4px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* ============================================================
+           PROPOSED — Add links dialog · validate before scan
+           ============================================================ */
+        .pro-add {
+            width: 680px;
+            height: 700px;
+        }
+
+        .pro-hero {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 15px 20px 13px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .hero-icon {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        .hero-icon .ico {
+            width: 20px;
+            height: 20px;
+        }
+
+        .hero-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .hero-copy h1 {
+            margin: 0;
+            font-size: 17px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .hero-copy p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.4;
+        }
+
+        .pro-body {
+            flex: 1;
+            min-height: 0;
+            padding: 14px 20px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--window);
+            overflow: hidden;
+        }
+
+        .editor-card,
+        .review-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .editor-card {
+            flex: none;
+        }
+
+        .review-card {
+            flex: 1;
+        }
+
+        .card-toolbar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px 5px 12px;
+        }
+
+        .card-toolbar .kicker {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
+        .toolbar-count {
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .toolbar-spacer {
+            flex: 1;
+        }
+
+        .url-editor {
+            display: block;
+            width: 100%;
+            height: 150px;
+            resize: none;
+            outline: none;
+            border: 0;
+            border-top: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel-2) 55%, var(--panel));
+            color: var(--text);
+            padding: 9px 12px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            line-height: 1.65;
+            white-space: pre;
+            overflow: auto;
+        }
+
+        .url-editor::placeholder {
+            color: var(--muted);
+            opacity: .85;
+        }
+
+        .editor-hint {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px 7px;
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .editor-hint .ico {
+            width: 12px;
+            height: 12px;
+        }
+
+        .review-head {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 12px 8px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .review-title {
+            font-size: 11.5px;
+            font-weight: 650;
+            color: var(--text);
+        }
+
+        .summary-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .review-list {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 4px 6px;
+        }
+
+        .review-row {
+            display: grid;
+            grid-template-columns: 22px 74px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 9px;
+            padding: 5px 6px;
+            border-radius: 6px;
+            min-height: 38px;
+        }
+
+        .review-row + .review-row {
+            border-top: 1px solid var(--border-soft);
+            border-radius: 0;
+        }
+
+        .review-row.is-skipped {
+            background: color-mix(in srgb, var(--warning-soft) 45%, transparent);
+        }
+
+        .row-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            display: grid;
+            place-items: center;
+            border: 1px solid transparent;
+        }
+
+        .row-icon .ico {
+            width: 12px;
+            height: 12px;
+            stroke-width: 2;
+        }
+
+        .row-icon.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .row-icon.muted {
+            color: var(--muted);
+            background: var(--panel-2);
+            border-color: var(--border);
+        }
+
+        .row-icon.warning {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 22%, transparent);
+        }
+
+        .review-row .status-pill {
+            height: 20px;
+            padding: 0 7px;
+            font-size: 10px;
+            justify-self: start;
+        }
+
+        .row-text {
+            min-width: 0;
+        }
+
+        .row-title {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .review-row.is-skipped .row-title {
+            color: var(--text-2);
+            font-weight: 500;
+        }
+
+        .row-url {
+            margin-top: 1px;
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .row-line {
+            color: var(--muted);
+            font-size: 10px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .review-empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            height: 100%;
+            min-height: 130px;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .pro-footer {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px 11px;
+            background: var(--panel);
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-footer .hint {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .pro-footer .spacer {
+            flex: 1;
+        }
+
+        .footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn.primary {
+            cursor: pointer;
+        }
+
+        .btn.primary[disabled] {
+            cursor: default;
+        }
+
+        .btn:not(.primary):not(.ghost) {
+            cursor: pointer;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 145px;
+            left: 1052px;
+        }
+
+        .c2 {
+            top: 212px;
+            left: 1052px;
+        }
+
+        .c3 {
+            top: 456px;
+            left: 1052px;
+        }
+
+        .c4 {
+            top: 742px;
+            left: 328px;
+        }
+
+        .c5 {
+            top: 742px;
+            left: 1052px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="M21 21l-4.3-4.3"/>
+    </symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24">
+        <path d="M9 4h6v3H9zM7 6H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/>
+        <path d="M8 12h8M8 16h6"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="1.5"/>
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.4 1.4"/>
+        <path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.4-1.4"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Add links window</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Add links</strong> — modal dialog reached from the Downloads header, File → Add links (Ctrl+L) and
+            the
+            post table context menu; the same six pasted lines appear in both views.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction (AddLinksFragment modal)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Add thread links dialog reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.6 reconstruction</strong><span class="pill">File → Add links (Ctrl+L)</span><span
+                        class="pill">Downloads header · table context menu</span></div>
+                <div class="board-note right"><span class="pill">content-sized (shown ~430 × 340) · cleared on every open</span>
+                </div>
+
+                <div class="os-window cur-add" role="dialog" aria-label="Add thread links">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Add thread links</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="cur-body">
+                        <textarea class="cur-textarea" readonly spellcheck="false"
+                                  aria-label="Pasted thread links">https://vipergirls.to/threads/101?p=5501&amp;viewfull=1#post5501
+https://vipergirls.to/threads/101?p=5502&amp;viewfull=1#post5502
+https://planetviper.club/threads/103?p=7001&amp;viewfull=1#post7001
+https://vipergirls.to/threads/102
+https://vipergirls.to/threads/101?p=5501&amp;viewfull=1#post5501
+https://example.com/threads/999</textarea>
+                        <div class="cur-actions"><span class="cur-btn">Scan</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — Add links dialog · validate before scan
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Add links dialog">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note">
+                    <strong>Proposed · Add links · validate before scan</strong>
+                    <span class="pill">live preview in mockup — edit the textarea</span>
+                </div>
+                <div class="board-note right"><span class="pill">680 × 700 · min 560 × 560</span></div>
+
+                <div class="os-window pro-add" role="dialog" aria-label="Add links">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Add links</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <div class="hero-icon" aria-hidden="true">
+                            <svg class="ico">
+                                <use href="#i-link"/>
+                            </svg>
+                        </div>
+                        <div class="hero-copy">
+                            <h1>Add links</h1>
+                            <p>Paste Viper thread or post links, one per line. Thread links load all posts; a
+                                <code>?p=</code> link queues just that post.</p>
+                        </div>
+                    </header>
+
+                    <div class="pro-body">
+                        <section class="editor-card" aria-label="Links editor">
+                            <div class="card-toolbar">
+                                <span class="kicker">Links</span>
+                                <span class="toolbar-count" id="lineCount">6 lines</span>
+                                <span class="toolbar-spacer"></span>
+                                <button type="button" class="btn small ghost" id="pasteBtn"
+                                        title="Paste from clipboard (mockup inserts the sample when empty)">
+                                    <svg class="ico sm">
+                                        <use href="#i-clipboard"/>
+                                    </svg>
+                                    Paste
+                                </button>
+                                <button type="button" class="btn small ghost" id="clearBtn"
+                                        title="Clear pasted links">
+                                    <svg class="ico sm">
+                                        <use href="#i-trash"/>
+                                    </svg>
+                                    Clear
+                                </button>
+                            </div>
+                            <textarea class="url-editor" id="linkInput" spellcheck="false" autocomplete="off"
+                                      aria-label="Thread and post links, one per line"
+                                      placeholder="https://vipergirls.to/threads/101?p=5501&amp;viewfull=1#post5501&#10;https://vipergirls.to/threads/102">https://vipergirls.to/threads/101?p=5501&amp;viewfull=1#post5501
+https://vipergirls.to/threads/101?p=5502&amp;viewfull=1#post5502
+https://planetviper.club/threads/103?p=7001&amp;viewfull=1#post7001
+https://vipergirls.to/threads/102
+https://vipergirls.to/threads/101?p=5501&amp;viewfull=1#post5501
+https://example.com/threads/999</textarea>
+                            <div class="editor-hint">
+                                <svg class="ico" aria-hidden="true">
+                                    <use href="#i-info"/>
+                                </svg>
+                                <span>Checked against your configured Viper hosts plus vipergirls.to — same rule the Scan task uses.</span>
+                            </div>
+                        </section>
+
+                        <section class="review-card" aria-label="Parsed link review">
+                            <div class="review-head">
+                                <span class="review-title">Review</span>
+                                <div class="summary-pills" id="summaryPills" aria-live="polite"></div>
+                            </div>
+                            <div class="review-list" id="reviewList"></div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint" id="footerHint">Only the 4 ready links are scanned · 2 skipped · Ctrl+Enter
+                            scans · Esc cancels</span>
+                        <span class="spacer"></span>
+                        <div class="footer-actions">
+                            <button type="button" class="btn">Cancel</button>
+                            <button type="button" class="btn primary" id="scanBtn">
+                                <svg class="ico sm">
+                                    <use href="#i-search"/>
+                                </svg>
+                                <span id="scanBtnLabel">Scan 4 links</span>
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Add links · review</div>
+    <h3>Add links that<br>shows what will happen</h3>
+    <p class="lede">The current dialog is a bare textarea and a Scan button: no label, no paste/clear affordance, no
+        validation, and it closes immediately after launching the scan. The proposal keeps the same multi-line paste
+        flow and backend Scan task, but previews each line as Post, Thread, duplicate or ignored before
+        committing.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Bare textarea · silent invalid lines · closes before errors
+    </div>
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Reachable from the Downloads header, <code>File → Add links</code> (Ctrl+L) and
+                the post table context menu.
+            </li>
+            <li><span class="b"></span>Accepts one link per line; <code>ScanLinksTask</code> splits on newlines, trims
+                blanks and finds configured proxy hosts via <code>SettingsService.getProxies()</code> plus
+                <code>https://vipergirls.to</code>.
+            </li>
+            <li><span class="b"></span><code>/threads/{id}</code> links run <code>ThreadLookupTask</code> (queue all
+                posts
+                up to the auto-queue threshold, or save to Thread Library); <code>?p={postId}</code> links queue only
+                that post.
+            </li>
+            <li><span class="b"></span>Scan runs off the FX thread and records its outcome in Tasks; Esc closes the
+                modal
+                and the textarea is cleared on each open.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>No guidance or state.</b> The window title says “Add thread links” while every
+                entry point says “Add links”; the content is an unlabeled textarea at default size with a single Scan
+                button. Users cannot tell whether post links, thread links or both are expected.
+            </li>
+            <li><span class="b"></span><b>Silent validation failures.</b> Only the configured proxy prefix and
+                <code>/threads/{id}</code> are accepted. Any other host, malformed URL or pasted prose line is ignored
+                by the task with only a line in the Tasks result after the dialog has closed.
+            </li>
+            <li><span class="b"></span><b>No paste/clear affordances.</b> There is no paste-from-clipboard or clear
+                control and no line/duplicate count; a duplicated paste queues nothing twice but wastes scan work and
+                hides the mistake.
+            </li>
+            <li><span class="b"></span><b>Closes before failures surface.</b> <code>PostController.scan</code> is
+                launched and <code>close()</code> runs unconditionally afterwards; a rejected gRPC call leaves the user
+                with an empty dialog and no retry path or preserved text.
+            </li>
+            <li><span class="b"></span><b>Unstyled JavaFX defaults.</b> The modal inherits a 5 px padded VBox with a
+                default-sized TextArea and a right-aligned accent button instead of the shared hero/card/footer dialog
+                chrome used by About and Check for updates.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Proposed direction (implemented)</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Named dialog + one-line contract.</b> Title and hero become <b>Add
+                links</b>, explaining that thread links load all posts while <code>?p=</code> links queue one post —
+                matching the button label that opens it.
+            </li>
+            <li><span class="n">2</span><b>Editor card with paste/clear actions.</b> A shared card holds a monospace
+                URL editor (auto-focused on open) plus <b>Paste</b> and <b>Clear</b> icon-text buttons, line count and
+                the host rule hint. Enter keeps inserting newlines; Ctrl+Enter scans.
+            </li>
+            <li><span class="n">3</span><b>Live review list.</b> Each non-blank line is previewed with a semantic
+                status pill: Post / Thread (would be scanned), Duplicate (same post/thread already listed above) or
+                Ignored with the reason (unknown host or missing thread id).
+            </li>
+            <li><span class="n">4</span><b>Summary pills + skipped lines stay visible.</b> Ready / duplicate / ignored
+                counts sit in the review header; ignored and duplicate rows remain in the editor so they can be fixed
+                instead of being submitted silently. Only ready, de-duplicated links are sent to the existing Scan
+                task.
+            </li>
+            <li><span class="n">5</span><b>Explicit footer action.</b> Primary label reflects the payload
+                (“Scan 4 links”) and disables when nothing valid is ready; <b>Cancel</b> and Esc discard. On an RPC
+                failure the dialog stays open with an inline error banner and the pasted text intact.
+            </li>
+        </ul>
+        <p class="note-callout">Shipped in <code>AddLinksFragment</code> and the shared
+            <code>ViperLinkParser</code>. The textarea in this mockup is live: edit or clear it to see counts, rows
+            and the Scan button update. Preview and <code>ScanLinksTask</code> share the same configured-proxy +
+            <code>/threads/{id}</code> (optional <code>p=</code>) rule and de-duplication. Preserves Ctrl+L, all
+            three entry points, thread vs post routing, task logging, Esc and default-button scan. States covered:
+            empty, ready with skipped lines, all-invalid and scanning/error (error banner inline, text preserved).</p>
+    </div>
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/AddLinksFragment.kt</code>
+                <span>Implemented dialog: 680 × 700 default (560 × 560 minimum), hero, editor card with Paste/Clear,
+                    live review rows and summary pills, dynamic Scan label, inline error banner and preserved input
+                    on RPC failure.</span>
+            </div>
+            <div><code>.../components/views/PostsView.kt</code> · <code>MenuBarView.kt</code> ·
+                <code>PostsTableView.kt</code><span>Entry points: header Add links button, Ctrl+L menu item and table
+                    context menu; each clears <code>input</code> then calls <code>openModal()</code> using the
+                    dialog's own sizing.</span>
+            </div>
+            <div><code>vripper-core/src/main/kotlin/me/vripper/utilities/ViperLinkParser.kt</code><span>Shared
+                    parser used by preview and Scan task: proxy prefix match, <code>/threads/(\d+)((.*p=)(\d+))?</code>,
+                    deduplication and per-line invalid reasons (with <code>ViperLinkParserTest</code>).</span>
+            </div>
+            <div><code>vripper-core/src/main/kotlin/me/vripper/tasks/ScanLinksTask.kt</code><span>Consumes
+                <code>ViperLinkParser</code> for thread vs post routing and the invalid-link summary.</span>
+            </div>
+            <div><code>.../services/SettingsService.kt</code> · <code>/proxies.json</code><span>Configured proxy host
+                list; <code>getProxies()</code> is exposed through the endpoint for GUI-side preview parity.</span>
+            </div>
+            <div><code>.../tasks/ThreadLookupTask.kt</code><span>Thread-link behaviour: load new posts, queue under
+                auto-queue threshold or save to Thread Library.</span></div>
+            <div><code>.../controller/PostController.kt</code><span><code>scan(postLinks)</code> with
+                <code>ScanOrigin.PASTED</code> returns <code>Result&lt;Unit&gt;</code> so the dialog can keep the
+                inline error and preserve text.</span></div>
+            <div><code>.../components/fragments/AboutFragment.kt</code> ·
+                <code>UpdateCheckFragment.kt</code><span>Shared dialog hero/card/footer sizing and chrome.</span></div>
+            <div><code>.../components/StatusPills.kt</code><span><code>StatusPill</code> / <code>StatusPillSpec</code>
+                tones for ready/duplicate/ignored and row type pills.</span></div>
+            <div><code>.../utils/Typography.kt</code> · <code>typography.css</code><span>Hero heading, secondary,
+                meta, overline and mono roles in relative <code>em</code>.</span></div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code><span>Shared card/footer classes; new
+                <code>.vripper-add-links-*</code> styles only for the editor/review layout.</span></div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') setNotes(false);
+        });
+
+        // ------------------------------------------------------------------
+        // Proposed editor: live parse preview (mirrors ScanLinksTask)
+        // ------------------------------------------------------------------
+        const PROXIES = [
+            'https://planetviper.club', 'https://viperbb.rocks', 'https://viper.to',
+            'https://viperkats.eu', 'https://viperohilia.art', 'https://viperproxy.org',
+            'https://vipervault.link', 'https://vipergirls.to'
+        ];
+        const SAMPLE = [
+            'https://vipergirls.to/threads/101?p=5501&viewfull=1#post5501',
+            'https://vipergirls.to/threads/101?p=5502&viewfull=1#post5502',
+            'https://planetviper.club/threads/103?p=7001&viewfull=1#post7001',
+            'https://vipergirls.to/threads/102',
+            'https://vipergirls.to/threads/101?p=5501&viewfull=1#post5501',
+            'https://example.com/threads/999'
+        ].join('\n');
+
+        const input = document.getElementById('linkInput');
+        const lineCount = document.getElementById('lineCount');
+        const summaryPills = document.getElementById('summaryPills');
+        const reviewList = document.getElementById('reviewList');
+        const footerHint = document.getElementById('footerHint');
+        const scanBtn = document.getElementById('scanBtn');
+        const scanBtnLabel = document.getElementById('scanBtnLabel');
+        const clearBtn = document.getElementById('clearBtn');
+        const pasteBtn = document.getElementById('pasteBtn');
+
+        function escapeHtml(value) {
+            return value.replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[c]);
+        }
+
+        function escapeRegex(value) {
+            return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function parseLinks(text) {
+            const lines = text.split(/\r?\n/);
+            const rows = [];
+            const seen = new Map();
+            let ready = 0, duplicate = 0, ignored = 0;
+            lines.forEach((raw, index) => {
+                const link = raw.trim();
+                if (!link) return;
+                const lineNo = index + 1;
+                const proxy = PROXIES.find(p => link.startsWith(p));
+                if (!proxy) {
+                    ignored++;
+                    rows.push({kind: 'ignored', lineNo, url: link, reason: 'Not a configured Viper host'});
+                    return;
+                }
+                const match = link.match(new RegExp(escapeRegex(proxy) + '/threads/(\\d+)((.*p=)(\\d+))?'));
+                if (!match) {
+                    ignored++;
+                    rows.push({kind: 'ignored', lineNo, url: link, reason: 'Missing /threads/{id}'});
+                    return;
+                }
+                const threadId = match[1];
+                const postId = match[4] || null;
+                const key = postId ? 'p:' + threadId + ':' + postId : 't:' + threadId;
+                if (seen.has(key)) {
+                    duplicate++;
+                    rows.push({
+                        kind: 'duplicate', lineNo, url: link, first: seen.get(key),
+                        type: postId ? 'post' : 'thread'
+                    });
+                    return;
+                }
+                seen.set(key, lineNo);
+                ready++;
+                rows.push({
+                    kind: 'valid', lineNo, url: link,
+                    type: postId ? 'post' : 'thread', threadId, postId
+                });
+            });
+            return {rows, ready, duplicate, ignored};
+        }
+
+        function pill(tone, label, iconId) {
+            const icon = iconId
+                ? '<svg class="ico"><use href="#' + iconId + '"/></svg>'
+                : '';
+            return '<span class="status-pill ' + tone + '">' + icon + escapeHtml(label) + '</span>';
+        }
+
+        function rowHtml(row) {
+            if (row.kind === 'valid') {
+                const isPost = row.type === 'post';
+                const title = isPost
+                    ? 'Thread ' + row.threadId + ' · post ' + row.postId
+                    : 'Thread ' + row.threadId;
+                return '' +
+                    '<div class="review-row">' +
+                    '  <span class="row-icon success"><svg class="ico"><use href="#i-check"/></svg></span>' +
+                    '  ' + pill('accent', isPost ? 'Post' : 'Thread') +
+                    '  <div class="row-text">' +
+                    '    <div class="row-title">' + escapeHtml(title) + '</div>' +
+                    '    <div class="row-url">' + escapeHtml(row.url) + '</div>' +
+                    '  </div>' +
+                    '  <span class="row-line">line ' + row.lineNo + '</span>' +
+                    '</div>';
+            }
+            if (row.kind === 'duplicate') {
+                return '' +
+                    '<div class="review-row is-skipped">' +
+                    '  <span class="row-icon muted"><svg class="ico"><use href="#i-copy"/></svg></span>' +
+                    '  ' + pill('muted', 'Duplicate') +
+                    '  <div class="row-text">' +
+                    '    <div class="row-title">Duplicate of line ' + row.first + '</div>' +
+                    '    <div class="row-url">' + escapeHtml(row.url) + '</div>' +
+                    '  </div>' +
+                    '  <span class="row-line">line ' + row.lineNo + '</span>' +
+                    '</div>';
+            }
+            return '' +
+                '<div class="review-row is-skipped">' +
+                '  <span class="row-icon warning"><svg class="ico"><use href="#i-alert"/></svg></span>' +
+                '  ' + pill('warning', 'Ignored') +
+                '  <div class="row-text">' +
+                '    <div class="row-title">' + escapeHtml(row.reason) + '</div>' +
+                '    <div class="row-url">' + escapeHtml(row.url) + '</div>' +
+                '  </div>' +
+                '  <span class="row-line">line ' + row.lineNo + '</span>' +
+                '</div>';
+        }
+
+        function render() {
+            const result = parseLinks(input.value);
+            const total = result.rows.length;
+            lineCount.textContent = total + (total === 1 ? ' line' : ' lines');
+
+            if (total === 0) {
+                summaryPills.innerHTML = pill('muted', 'Waiting for links');
+                reviewList.innerHTML =
+                    '<div class="review-empty">' +
+                    '<svg class="ico sm"><use href="#i-link"/></svg>' +
+                    '<span>Paste one link per line to preview what will be scanned.</span>' +
+                    '</div>';
+                footerHint.textContent = 'Paste one link per line · Ctrl+Enter scans · Esc cancels';
+                scanBtn.disabled = true;
+                scanBtnLabel.textContent = 'Scan';
+                return;
+            }
+
+            const pills = [];
+            if (result.ready > 0) {
+                pills.push(pill('success', result.ready + (result.ready === 1 ? ' ready' : ' ready')));
+            }
+            if (result.duplicate > 0) {
+                pills.push(pill('muted', result.duplicate + (result.duplicate === 1 ? ' duplicate' : ' duplicates')));
+            }
+            if (result.ignored > 0) {
+                pills.push(pill('warning', result.ignored + ' ignored'));
+            }
+            summaryPills.innerHTML = pills.join('');
+            reviewList.innerHTML = result.rows.map(rowHtml).join('');
+
+            const skipped = result.duplicate + result.ignored;
+            scanBtn.disabled = result.ready === 0;
+            if (result.ready > 0) {
+                scanBtnLabel.textContent = 'Scan ' + result.ready + (result.ready === 1 ? ' link' : ' links');
+                footerHint.textContent = 'Only the ' + result.ready + ' ready ' +
+                    (result.ready === 1 ? 'link is' : 'links are') + ' scanned' +
+                    (skipped > 0 ? ' · ' + skipped + ' skipped' : '') +
+                    ' · Ctrl+Enter scans · Esc cancels';
+            } else {
+                scanBtnLabel.textContent = 'Scan';
+                footerHint.textContent = 'No valid links yet — fix or remove the ignored lines · Esc cancels';
+            }
+        }
+
+        input.addEventListener('input', render);
+        clearBtn.addEventListener('click', () => {
+            input.value = '';
+            render();
+            input.focus();
+        });
+        pasteBtn.addEventListener('click', () => {
+            if (!input.value.trim()) {
+                input.value = SAMPLE;
+                render();
+            }
+            input.focus();
+        });
+
+        render();
+        setView('proposed', false);
+    })();
+</script>
+</body>
+</html>

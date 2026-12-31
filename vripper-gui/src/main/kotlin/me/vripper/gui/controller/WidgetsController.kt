@@ -12,7 +12,11 @@ class WidgetsController : Controller() {
         WidgetsViewModel(
             localSession = it.localSession,
             visibleInfoPanel = it.visibleInfoPanel,
-            visibleToolbarPanel = it.visibleToolbarPanel,
+            visibleThreadDetailsPanel = it.visibleThreadDetailsPanel,
+            visibleSubscriptionDetailsPanel = it.visibleSubscriptionDetailsPanel,
+            visibleTaskDetailsPanel = it.visibleTaskDetailsPanel,
+            visibleLogDetailsPanel = it.visibleLogDetailsPanel,
+            visibleSidebar = it.visibleSidebar,
             visibleStatusBarPanel = it.visibleStatusBarPanel,
             darkMode = it.darkMode,
             theme = it.theme,
@@ -29,6 +33,7 @@ class WidgetsController : Controller() {
             postsViewMode = it.postsViewMode,
             postsGridTileSize = it.postsGridTileSize,
             postsPreviewPopup = it.postsPreviewPopup,
+            postsCondensedRows = it.postsCondensedRows,
         )
     }
 
@@ -37,6 +42,18 @@ class WidgetsController : Controller() {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.visibleInfoPanelProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.visibleThreadDetailsPanelProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.visibleSubscriptionDetailsPanelProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.visibleTaskDetailsPanelProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.visibleLogDetailsPanelProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.postsViewModeProperty.onChange {
@@ -48,7 +65,10 @@ class WidgetsController : Controller() {
         currentSettings.postsGridTileSizeProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
-        currentSettings.visibleToolbarPanelProperty.onChange {
+        currentSettings.postsCondensedRowsProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
+        currentSettings.visibleSidebarProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
         currentSettings.visibleStatusBarPanelProperty.onChange {
@@ -90,7 +110,7 @@ class WidgetsController : Controller() {
         currentSettings.workspaceSettingsModel.detailsPanelDividerPositionProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
-        currentSettings.workspaceSettingsModel.overviewGridTileSizeProperty.onChange {
+        currentSettings.workspaceSettingsModel.postWindowGridTileSizeProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
     }

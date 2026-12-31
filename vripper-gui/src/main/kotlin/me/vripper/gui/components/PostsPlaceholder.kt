@@ -1,11 +1,13 @@
 package me.vripper.gui.components
 
+import atlantafx.base.theme.Styles
 import javafx.beans.binding.Bindings
 import javafx.beans.value.ObservableValue
 import javafx.geometry.Pos
 import javafx.scene.Node
 import javafx.scene.control.Label
 import javafx.scene.layout.StackPane
+import me.vripper.gui.utils.Typography
 import org.kordamp.ikonli.feather.Feather
 
 enum class PostsPlaceholderState {
@@ -19,8 +21,12 @@ class PostsPlaceholder(
     emptyMessage: ObservableValue<String>,
 ) : StackPane() {
 
-    private val loading = Label("Loading")
-    private val connectionFailure = Label("Connection Failure")
+    private val loading = Label("Loading").apply {
+        styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
+    }
+    private val connectionFailure = Label("Connection Failure").apply {
+        styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
+    }
     private val empty = EmptyState.create(Feather.DOWNLOAD, emptyMessage)
 
     init {

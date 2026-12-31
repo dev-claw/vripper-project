@@ -3,20 +3,10 @@ package me.vripper.gui.services
 import io.grpc.ConnectivityState
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
-import io.grpc.Status as GrpcStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import me.vripper.entities.ActionState
-import me.vripper.entities.ArtifactType
-import me.vripper.entities.CustomField
-import me.vripper.entities.MetadataEntity
-import me.vripper.entities.PostActionEntity
-import me.vripper.entities.PostActionType
-import me.vripper.entities.PostProcessingAction
-import me.vripper.entities.ProcessingState
-import me.vripper.entities.Status
-import me.vripper.entities.TaskEntity
+import me.vripper.entities.*
 import me.vripper.event.ThreadNewPostsEvent
 import me.vripper.model.*
 import me.vripper.model.DownloadRequest
@@ -38,6 +28,7 @@ import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import io.grpc.Status as GrpcStatus
 
 internal class GrpcEndpointService : IGrpcEndpointService {
 
@@ -51,8 +42,8 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         get() = endpointServiceCoroutineStub
             ?: throw IllegalStateException("gRPC endpoint is not connected")
 
-    private companion object {
-        const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
+    internal companion object {
+        private const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
         const val MIN_SUPPORTED_VERSION = "6.6.0"
     }
 
@@ -312,9 +303,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
 
     override suspend fun getServerInfo(): ServerInfo =
         mapper(endpointServiceCoroutineStub!!.getServerInfo(EmptyRequest.getDefaultInstance()))
-
-    override suspend fun dbMigration(): String =
-        stub.dbMigration(EmptyRequest.getDefaultInstance()).message
 
     override fun downloadImage(downloadRequest: DownloadRequest): Flow<ImageChunk> =
         stub.downloadImage(

@@ -1,0 +1,2861 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Rename &amp; post settings UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 11px;
+            height: 11px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            position: relative;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+            background: var(--bg);
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* App shell */
+        .win-titlebar {
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 8px 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        .logo-mark {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 48%, #8fd3ff));
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .win-controls .close {
+            color: var(--danger);
+        }
+
+        .app-body {
+            display: flex;
+            height: calc(100% - 60px);
+            min-height: 0;
+        }
+
+        .sidebar {
+            width: 216px;
+            flex: none;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border-soft);
+            display: flex;
+            flex-direction: column;
+            padding: 10px 10px 8px;
+        }
+
+        .side-brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 3px 8px 12px;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .side-brand small {
+            color: var(--muted);
+            font-weight: 500;
+            margin-left: 3px;
+            font-size: 10px;
+        }
+
+        .nav-label {
+            padding: 10px 8px 4px;
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 9px;
+            border-radius: 7px;
+            color: var(--text-2);
+            text-decoration: none;
+            font-size: 12px;
+        }
+
+        .nav-item.active {
+            background: var(--accent-soft);
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .nav-count {
+            margin-left: auto;
+            font-size: 10px;
+            color: var(--muted);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 999px;
+            padding: 1px 6px;
+        }
+
+        .nav-count.hot {
+            color: var(--accent);
+            border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+        }
+
+        .side-footer {
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .workspace {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .page-head {
+            height: 72px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 20px;
+        }
+
+        .page-head h1 {
+            margin: 0;
+            font-size: 19px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+        }
+
+        .page-head p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .page-head p b {
+            color: var(--text-2);
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .btn {
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.accent-outline {
+            border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .btn.danger-ghost {
+            color: var(--danger);
+            border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+            background: var(--danger-soft);
+        }
+
+        .btn.icon-only {
+            width: 30px;
+            padding: 0;
+        }
+
+        .btn.small {
+            height: 26px;
+            padding: 0 8px;
+            font-size: 10.5px;
+            border-radius: 6px;
+        }
+
+        .btn.toggle-active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .btn.disabled {
+            opacity: .45;
+        }
+
+        .queue-strip {
+            height: 30px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 20px;
+            border-top: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 30%, transparent);
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .queue-strip strong {
+            color: var(--text-2);
+        }
+
+        .queue-track {
+            width: 150px;
+            height: 4px;
+            border-radius: 99px;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .queue-track i {
+            display: block;
+            height: 100%;
+            width: 48%;
+            background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8fd3ff));
+        }
+
+        .command-bar {
+            height: 44px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--window);
+        }
+
+        .search-box {
+            width: 280px;
+            height: 31px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .filter-chips {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .filter-chip {
+            height: 27px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 0 9px;
+            border: 0;
+            border-radius: 999px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 10.5px;
+            cursor: pointer;
+        }
+
+        .filter-chip b {
+            font-weight: 700;
+            color: var(--text-2);
+        }
+
+        .filter-chip b.zero {
+            color: var(--muted);
+        }
+
+        .filter-chip.active {
+            background: var(--accent-soft);
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .filter-chip.active b {
+            color: var(--accent);
+        }
+
+        .command-spacer {
+            flex: 1;
+        }
+
+        .view-switch {
+            display: inline-flex;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--panel);
+        }
+
+        .view-switch span {
+            width: 28px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+        }
+
+        .view-switch span.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .view-options {
+            width: 28px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--panel);
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .proposed-content {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .list-pane {
+            flex: 1;
+            min-width: 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .table-menu {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            z-index: 2;
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            color: var(--muted);
+        }
+
+        table.modern {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        table.modern th {
+            height: 34px;
+            padding: 0 12px;
+            text-align: left;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        table.modern th:first-child, table.modern td:first-child {
+            padding-left: 20px;
+        }
+
+        table.modern td {
+            height: 70px;
+            padding: 0 12px;
+            border-bottom: 1px solid var(--border-soft);
+            vertical-align: middle;
+            font-size: 11.5px;
+        }
+
+        table.modern tbody tr.selected td {
+            background: var(--accent-soft);
+        }
+
+        table.modern tbody tr.selected td:first-child {
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+
+        .title-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .thumb {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-soft);
+        }
+
+        .thumb::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .35), transparent 45%), linear-gradient(140deg, var(--t1), var(--t2));
+        }
+
+        .thumb.a {
+            --t1: #3c6f8f;
+            --t2: #1d2f4a;
+        }
+
+        .thumb.b {
+            --t1: #8f6a3c;
+            --t2: #3a2439;
+        }
+
+        .thumb.c {
+            --t1: #9b3f57;
+            --t2: #2e203d;
+        }
+
+        .thumb.d {
+            --t1: #3c7f6b;
+            --t2: #1e3446;
+        }
+
+        .tiny-count {
+            position: absolute;
+            right: 4px;
+            bottom: 4px;
+            z-index: 1;
+            font-size: 8.5px;
+            font-weight: 700;
+            color: #fff;
+            background: rgba(4, 7, 12, .65);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .title-copy {
+            min-width: 0;
+        }
+
+        .title-copy .t {
+            font-size: 12px;
+            font-weight: 650;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-copy .s {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sep {
+            margin: 0 4px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 650;
+            border: 1px solid transparent;
+        }
+
+        .status-pill.downloading {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+        }
+
+        .status-pill.queued {
+            color: var(--muted);
+            background: var(--panel-2);
+            border-color: var(--border-soft);
+        }
+
+        .status-pill.done {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 28%, transparent);
+        }
+
+        .progress-cell {
+            min-width: 0;
+        }
+
+        .pbar {
+            height: 5px;
+            border-radius: 99px;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .pbar i {
+            display: block;
+            height: 100%;
+            background: var(--accent);
+        }
+
+        .pbar i.done {
+            background: var(--success);
+        }
+
+        .pmeta {
+            margin-top: 5px;
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .pmeta b {
+            color: var(--text-2);
+        }
+
+        .added-cell {
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 1.35;
+        }
+
+        .row-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 3px;
+        }
+
+        .row-action {
+            width: 27px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .selection-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 40px;
+            max-width: calc(100% - 32px);
+            padding: 0 8px 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: color-mix(in srgb, var(--panel) 94%, transparent);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .32);
+            z-index: 5;
+        }
+
+        .sel-label {
+            font-size: 10.5px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .sel-label b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .sel-label span {
+            display: inline-block;
+            max-width: 190px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: bottom;
+            white-space: nowrap;
+        }
+
+        .sel-clear {
+            width: 26px;
+            height: 26px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .list-empty-space {
+            flex: 1;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 12px;
+            color: var(--muted);
+            font-size: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        /* Shared inspector */
+        .inspector {
+            width: 306px;
+            flex: none;
+            border-left: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 58%, var(--window));
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .inspector-head {
+            height: 38px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .inspector-head > span {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .inspector-close {
+            width: 25px;
+            height: 25px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .inspector-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 10px 14px 12px;
+        }
+
+        .cover {
+            height: 78px;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-soft);
+            background: var(--panel-2);
+        }
+
+        .cover::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 28% 30%, rgba(255, 255, 255, .35), transparent 42%), linear-gradient(145deg, #6f4f7c, #22314c 65%, #1a2230);
+        }
+
+        .cover-badge {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            z-index: 1;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #fff;
+            background: rgba(4, 7, 12, .66);
+            border-radius: 6px;
+            padding: 3px 7px;
+        }
+
+        .insp-title {
+            margin: 8px 0 1px;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -.01em;
+        }
+
+        .insp-sub {
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .insp-progress-row {
+            margin-top: 6px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 10.5px;
+            color: var(--text-2);
+        }
+
+        .insp-progress {
+            margin-top: 5px;
+            height: 5px;
+            border-radius: 99px;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .insp-progress i {
+            display: block;
+            height: 100%;
+            width: 61%;
+            background: var(--accent);
+        }
+
+        .insp-actions {
+            margin-top: 6px;
+            display: flex;
+            gap: 5px;
+        }
+
+        .insp-actions .btn:first-child {
+            flex: 1;
+        }
+
+        .insp-actions .btn {
+            height: 26px;
+        }
+
+        .section-rule {
+            height: 1px;
+            background: var(--border-soft);
+            margin: 8px 0;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 5px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .section-title .custom-badge {
+            letter-spacing: 0;
+            text-transform: none;
+            font-size: 9.5px;
+            font-weight: 650;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-radius: 999px;
+            padding: 1px 6px;
+        }
+
+        .field-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 4px;
+            color: var(--text-2);
+            font-size: 10.5px;
+        }
+
+        .field-label .link-btn {
+            border: 0;
+            background: transparent;
+            padding: 0;
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .rename-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .rename-input {
+            flex: 1;
+            min-width: 0;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            border: 1px solid var(--accent);
+            border-radius: 7px;
+            background: var(--panel);
+            color: var(--text);
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+        }
+
+        .icon-btn {
+            width: 26px;
+            height: 26px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .icon-btn.confirm {
+            border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+            color: var(--success);
+            background: var(--success-soft);
+        }
+
+        .icon-btn.cancel {
+            border-color: var(--border-soft);
+        }
+
+        .rename-preview {
+            margin-top: 4px;
+            display: flex;
+            align-items: flex-start;
+            gap: 5px;
+            color: var(--success);
+            font-size: 9.5px;
+            line-height: 1.35;
+        }
+
+        .rename-preview .path {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 9px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 252px;
+        }
+
+        .suggestion-row {
+            margin-top: 5px;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .suggestion-row > span {
+            padding-top: 3px;
+            color: var(--muted);
+            font-size: 9.5px;
+            flex: none;
+        }
+
+        .suggestion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .suggestion-chip {
+            max-width: 100%;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 9.5px;
+            line-height: 1.35;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .suggestion-chip.selected {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .suggestion-chip.muted {
+            color: var(--muted);
+            border-style: dashed;
+        }
+
+        .insp-footer {
+            flex: none;
+            padding: 8px 14px 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .insp-footer .btn {
+            width: 100%;
+        }
+
+        /* Current modal (RenameFragment reconstruction) */
+        .modal-scrim {
+            position: absolute;
+            inset: 34px 0 26px;
+            z-index: 20;
+            background: rgba(3, 6, 11, .56);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal {
+            width: 430px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+            overflow: hidden;
+        }
+
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 14px;
+            border-bottom: 1px solid var(--border-soft);
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+
+        .modal-head .modal-close {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+        }
+
+        .modal-body {
+            padding: 12px 14px 8px;
+        }
+
+        .modal-field-label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--text-2);
+            font-size: 10.5px;
+            font-weight: 600;
+        }
+
+        .combo {
+            position: relative;
+        }
+
+        .combo-input {
+            height: 30px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            border: 1px solid var(--accent);
+            border-radius: 7px;
+            background: var(--panel-2);
+            font-size: 11px;
+            color: var(--text);
+        }
+
+        .combo-arrow {
+            position: absolute;
+            right: 8px;
+            top: 8px;
+            color: var(--muted);
+        }
+
+        .combo-popup {
+            margin-top: 2px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--panel);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, .3);
+            overflow: hidden;
+        }
+
+        .combo-option {
+            padding: 7px 9px;
+            font-size: 10.5px;
+            line-height: 1.35;
+            color: var(--text-2);
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .combo-option:last-child {
+            border-bottom: 0;
+        }
+
+        .combo-option.hover {
+            background: var(--accent-soft);
+            color: var(--text);
+        }
+
+        .combo-option.small {
+            color: var(--muted);
+        }
+
+        .modal-foot {
+            display: flex;
+            justify-content: flex-end;
+            padding: 8px 14px 12px;
+        }
+
+        .modal-foot .btn {
+            height: 30px;
+        }
+
+        /* Callouts */
+        .callout {
+            position: absolute;
+            z-index: 45;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .32);
+            opacity: 0;
+            transform: scale(.6);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            left: 1136px;
+            top: 434px;
+        }
+
+        .c2 {
+            left: 1024px;
+            top: 508px;
+        }
+
+        .c3 {
+            left: 1136px;
+            top: 462px;
+        }
+
+        .c4 {
+            left: 1136px;
+            top: 558px;
+        }
+
+        .c6 {
+            left: 700px;
+            top: 748px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li.no-num {
+            padding-left: 0;
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .review-sheet {
+            margin-top: 9px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .review-sheet .rh {
+            padding: 7px 9px;
+            font-size: 10.5px;
+            font-weight: 700;
+            border-bottom: 1px solid var(--border-soft);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .review-row {
+            padding: 7px 9px;
+            border-bottom: 1px solid var(--border-soft);
+            font-size: 9.5px;
+            color: var(--text-2);
+            line-height: 1.45;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .review-row:last-child {
+            border-bottom: 0;
+        }
+
+        .review-row .old, .review-row .new {
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .review-row .old {
+            color: var(--muted);
+        }
+
+        .review-row .new {
+            color: var(--success);
+        }
+
+        .review-row.skip .new {
+            color: var(--muted);
+        }
+
+        .review-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 5px;
+            padding: 7px 9px;
+        }
+
+        .review-foot .btn {
+            height: 24px;
+            font-size: 10px;
+        }
+
+        .anchor-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .anchor-list li {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2px;
+            font-size: 10.5px;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--text-2);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<!-- Inline icon sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M8 5v14l11-7z"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+        <path d="M8 5v14M16 5v14"/>
+    </symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="1"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+    </symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/>
+    </symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24">
+        <path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/>
+        <circle cx="6" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/>
+        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12 4.5 4.5L19 6.5"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="m21 15-5-5L5 21"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6" height="6" rx="1"/>
+        <rect x="14" y="4" width="6" height="6" rx="1"/>
+        <rect x="4" y="14" width="6" height="6" rx="1"/>
+        <rect x="14" y="14" width="6" height="6" rx="1"/>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.1M3.5 12h.1M3.5 18h.1"/>
+    </symbol>
+    <symbol id="i-table" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M3 10h18M3 15h18M9 4v16"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M9 4v16M15 4v16"/>
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M15 4v16"/>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>
+        <circle cx="16" cy="6" r="2"/>
+        <circle cx="10" cy="12" r="2"/>
+        <circle cx="18" cy="18" r="2"/>
+    </symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 6.5l3 3"/>
+    </symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6"/>
+    </symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24">
+        <path d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 0 0-14-3L4 8M4 15a8 8 0 0 0 14 3l2-2"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Rename &amp; post settings</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Mockup view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.7
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-image"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Rename &amp; post settings</strong> — current modal rename vs. proposed inline naming in the
+            Details panel.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.7 reconstruction (Downloads + RenameFragment modal)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current v7.7 Downloads workspace with rename modal">
+            <div class="win-titlebar">
+                <div class="win-title"><span class="logo-mark">V</span><span>VRipper 7.7</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation">
+                    <div class="side-brand"><span class="logo-mark">V</span><span>VRipper<small>Desktop</small></span>
+                    </div>
+                    <div class="nav-label">Work</div>
+                    <a class="nav-item active" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-download"/>
+                        </svg>
+                        Downloads<span class="nav-count hot">3</span></a>
+                    <div class="nav-label">Library</div>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-file-text"/>
+                        </svg>
+                        Thread Library<span class="nav-count">128</span></a>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-rss"/>
+                        </svg>
+                        Subscriptions<span class="nav-count">12</span></a>
+                    <div class="nav-label">Monitor</div>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-activity"/>
+                        </svg>
+                        Tasks<span class="nav-count">3</span></a>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-database"/>
+                        </svg>
+                        Logs<span class="nav-count">230</span></a>
+                    <div class="side-footer"><a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-settings"/>
+                        </svg>
+                        Settings</a></div>
+                </aside>
+
+                <section class="workspace">
+                    <header class="page-head">
+                        <div>
+                            <h1>Downloads</h1>
+                            <p><b>1</b> downloading · <b>2</b> queued · <b>1</b> completed</p>
+                        </div>
+                        <div class="head-actions">
+                            <button class="btn primary" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-plus"/>
+                                </svg>
+                                Add links
+                            </button>
+                            <button class="btn disabled" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-play"/>
+                                </svg>
+                                Start all
+                            </button>
+                            <button class="btn" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-stop"/>
+                                </svg>
+                                Stop all
+                            </button>
+                            <button class="btn icon-only" type="button" title="More queue actions">
+                                <svg class="ico">
+                                    <use href="#i-more"/>
+                                </svg>
+                            </button>
+                            <button class="btn icon-only toggle-active" type="button" title="Toggle details inspector"
+                                    aria-pressed="true">
+                                <svg class="ico">
+                                    <use href="#i-panel"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </header>
+                    <div class="queue-strip">
+                        <span><strong>Queue 48%</strong> · 237 of 492 images</span>
+                        <div class="queue-track"><i></i></div>
+                        <span>340 remaining · 0 errors</span>
+                    </div>
+                    <div class="command-bar">
+                        <div class="search-box">
+                            <svg class="ico sm">
+                                <use href="#i-search"/>
+                            </svg>
+                            <span>Search downloads</span></div>
+                        <div class="filter-chips" aria-label="Quick filters">
+                            <button class="filter-chip active" type="button">All <b>4</b></button>
+                            <button class="filter-chip" type="button">Active <b>3</b></button>
+                            <button class="filter-chip" type="button">Done <b>1</b></button>
+                            <button class="filter-chip" type="button">Paused <b class="zero">0</b></button>
+                            <button class="filter-chip" type="button">Error <b class="zero">0</b></button>
+                        </div>
+                        <div class="command-spacer"></div>
+                        <div class="view-switch" aria-label="View mode">
+                            <span class="active" title="Table"><svg class="ico sm"><use href="#i-table"/></svg></span>
+                            <span title="List"><svg class="ico sm"><use href="#i-list"/></svg></span>
+                            <span title="Grid"><svg class="ico sm"><use href="#i-grid"/></svg></span>
+                        </div>
+                        <button class="view-options" type="button" title="View options">
+                            <svg class="ico sm">
+                                <use href="#i-sliders"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="proposed-content">
+                        <section class="list-pane" aria-label="Download queue">
+                            <button type="button" class="table-menu" title="Show/hide columns">
+                                <svg class="ico sm">
+                                    <use href="#i-columns"/>
+                                </svg>
+                            </button>
+                            <table class="modern">
+                                <colgroup>
+                                    <col>
+                                    <col style="width:124px">
+                                    <col style="width:188px">
+                                    <col style="width:94px">
+                                    <col style="width:70px">
+                                </colgroup>
+                                <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Added</th>
+                                    <th></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb a"><span class="tiny-count">114</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">OnlyTease Alice Brookes — 26064</div>
+                                                <div class="s">OnlyTease<span class="sep">·</span>114 pics<span
+                                                        class="sep">·</span>6700px<span class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill queued"><svg class="ico xs"><use
+                                            href="#i-clock"/></svg>Queued #4</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:0%"></i></div>
+                                        <div class="pmeta"><span><b>0</b> / 114</span><span>Waiting</span></div>
+                                    </td>
+                                    <td class="added-cell">17 Mar 2024<br>05:58</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="selected">
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb c"><span class="tiny-count">67</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">Re Outdoor Fun Collection_134182010</div>
+                                                <div class="s">ErroticaArchives<span class="sep">·</span>67 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill downloading"><svg class="ico xs"><use
+                                            href="#i-download"/></svg>Downloading</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:61%"></i></div>
+                                        <div class="pmeta"><span><b>41</b> / 67 images</span><span>61%</span></div>
+                                    </td>
+                                    <td class="added-cell">28 Dec 2026<br>14:12</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Pause">
+                                                <svg class="ico sm">
+                                                    <use href="#i-pause"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb b"><span class="tiny-count">137</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">FemJoy Malena G — Natural</div>
+                                                <div class="s">FemJoy<span class="sep">·</span>137 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill done"><svg class="ico xs"><use href="#i-check"/></svg>Done</span>
+                                    </td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i class="done" style="width:100%"></i></div>
+                                        <div class="pmeta"><span><b>137</b> / 137 images</span><span>482.7 MiB</span>
+                                        </div>
+                                    </td>
+                                    <td class="added-cell">27 Dec 2026<br>18:40</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Open folder">
+                                                <svg class="ico sm">
+                                                    <use href="#i-folder"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb d"><span class="tiny-count">141</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">Only-Secretaries Kara Carter — 11067</div>
+                                                <div class="s">Only-Secretaries<span class="sep">·</span>141 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill queued"><svg class="ico xs"><use
+                                            href="#i-clock"/></svg>Queued #5</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:0%"></i></div>
+                                        <div class="pmeta"><span><b>0</b> / 141</span><span>Waiting</span></div>
+                                    </td>
+                                    <td class="added-cell">28 Dec 2026<br>14:14</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                            <div class="list-empty-space">Drop links anywhere in the window to add them</div>
+                            <div class="selection-bar" role="status" aria-label="Selected download actions">
+                                <span class="sel-label"><b>1 selected</b> · <span>Re Outdoor Fun Collection_134182010</span></span>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-pause"/>
+                                    </svg>
+                                    Pause
+                                </button>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-folder"/>
+                                    </svg>
+                                    Open folder
+                                </button>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-edit"/>
+                                    </svg>
+                                    Rename
+                                </button>
+                                <button class="btn small danger-ghost" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-trash"/>
+                                    </svg>
+                                    Remove
+                                </button>
+                                <button class="sel-clear" type="button" title="Clear selection">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </section>
+
+                        <aside class="inspector" aria-label="Selected download details">
+                            <div class="inspector-head"><span>Details</span>
+                                <button class="inspector-close" type="button" title="Close inspector">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="inspector-scroll">
+                                <div class="cover"><span class="cover-badge">67 images</span></div>
+                                <h2 class="insp-title">Re Outdoor Fun Collection_134182010</h2>
+                                <div class="insp-sub">ErroticaArchives · 67 images · imx.to</div>
+                                <div class="insp-progress-row"><span>Downloading</span><b>41 / 67 · 61%</b></div>
+                                <div class="insp-progress"><i></i></div>
+                                <div class="insp-actions">
+                                    <button class="btn small" type="button">
+                                        <svg class="ico sm">
+                                            <use href="#i-pause"/>
+                                        </svg>
+                                        Pause
+                                    </button>
+                                    <button class="btn small" type="button">
+                                        <svg class="ico sm">
+                                            <use href="#i-folder"/>
+                                        </svg>
+                                        Open folder
+                                    </button>
+                                    <button class="btn small icon-only" type="button" title="More actions">
+                                        <svg class="ico sm">
+                                            <use href="#i-more"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="section-rule"></div>
+                                <div class="section-title">Download info</div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Source</span><span
+                                        style="color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">vipergirls.to/threads/… ↗</span>
+                                </div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Host</span><span>imx.to (67 images)</span>
+                                </div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Saved to</span><span
+                                        style="font-family:var(--mono);font-size:9px;word-break:break-all">Downloads/Re Outdoor Fun Collection_134182010</span>
+                                </div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Queue</span><span>#2 of 4</span></div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Added</span><span>28 Dec 2026, 14:12</span>
+                                </div>
+                                <div class="meta-row" style="display:flex;gap:8px;font-size:10.5px;padding:3px 0"><span
+                                        style="color:var(--muted);min-width:74px">Other titles</span><span
+                                        style="font-size:10px">ErroticaArchives • Embodio part 2 • Malinda A • 67 photos</span>
+                                </div>
+                            </div>
+                            <div class="insp-footer">
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-image"/>
+                                    </svg>
+                                    Open post window
+                                </button>
+                            </div>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+            <footer class="queue-strip"
+                    style="border-bottom:0;border-top:1px solid var(--border-soft);height:26px;justify-content:space-between">
+                <span><strong>Local session</strong> · VRipper 7.7.0</span>
+                <span>Renaming post #128…</span>
+            </footer>
+
+            <!-- Current RenameFragment dialog reconstructed from Java/Kotlin source -->
+            <div class="modal-scrim" role="dialog" aria-modal="true" aria-label="Rename download post">
+                <div class="modal">
+                    <div class="modal-head">
+                        <span>Rename download post</span>
+                        <button class="modal-close" type="button" aria-label="Close">
+                            <svg class="ico sm">
+                                <use href="#i-x"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <span class="modal-field-label">Name</span>
+                        <div class="combo">
+                            <div class="combo-input">Re Outdoor Fun Collection_134182010</div>
+                            <span class="combo-arrow"><svg class="ico sm"><use href="#i-chevron-down"/></svg></span>
+                            <div class="combo-popup" role="listbox" aria-label="Name suggestions">
+                                <div class="combo-option hover" role="option" aria-selected="false">Re Outdoor Fun
+                                    Collection_134182010
+                                </div>
+                                <div class="combo-option" role="option" aria-selected="false">ErroticaArchives • Embodio
+                                    part 2 • Malinda A • 67 photos
+                                </div>
+                                <div class="combo-option small">Alternate title resolved from post metadata</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-foot">
+                        <button class="btn accent-outline" type="button">
+                            <svg class="ico sm">
+                                <use href="#i-edit"/>
+                            </svg>
+                            Rename
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — inline rename
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed rename and post settings">
+            <div class="win-titlebar">
+                <div class="win-title"><span class="logo-mark">V</span><span>VRipper 7.7</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation proposal">
+                    <div class="side-brand"><span class="logo-mark">V</span><span>VRipper<small>Desktop</small></span>
+                    </div>
+                    <div class="nav-label">Work</div>
+                    <a class="nav-item active" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-download"/>
+                        </svg>
+                        Downloads<span class="nav-count hot">3</span></a>
+                    <div class="nav-label">Library</div>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-file-text"/>
+                        </svg>
+                        Thread Library<span class="nav-count">128</span></a>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-rss"/>
+                        </svg>
+                        Subscriptions<span class="nav-count">12</span></a>
+                    <div class="nav-label">Monitor</div>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-activity"/>
+                        </svg>
+                        Tasks<span class="nav-count">3</span></a>
+                    <a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-database"/>
+                        </svg>
+                        Logs<span class="nav-count">230</span></a>
+                    <div class="side-footer"><a class="nav-item" href="#" onclick="return false">
+                        <svg class="ico">
+                            <use href="#i-settings"/>
+                        </svg>
+                        Settings</a></div>
+                </aside>
+
+                <section class="workspace">
+                    <header class="page-head">
+                        <div>
+                            <h1>Downloads</h1>
+                            <p><b>1</b> downloading · <b>2</b> queued · <b>1</b> completed</p>
+                        </div>
+                        <div class="head-actions">
+                            <button class="btn primary" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-plus"/>
+                                </svg>
+                                Add links
+                            </button>
+                            <button class="btn disabled" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-play"/>
+                                </svg>
+                                Start all
+                            </button>
+                            <button class="btn" type="button">
+                                <svg class="ico sm">
+                                    <use href="#i-stop"/>
+                                </svg>
+                                Stop all
+                            </button>
+                            <button class="btn icon-only" type="button" title="More queue actions">
+                                <svg class="ico">
+                                    <use href="#i-more"/>
+                                </svg>
+                            </button>
+                            <button class="btn icon-only toggle-active" type="button" title="Toggle details panel [F7]"
+                                    aria-pressed="true">
+                                <svg class="ico">
+                                    <use href="#i-panel"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </header>
+                    <div class="queue-strip">
+                        <span><strong>Queue 48%</strong> · 237 of 492 images</span>
+                        <div class="queue-track"><i></i></div>
+                        <span>340 remaining · 0 errors</span>
+                    </div>
+                    <div class="command-bar">
+                        <div class="search-box">
+                            <svg class="ico sm">
+                                <use href="#i-search"/>
+                            </svg>
+                            <span>Search downloads</span></div>
+                        <div class="filter-chips" aria-label="Quick filters">
+                            <button class="filter-chip active" type="button">All <b>4</b></button>
+                            <button class="filter-chip" type="button">Active <b>3</b></button>
+                            <button class="filter-chip" type="button">Done <b>1</b></button>
+                            <button class="filter-chip" type="button">Paused <b class="zero">0</b></button>
+                            <button class="filter-chip" type="button">Error <b class="zero">0</b></button>
+                        </div>
+                        <div class="command-spacer"></div>
+                        <div class="view-switch" aria-label="View mode">
+                            <span class="active" title="Table"><svg class="ico sm"><use href="#i-table"/></svg></span>
+                            <span title="List"><svg class="ico sm"><use href="#i-list"/></svg></span>
+                            <span title="Grid"><svg class="ico sm"><use href="#i-grid"/></svg></span>
+                        </div>
+                        <button class="view-options" type="button" title="View options">
+                            <svg class="ico sm">
+                                <use href="#i-sliders"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="proposed-content">
+                        <section class="list-pane" aria-label="Download queue">
+                            <button type="button" class="table-menu" title="Show/hide columns">
+                                <svg class="ico sm">
+                                    <use href="#i-columns"/>
+                                </svg>
+                            </button>
+                            <table class="modern">
+                                <colgroup>
+                                    <col>
+                                    <col style="width:124px">
+                                    <col style="width:188px">
+                                    <col style="width:94px">
+                                    <col style="width:70px">
+                                </colgroup>
+                                <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Added</th>
+                                    <th></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb a"><span class="tiny-count">114</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">OnlyTease Alice Brookes — 26064</div>
+                                                <div class="s">OnlyTease<span class="sep">·</span>114 pics<span
+                                                        class="sep">·</span>6700px<span class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill queued"><svg class="ico xs"><use
+                                            href="#i-clock"/></svg>Queued #4</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:0%"></i></div>
+                                        <div class="pmeta"><span><b>0</b> / 114</span><span>Waiting</span></div>
+                                    </td>
+                                    <td class="added-cell">17 Mar 2024<br>05:58</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="selected">
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb c"><span class="tiny-count">67</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">Re Outdoor Fun Collection_134182010</div>
+                                                <div class="s">ErroticaArchives<span class="sep">·</span>67 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill downloading"><svg class="ico xs"><use
+                                            href="#i-download"/></svg>Downloading</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:61%"></i></div>
+                                        <div class="pmeta"><span><b>41</b> / 67 images</span><span>61%</span></div>
+                                    </td>
+                                    <td class="added-cell">28 Dec 2026<br>14:12</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Pause">
+                                                <svg class="ico sm">
+                                                    <use href="#i-pause"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb b"><span class="tiny-count">137</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">FemJoy Malena G — Natural</div>
+                                                <div class="s">FemJoy<span class="sep">·</span>137 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill done"><svg class="ico xs"><use href="#i-check"/></svg>Done</span>
+                                    </td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i class="done" style="width:100%"></i></div>
+                                        <div class="pmeta"><span><b>137</b> / 137 images</span><span>482.7 MiB</span>
+                                        </div>
+                                    </td>
+                                    <td class="added-cell">27 Dec 2026<br>18:40</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Open folder">
+                                                <svg class="ico sm">
+                                                    <use href="#i-folder"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="title-cell">
+                                            <div class="thumb d"><span class="tiny-count">141</span></div>
+                                            <div class="title-copy">
+                                                <div class="t">Only-Secretaries Kara Carter — 11067</div>
+                                                <div class="s">Only-Secretaries<span class="sep">·</span>141 pics<span
+                                                        class="sep">·</span>imx.to
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="status-pill queued"><svg class="ico xs"><use
+                                            href="#i-clock"/></svg>Queued #5</span></td>
+                                    <td class="progress-cell">
+                                        <div class="pbar"><i style="width:0%"></i></div>
+                                        <div class="pmeta"><span><b>0</b> / 141</span><span>Waiting</span></div>
+                                    </td>
+                                    <td class="added-cell">28 Dec 2026<br>14:14</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="More">
+                                                <svg class="ico sm">
+                                                    <use href="#i-more"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                            <div class="list-empty-space">Drop links anywhere in the window to add them</div>
+                            <div class="selection-bar" role="status" aria-label="Selected download actions">
+                                <span class="sel-label"><b>1 selected</b> · <span>Re Outdoor Fun Collection_134182010</span></span>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-pause"/>
+                                    </svg>
+                                    Pause
+                                </button>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-folder"/>
+                                    </svg>
+                                    Open folder
+                                </button>
+                                <button class="btn small accent-outline" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-edit"/>
+                                    </svg>
+                                    Rename
+                                </button>
+                                <button class="btn small danger-ghost" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-trash"/>
+                                    </svg>
+                                    Remove
+                                </button>
+                                <button class="sel-clear" type="button" title="Clear selection">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </section>
+
+                        <aside class="inspector" aria-label="Selected download details and post settings">
+                            <div class="inspector-head"><span>Details</span>
+                                <button class="inspector-close" type="button" title="Close details panel">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="inspector-scroll">
+                                <div class="cover"><span class="cover-badge">67 images</span></div>
+                                <h2 class="insp-title">Re Outdoor Fun Collection_134182010</h2>
+                                <div class="insp-sub">ErroticaArchives · 67 images · imx.to</div>
+                                <div class="insp-progress-row"><span>Downloading</span><b>41 / 67 · 61%</b></div>
+                                <div class="insp-progress"><i></i></div>
+                                <div class="insp-actions">
+                                    <button class="btn small" type="button">
+                                        <svg class="ico sm">
+                                            <use href="#i-pause"/>
+                                        </svg>
+                                        Pause
+                                    </button>
+                                    <button class="btn small" type="button">
+                                        <svg class="ico sm">
+                                            <use href="#i-folder"/>
+                                        </svg>
+                                        Open folder
+                                    </button>
+                                    <button class="btn small icon-only" type="button" title="More actions">
+                                        <svg class="ico sm">
+                                            <use href="#i-more"/>
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title"><span>Storage &amp; naming</span><span class="custom-badge">Stage A · shipped</span>
+                                </div>
+
+                                <div class="field-label">
+                                    <span>Folder name</span>
+                                    <button class="link-btn" type="button">
+                                        <svg class="ico xs" style="vertical-align:-1px">
+                                            <use href="#i-rotate"/>
+                                        </svg>
+                                        Auto rename
+                                    </button>
+                                </div>
+                                <div class="rename-row">
+                                    <div class="rename-input"
+                                         title="ErroticaArchives • Embodio part 2 • Malinda A • 67 photos">
+                                        ErroticaArchives • Embodio part 2 • Malinda A • 67 photos
+                                    </div>
+                                    <button class="icon-btn confirm" type="button" title="Save name">
+                                        <svg class="ico sm">
+                                            <use href="#i-check"/>
+                                        </svg>
+                                    </button>
+                                    <button class="icon-btn cancel" type="button" title="Cancel rename">
+                                        <svg class="ico sm">
+                                            <use href="#i-x"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="rename-preview">
+                                    <svg class="ico xs" style="margin-top:1px">
+                                        <use href="#i-check"/>
+                                    </svg>
+                                    <span>Valid on Windows, macOS &amp; Linux
+                    <span class="path">~/Downloads/ErroticaArchives • Embodio part 2 • Malinda A • 67 photos</span>
+                  </span>
+                                </div>
+                                <div class="suggestion-row">
+                                    <span>Titles</span>
+                                    <div class="suggestion-chips">
+                                        <button class="suggestion-chip muted" type="button">Re Outdoor Fun
+                                            Collection_134182010
+                                        </button>
+                                        <button class="suggestion-chip selected" type="button">ErroticaArchives •
+                                            Embodio part 2 • Malinda A • 67 photos
+                                        </button>
+                                    </div>
+                                </div>
+
+                            </div>
+                            <div class="insp-footer">
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-image"/>
+                                    </svg>
+                                    Open post window
+                                </button>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <!-- Numbered callouts -->
+                    <span class="callout c1" aria-hidden="true">1</span>
+                    <span class="callout c4" aria-hidden="true">2</span>
+                    <span class="callout c3" aria-hidden="true">3</span>
+                    <span class="callout c2" aria-hidden="true">4</span>
+                    <span class="callout c6" aria-hidden="true">5</span>
+                </section>
+            </div>
+            <footer class="queue-strip"
+                    style="border-bottom:0;border-top:1px solid var(--border-soft);height:26px;justify-content:space-between">
+                <span><strong>Local session</strong> · VRipper 7.7.0</span>
+                <span>Name updated · moved 41 finished files</span>
+            </footer>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Rename &amp; post settings · review</div>
+    <h3>Name the post where you<br>look at it</h3>
+    <p class="lede">The current rename modal asks for one string in isolation, hides alternate titles behind a combo
+        box, and closes before the asynchronous rename knows whether it worked.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Modal is too thin · rename has no preview or review
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction (v7.7)</h4>
+        <ul class="note-list">
+            <li class="no-num"><b>Bug #463 — auto rename while downloading splits folders.</b> <code>RenameTask</code>
+                holds the shared post lock and moves already-recorded files + updates <code>folderName</code>, but
+                <code>ImageDownloadRunnable</code> writes to the frozen <code>task.post</code> snapshot it received at
+                dispatch and never takes <code>PostMutationLock</code>. Images finishing after the rename recreate the
+                old directory, leaving two folders. The modal also closes immediately, so the failure is only visible in
+                Tasks/Logs.
+            </li>
+            <li class="no-num"><b>Modal interrupts the queue.</b> Rename is a 430 px modal with one editable combo and a
+                single button; it blocks the list and closes before the result is known.
+            </li>
+            <li class="no-num"><b>Alternate titles are hidden.</b> <code>resolvedNames</code> are only discoverable by
+                opening the combo dropdown. Long names are hard to compare and there is no preview of the sanitized
+                folder name.
+            </li>
+            <li class="no-num"><b>No validation or conflict feedback.</b> Illegal characters, Windows reserved names,
+                240-byte truncation and existing-folder conflicts are handled silently in core; the user sees the raw
+                input until the task succeeds or fails.
+            </li>
+            <li class="no-num"><b>Bulk auto rename is blind.</b> <code>renameToFirst</code> applies the first resolved
+                title to every selected post immediately; posts without an alternate title stay unchanged, and nothing
+                previews the before/after list.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Proposed response</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Inline rename in the Details panel</b> <em>— Stage A shipped</em>
+                (Downloads and the Post window's Metadata tab share one component). Pencil edit opens a focused input
+                with Save / Cancel; Enter saves, Esc cancels. The Rename selection-bar button and context item focus
+                this same editor instead of opening a modal.
+            </li>
+            <li><span class="n">2</span><b>Alternative titles become visible chips.</b> <em>Stage A shipped</em> — click
+                a resolved title to fill the field; <b>Auto rename</b> fills and applies the first resolved title with
+                an inline Undo. For multiple selected posts, Auto rename opens a compact review sheet listing before →
+                after and skipped posts.
+            </li>
+            <li><span class="n">3</span><b>Live sanitized preview and inline errors.</b> <em>Stage A shipped</em> — show
+                the exact destination path using shared sanitize rules before committing; report move conflicts and task
+                failures inside the editor instead of only in Tasks.
+            </li>
+            <li><span class="n">4</span><b>Safe renames while downloading.</b> <em>Stage A shipped</em> — fix #463 by
+                serializing image finalization with rename moves through <code>PostMutationLock</code> and resolving the
+                current folder at move time (not the frozen task snapshot).
+            </li>
+            <li><span class="n">5</span><b>Scope stays predictable.</b> Single rename is safe for queued and downloading
+                posts; storage root, global Organization defaults, concurrency, auto-start and automation configuration
+                stay in Settings.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts 1–4 map to the inspector in the proposed frame; 5 marks the selection-bar
+            Rename entry point.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Proposed multi-select Auto rename review</h4>
+        <div class="review-sheet" aria-label="Auto rename review sheet sketch">
+            <div class="rh"><span>Auto rename · 3 selected</span><span style="color:var(--muted);font-weight:500">review before apply</span>
+            </div>
+            <div class="review-row">
+                <div class="old">Re Outdoor Fun Collection_134182010</div>
+                <div class="new">→ ErroticaArchives • Embodio part 2 • Malinda A • 67 photos</div>
+            </div>
+            <div class="review-row">
+                <div class="old">OnlyTease Alice Brookes — 26064</div>
+                <div class="new">→ OnlyTease Alice Brookes — 26064 <span style="color:var(--muted)">(no change)</span>
+                </div>
+            </div>
+            <div class="review-row skip">
+                <div class="old">Only-Secretaries Kara Carter — 11067</div>
+                <div class="new">→ skipped · no alternate title</div>
+            </div>
+            <div class="review-foot">
+                <button class="btn small" type="button">Cancel</button>
+                <button class="btn small primary" type="button">Rename 2 posts</button>
+            </div>
+        </div>
+        <p class="note-callout">Single-post auto rename stays one click (with inline Undo). The review sheet appears
+            only for multiple selected posts, replacing the silent <code>renameToFirst</code> bulk apply. Rows stay on
+            one line (current → target side by side, ellipsized with full-name tooltips) and the list grows vertically
+            when the window is resized.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Settings scope</h4>
+        <ul class="note-list">
+            <li class="no-num"><b>Keep global:</b> download root path, concurrency, timeout/retries/proxy, auto-start
+                (Start/Pause already covers it), auto-queue threshold (thread add-time), clear-completed (lifecycle),
+                host toggles, Organization defaults, automation action/targets (custom fields + run/retry/skip already
+                exist), viewer/Post-window settings, Viper login/watch settings.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Implementation status</h4>
+        <ul class="note-list">
+            <li class="no-num"><b>Stage A shipped:</b> shared <code>PostNamingSection</code> in the Downloads inspector
+                and Post window Metadata tab, chips, sanitized preview, inline errors, single-post Auto rename + inline
+                Undo, multi-select review sheet, rename RPC validation/result mapping, and the #463 finalize/rename fix.
+                <code>RenameFragment</code> is removed.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Code anchors</h4>
+        <ul class="anchor-list">
+            <li><code>.../components/PostNamingSection.kt</code><span>Shared inline folder name editor, chips, preview, errors and Auto rename/Undo used by both inspectors.</span>
+            </li>
+            <li><code>.../components/fragments/BulkRenameReviewFragment.kt</code><span>Multi-select Auto rename review sheet (before → after, no-change and skipped rows).</span>
+            </li>
+            <li><code>.../utils/RenameSupport.kt</code><span>Pure preview/sanitize and bulk planning helpers.</span>
+            </li>
+            <li><code>.../controller/PostsTabController.kt</code> · <code>.../components/views/PostsView.kt</code><span>Selection-bar and context-menu Rename/Auto rename routing.</span>
+            </li>
+            <li><code>.../components/views/PostInfoView.kt</code> · <code>.../fragments/PostDetailsPane.kt</code><span>Downloads inspector and Post window Metadata tab hosting <code>PostNamingSection</code>.</span>
+            </li>
+            <li><code>vripper-core/.../tasks/RenameTask.kt</code> · <code>utilities/FolderNames.kt</code><span>Locked rename, filesystem move, leftover-file sweep and shared sanitize rules.</span>
+            </li>
+            <li><code>vripper-core/.../services/download/ImageDownloadRunnable.kt</code> ·
+                <code>DownloadCoordinator.kt</code> ·
+                <code>PersistenceWriter.kt</code><span>#463 fix: finalize under <code>PostMutationLock</code>, resolve the current folder via <code>DownloadPersistence.findPost</code>, protect authoritative folder names.</span>
+            </li>
+            <li><code>vripper-core/.../services/AppEndpointService.kt</code> · <code>vripper-web/.../grpc/GrpcServerExceptionInterceptor.kt</code><span>Rename validation, awaited result and domain error mapping (<code>INVALID_ARGUMENT</code>/<code>NOT_FOUND</code>/<code>FAILED_PRECONDITION</code>).</span>
+            </li>
+            <li><code>vripper-core/.../services/KeyedLock.kt</code><span><code>PostMutationLock.shared</code> shared by rename, automation and download finalization.</span>
+            </li>
+        </ul>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+
+        const DESIGN_WIDTH = 1400;
+        const DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => {
+                tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next));
+            });
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => setView(tab.dataset.viewFor, true));
+        });
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            setTheme(html.dataset.theme === 'light' ? 'dark' : 'light');
+        });
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

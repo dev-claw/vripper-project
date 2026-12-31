@@ -1,264 +1,75 @@
 package me.vripper.gui.components.views
 
-import javafx.beans.binding.Bindings
-
-import atlantafx.base.theme.Styles
-import atlantafx.base.theme.Tweaks
-import javafx.beans.property.SimpleStringProperty
-import javafx.collections.FXCollections
-import javafx.collections.ObservableList
-import javafx.geometry.Insets
-import javafx.geometry.Pos
-import javafx.scene.control.*
-import javafx.scene.layout.Priority
-import javafx.scene.layout.VBox
-import javafx.scene.input.KeyCode
-import javafx.scene.input.KeyEvent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import me.vripper.gui.components.EmptyState
 import me.vripper.gui.components.Shared
-import me.vripper.gui.components.fragments.ThreadSelectionTableFragment
 import me.vripper.gui.controller.ThreadController
-import me.vripper.gui.event.GuiEventBus
-import me.vripper.gui.model.ThreadModel
+import me.vripper.gui.controller.WidgetsController
+import me.vripper.gui.fx.View
 import me.vripper.gui.utils.TableId
-import me.vripper.gui.utils.openLink
-import me.vripper.model.StateChange
-import me.vripper.model.StateChangeType
-import me.vripper.model.StateStreamEvent
 import org.kordamp.ikonli.feather.Feather
-import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.*
 
-class ThreadTableView : View() {
+/**
+ * Thread Library tab. Delegates to [ThreadLibraryPane], the shared workspace
+ * also used by Subscriptions.
+ */
+class ThreadTableView : View("Thread Library") {
 
-    private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val threadController: ThreadController by inject()
+    private val widgetsController: WidgetsController by inject()
     private val mainView: MainView by inject()
-    private val tableView: TableView<ThreadModel>
-    private val searchInput = Shared.threadsSearchInput
-    private val items: ObservableList<ThreadModel> = FXCollections.observableArrayList()
-    private val filteredItems = SortedFilteredList(items)
-    private val loadingPlaceholder = Label("Loading")
-    private val connectionFailurePlaceholder = Label("Connection Failure")
-    private val emptyMessage = SimpleStringProperty("No threads yet")
-    private val emptyPlaceholder = EmptyState.create(Feather.MESSAGE_SQUARE, emptyMessage)
 
-    override val root = vbox {}
+    private val pane = ThreadLibraryPane(
+        config = ThreadLibraryConfig(
+            pageTitle = "Thread Library",
+            itemNounSingular = "thread",
+            itemNounPlural = "threads",
+            tableId = TableId.THREADS,
+            pickerOrigin = "Thread Library",
+            searchInput = Shared.threadsSearchInput,
+            quickFilter = Shared.threadQuickFilter,
+            searchPrompt = "Search threads, IDs, people",
+            searchTooltip = "Filter threads by title, URL, forum, starter, last poster, created or any ID",
+            commandNote = "Metadata refreshes with the watcher",
+            emptyIcon = Feather.MESSAGE_SQUARE,
+            emptyTitle = "No threads in the library yet",
+            noMatchTitle = "No matching threads",
+            emptyGuidance = "Threads larger than the auto-queue threshold are saved to the library automatically.",
+            titleIcon = Feather.FILE_TEXT,
+            detailsTitle = "Thread details",
+            detailsEmptyTitle = "No thread selected",
+            detailsEmptyMessage = "Select a thread to see all 19 metadata fields.",
+            detailsFootnote = "All 19 fields from the core ThreadEntity are shown here; " +
+                    "optional table columns expose the same values inline.",
+            detailsVisibleProperty = widgetsController.currentSettings.visibleThreadDetailsPanelProperty,
+            clearMenuLabel = "Clear library",
+            clearMenuTooltip = "More library actions: Clear library",
+            clearConfirmTitle = "Clear thread library",
+            clearConfirmPrompt = "Are you sure you want to clear the thread library?",
+            removeConfirmTitle = "Clean threads",
+            removeConfirmPrompt = { count ->
+                "Confirm removal of $count thread${if (count > 1) "s" else ""}?"
+            },
+        ),
+        source = ThreadLibrarySource(
+            changes = threadController.threadChanges,
+            delete = { threadIds -> threadController.delete(threadIds) },
+            clearAll = { threadController.clearAll() },
+        ),
+        threadController = threadController,
+        ownerStage = { primaryStage },
+        isActiveTab = { mainView.isActive("thread-tab") },
+    )
+
+    override val root = pane.root
+
+    val totalCountProperty get() = pane.totalCountProperty
 
     init {
-        searchInput.addListener { _, _, _ -> applyThreadFilter() }
-        applyThreadFilter()
-        with(root) {
-            hbox {
-                padding = Insets(8.0)
-                spacing = 8.0
-                alignment = Pos.CENTER_LEFT
-                button("Clear library", FontIcon.of(Feather.TRASH_2)) {
-                    action { clearThreads() }
-                }
-            }
-            tableView = tableview(filteredItems) {
-                isTableMenuButtonVisible = true
-                primaryStage.addEventFilter(KeyEvent.KEY_PRESSED) { event ->
-                    if (event.code == KeyCode.DELETE) {
-                        if (isCurrentTab() && selectionModel.selectedItems.isNotEmpty() && this.isFocused) {
-                            deleteSelected()
-                        }
-                    }
-                }
-                addClass(Styles.DENSE, Tweaks.EDGE_TO_EDGE)
-                selectionModel.selectionMode = SelectionMode.MULTIPLE
-                setRowFactory {
-                    val tableRow = TableRow<ThreadModel>()
-
-                    tableRow.setOnMouseClicked {
-                        if (it.clickCount == 2 && tableRow.item != null) {
-                            selectPosts(tableRow.item.threadId)
-                        }
-                    }
-
-                    val selectItem = MenuItem("Select posts").apply {
-                        setOnAction {
-                            selectPosts(tableRow.item.threadId)
-                        }
-                        graphic = FontIcon.of(Feather.MENU)
-                    }
-
-                    val urlItem = MenuItem("Open link").apply {
-                        setOnAction {
-                            openLink(tableRow.item.link)
-                        }
-                        graphic = FontIcon.of(Feather.LINK)
-                    }
-
-                    val deleteItem = MenuItem("Delete").apply {
-                        setOnAction {
-                            deleteSelected()
-                        }
-                        graphic = FontIcon.of(Feather.TRASH)
-                    }
-
-                    val contextMenu = ContextMenu()
-                    contextMenu.items.addAll(selectItem, urlItem, SeparatorMenuItem(), deleteItem)
-                    tableRow.contextMenuProperty()
-                        .bind(tableRow.emptyProperty().map { empty -> if (empty) null else contextMenu })
-                    tableRow
-                }
-                persistedColumn(TableId.THREADS, "title", "Title", ThreadModel::titleProperty, 350.0)
-                persistedColumn(TableId.THREADS, "link", "URL", ThreadModel::linkProperty, 350.0)
-                persistedColumn(TableId.THREADS, "count", "Count", ThreadModel::totalProperty, 100.0)
-                persistedColumn(TableId.THREADS, "forum", "Forum", ThreadModel::forumProperty, 150.0)
-                persistedColumn(TableId.THREADS, "prefix", "Prefix", ThreadModel::prefixIdProperty, 120.0)
-                persistedColumn(TableId.THREADS, "starter", "Starter", ThreadModel::starterProperty, 150.0)
-                persistedColumn(TableId.THREADS, "lastPost", "Last post", ThreadModel::lastPostProperty, 150.0)
-                persistedColumn(TableId.THREADS, "lastPoster", "Last poster", ThreadModel::lastPosterProperty, 150.0)
-                persistedColumn(TableId.THREADS, "replyCount", "Replies", ThreadModel::replyCountProperty, 100.0)
-                persistedColumn(TableId.THREADS, "views", "Views", ThreadModel::viewsProperty, 100.0)
-            }
-            tableView.maxHeight = Double.MAX_VALUE
-            VBox.setVgrow(tableView, Priority.ALWAYS)
-        }
-
-        titleProperty.bind(Bindings.size(filteredItems).map {
-            if (it.toLong() > 0) {
-                "Thread Library (${it.toLong()})"
-            } else {
-                "Thread Library"
-            }
+        titleProperty.bind(pane.filteredCountProperty.map {
+            if (it.toLong() > 0) "Thread Library (${it.toLong()})" else "Thread Library"
         })
-        tableView.placeholder = loadingPlaceholder
-
-        coroutineScope.launch {
-            threadController.threadChanges.collect { event ->
-                runLater {
-                    when (event) {
-                        is StateStreamEvent.Snapshot -> {
-                            items.setAll(event.snapshot.items)
-                            tableView.placeholder = emptyPlaceholder
-                        }
-
-                        is StateStreamEvent.Change -> applyChange(event.change)
-                    }
-                }
-            }
-        }
-
-        coroutineScope.launch {
-            GuiEventBus.events.collect {
-                when (it) {
-                    GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> runLater {
-                        tableView.placeholder = loadingPlaceholder
-                    }
-
-                    GuiEventBus.ChangingSession -> runLater {
-                        tableView.placeholder = loadingPlaceholder
-                        items.clear()
-                    }
-
-                    is GuiEventBus.ConnectionFailure -> runLater {
-                        tableView.placeholder = connectionFailurePlaceholder
-                    }
-
-                    is GuiEventBus.ConnectionRecovered -> runLater {
-                        tableView.placeholder = emptyPlaceholder
-                    }
-
-                    else -> {}
-                }
-            }
-        }
     }
 
-    private fun applyChange(change: StateChange<ThreadModel>) {
-        when (change.type) {
-            StateChangeType.UPSERT -> {
-                val thread = change.item ?: return
-                val existing = items.find { it.threadId == change.id }
-                if (existing == null) {
-                    items.add(thread)
-                } else {
-                    existing.title = thread.title
-                    existing.link = thread.link
-                    existing.total = thread.total
-                    existing.forum = thread.forum
-                    existing.prefixId = thread.prefixId
-                    existing.starter = thread.starter
-                    existing.lastPost = thread.lastPost
-                    existing.lastPoster = thread.lastPoster
-                    existing.replyCount = thread.replyCount
-                    existing.views = thread.views
-                    existing.newestPostId = thread.newestPostId
-                    existing.sticky = thread.sticky
-                    existing.open = thread.open
-                }
-            }
-
-            StateChangeType.DELETED -> items.removeIf { it.threadId == change.id }
-            StateChangeType.CLEARED -> items.clear()
-        }
-    }
-
-    private fun applyThreadFilter() {
-        val query = searchInput.get().orEmpty().trim()
-        emptyMessage.set(
-            if (query.isBlank()) "No threads in the library yet" else "No matching threads"
-        )
-        filteredItems.predicate = { thread ->
-            matchesQuery(thread, query)
-        }
-    }
-
-    private fun matchesQuery(thread: ThreadModel, query: String): Boolean =
-        query.isBlank() ||
-                thread.title.contains(query, ignoreCase = true) ||
-                thread.link.contains(query, ignoreCase = true) ||
-                thread.forum.contains(query, ignoreCase = true) ||
-                thread.prefixId.contains(query, ignoreCase = true) ||
-                thread.starter.contains(query, ignoreCase = true) ||
-                thread.threadId.toString().contains(query)
-
-    private fun isCurrentTab(): Boolean = mainView.root.selectionModel.selectedItem.id == "thread-tab"
-
-    private fun deleteSelected() {
-        val threadIdList = tableView.selectionModel.selectedItems.map { it.threadId }
-        confirm(
-            "",
-            "Confirm removal of ${threadIdList.size} thread${if (threadIdList.size > 1) "s" else ""}?",
-            ButtonType.YES,
-            ButtonType.NO,
-            owner = primaryStage,
-            title = "Clean threads"
-        ) {
-            coroutineScope.launch {
-                threadController.delete(threadIdList)
-            }
-        }
-    }
-
-    private fun clearThreads() {
-        confirm(
-            "",
-            "Are you sure you want to clear the thread library?",
-            ButtonType.YES,
-            ButtonType.NO,
-            owner = primaryStage,
-            title = "Clear thread library"
-        ) {
-            coroutineScope.launch {
-                threadController.clearAll()
-            }
-        }
-    }
-
-    private fun selectPosts(threadId: Long) {
-        find<ThreadSelectionTableFragment>(mapOf(ThreadSelectionTableFragment::threadId to threadId)).openModal()
-            ?.apply {
-                minWidth = 100.0
-                minHeight = 100.0
-            }
+    fun openPostPickerFromHints(threadId: Long, title: String, link: String) {
+        pane.openPostPickerFromHints(threadId, title, link)
     }
 }

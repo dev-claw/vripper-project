@@ -27,6 +27,10 @@ class TaskController : Controller() {
 
     private val taskScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val taskMap = MutableStateFlow<Map<Long, TaskModel>>(emptyMap())
+    private val _tasksLoaded = MutableStateFlow(false)
+
+    /** True after the task state stream has delivered its first snapshot. */
+    val tasksLoaded: StateFlow<Boolean> = _tasksLoaded
 
     val tasks: StateFlow<List<TaskModel>> = taskMap
         .map { current ->
@@ -57,7 +61,11 @@ class TaskController : Controller() {
         taskScope.launch {
             GuiEventBus.events.collect { event ->
                 when (event) {
-                    GuiEventBus.ChangingSession -> taskMap.value = emptyMap()
+                    GuiEventBus.ChangingSession -> {
+                        taskMap.value = emptyMap()
+                        _tasksLoaded.value = false
+                    }
+
                     else -> {}
                 }
             }
@@ -76,9 +84,11 @@ class TaskController : Controller() {
         when (event) {
             is StateStreamEvent.Snapshot -> {
                 taskMap.value = event.snapshot.items.associate { it.id to mapper(it) }
+                _tasksLoaded.value = true
             }
 
             is StateStreamEvent.Change -> {
+                _tasksLoaded.value = true
                 val change = event.change
                 when (change.type) {
                     StateChangeType.UPSERT -> change.item?.let { task ->

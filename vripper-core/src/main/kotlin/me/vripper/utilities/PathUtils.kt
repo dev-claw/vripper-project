@@ -7,7 +7,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.util.UUID
+import java.util.*
 import kotlin.io.path.Path
 import kotlin.io.path.listDirectoryEntries
 
@@ -15,15 +15,6 @@ import kotlin.io.path.listDirectoryEntries
 internal object PathUtils {
     private val log by LoggerDelegate()
     private val imageExtensions = listOf("bmp", "gif", "jpg", "jpeg", "png", "webp")
-    private val illegalCharacters = Regex("""[.\\/:*?"<>|\p{Cntrl}]""")
-    private val windowsReservedNames: Set<String> = buildSet {
-        addAll(listOf("CON", "PRN", "AUX", "NUL"))
-        (1..9).forEach {
-            add("COM$it")
-            add("LPT$it")
-        }
-    }
-    private const val MAX_COMPONENT_BYTES = 240
 
 
     fun calculateDownloadPath(
@@ -120,45 +111,9 @@ internal object PathUtils {
      * @return Sanitized local path string
      */
     fun sanitize(path: String): String {
-        var sanitizedPath = path.replace(illegalCharacters, "_")
-            .trim()
-            .trimEnd('.', ' ')
-        if (sanitizedPath.isBlank()) {
-            sanitizedPath = "_"
-        }
-        if (sanitizedPath.substringBefore('.').uppercase() in windowsReservedNames) {
-            sanitizedPath = "_$sanitizedPath"
-        }
-        sanitizedPath = truncateToBytes(sanitizedPath, MAX_COMPONENT_BYTES)
-            .trimEnd('.', ' ')
-            .ifBlank { "_" }
+        val sanitizedPath = FolderNames.sanitize(path)
         log.debug(String.format("%s sanitized to %s", path, sanitizedPath))
         return sanitizedPath
-    }
-
-    private fun truncateToBytes(value: String, maxBytes: Int): String {
-        if (value.toByteArray(Charsets.UTF_8).size <= maxBytes) {
-            return value
-        }
-        val result = StringBuilder()
-        var byteCount = 0
-        var index = 0
-        while (index < value.length) {
-            val codePoint = value.codePointAt(index)
-            val codePointBytes = when {
-                codePoint <= 0x7F -> 1
-                codePoint <= 0x7FF -> 2
-                codePoint <= 0xFFFF -> 3
-                else -> 4
-            }
-            if (byteCount + codePointBytes > maxBytes) {
-                break
-            }
-            result.appendCodePoint(codePoint)
-            byteCount += codePointBytes
-            index += Character.charCount(codePoint)
-        }
-        return result.toString()
     }
 
     fun getExtension(fileName: String): String {

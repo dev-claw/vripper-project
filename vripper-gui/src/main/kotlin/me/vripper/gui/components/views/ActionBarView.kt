@@ -1,158 +1,48 @@
 package me.vripper.gui.components.views
 
-import javafx.geometry.Insets
-
-import atlantafx.base.theme.Styles
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleIntegerProperty
-import javafx.beans.property.StringProperty
-import javafx.geometry.Orientation
 import javafx.geometry.Pos
+import javafx.geometry.Side
+import javafx.scene.control.Button
 import javafx.scene.control.ButtonType
-import javafx.scene.control.ContentDisplay
-import javafx.scene.control.Label
-import javafx.scene.control.TextField
-import javafx.scene.control.Tooltip
-import javafx.scene.image.Image
-import javafx.scene.image.ImageView
+import javafx.scene.control.ContextMenu
+import javafx.scene.control.MenuItem
 import javafx.scene.layout.HBox
-import javafx.scene.layout.Priority
-import kotlinx.coroutines.*
-import me.vripper.gui.components.Shared
-import me.vripper.gui.components.fragments.AddLinksFragment
-import me.vripper.gui.components.fragments.SettingsFragment
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.ActionBarController
 import me.vripper.gui.controller.PostController
 import me.vripper.gui.controller.PostsTabController
-import me.vripper.gui.controller.SettingsController
+import me.vripper.gui.fx.*
+import me.vripper.gui.utils.AppThemeManager
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.*
 
+/**
+ * Queue-wide download commands for the Downloads workspace header. Primary
+ * start/stop-all actions are always visible; destructive cleanup stays in the
+ * overflow menu so it is harder to trigger by accident.
+ */
 class ActionBarView : View() {
+
     private val downloadActiveProperty = SimpleBooleanProperty(true)
     private val postController: PostController by inject()
     private val postsController: PostsTabController by inject()
     private val actionBarController: ActionBarController by inject()
-    private val settingsController: SettingsController by inject()
-    private val mainView: MainView by inject()
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = SimpleIntegerProperty(0)
 
-    private lateinit var searchField: TextField
-    private var activeSearchProperty: StringProperty? = null
-
-    override val root = toolbar {}
+    override val root = HBox(6.0).apply {
+        alignment = Pos.CENTER_LEFT
+        children.addAll(buildStartAllButton(), buildStopAllButton(), buildOverflowButton())
+    }
 
     init {
-        with(root) {
-            this.id = "action_toolbar"
-            padding = Insets(5.0, 0.0, 5.0, 5.0)
-
-            add(buildBrand())
-            separator(Orientation.VERTICAL)
-
-            searchField = TextField().apply {
-                promptText = "Search posts"
-                minWidth = 220.0
-                prefWidth = 320.0
-                maxWidth = Double.MAX_VALUE
-                HBox.setHgrow(this, Priority.ALWAYS)
-                tooltip("Filter posts by title, ID, host, status or path")
-            }
-            add(searchField)
-            separator(Orientation.VERTICAL)
-
-            button("Add links", FontIcon.of(Feather.PLUS)) {
-                contentDisplay = ContentDisplay.GRAPHIC_ONLY
-                tooltip("Add links [Ctrl+L]")
-                action {
-                    find<AddLinksFragment>().apply {
-                        input.clear()
-                    }.openModal()?.apply {
-                        minWidth = 100.0
-                        minHeight = 100.0
-                    }
-                }
-            }
-            separator(Orientation.VERTICAL)
-
-            button("Start All", FontIcon.of(Feather.PLAY)) {
-                contentDisplay = ContentDisplay.GRAPHIC_ONLY
-                tooltip("Start downloads [Ctrl+S]")
-                disableWhen(downloadActiveProperty)
-                action {
-                    coroutineScope.launch {
-                        postController.startAll()
-                    }
-                }
-            }
-            button("Stop All", FontIcon.of(Feather.SQUARE)) {
-                contentDisplay = ContentDisplay.GRAPHIC_ONLY
-                tooltip("Stops all running downloads [Ctrl+Q]")
-                disableWhen(downloadActiveProperty.not())
-                action {
-                    coroutineScope.launch {
-                        postController.stopAll()
-                    }
-                }
-            }
-            button("Clear", FontIcon.of(Feather.TRASH_2)) {
-                contentDisplay = ContentDisplay.GRAPHIC_ONLY
-                tooltip("Clear all finished downloads [Ctrl+Del]")
-                action {
-                    confirmWithOption(
-                        "",
-                        "Confirm removal of finished posts?",
-                        "Also delete the downloaded images from disk",
-                        ButtonType.YES,
-                        ButtonType.NO,
-                        owner = primaryStage,
-                        title = "Clean finished posts"
-                    ) { deleteImages ->
-                        coroutineScope.launch {
-                            val clearPosts = async { postController.clearPosts(deleteImages) }.await()
-                            runLater {
-                                postsController.removePostsByIds(clearPosts)
-                            }
-                        }
-                    }
-                }
-            }
-            separator(Orientation.VERTICAL)
-            button("Settings", FontIcon.of(Feather.SETTINGS)) {
-                contentDisplay = ContentDisplay.GRAPHIC_ONLY
-                tooltip("Open settings menu [Ctrl+P]")
-                action {
-                    coroutineScope.launch {
-                        val downloadSettings = settingsController.findDownloadSettings()
-                        val connectionSettings = settingsController.findConnectionSettings()
-                        val viperGirlsSettings = settingsController.findViperGirlsSettings()
-                        val systemSettings = settingsController.findSystemSettings()
-                        val automationSettings = settingsController.findAutomationSettings()
-                        val hostSettings = settingsController.findHostSettings()
-                        runLater {
-                            find<SettingsFragment>(
-                                mapOf(
-                                    SettingsFragment::downloadSettings to downloadSettings,
-                                    SettingsFragment::connectionSettings to connectionSettings,
-                                    SettingsFragment::viperSettings to viperGirlsSettings,
-                                    SettingsFragment::systemSettings to systemSettings,
-                                    SettingsFragment::automationSettings to automationSettings,
-                                    SettingsFragment::hostSettings to hostSettings,
-                                )
-                            ).openModal()
-                        }
-                    }
-
-                }
-            }
-
-        }
-
-        mainView.root.selectionModel.selectedItemProperty().onChange { updateContext() }
-        updateContext()
-
         downloadActiveProperty.bind(running.greaterThan(0))
 
         coroutineScope.launch {
@@ -164,62 +54,95 @@ class ActionBarView : View() {
         }
     }
 
-    private fun buildBrand(): HBox = HBox(6.0).apply {
-        alignment = Pos.CENTER_LEFT
-        children.add(ImageView(Image("icons/32x32.png")).apply {
-            fitWidth = 22.0
-            fitHeight = 22.0
-            isPreserveRatio = true
-        })
-        children.add(Label("VRipper").apply {
-            addClass(Styles.TEXT_BOLD)
-            style = "-fx-font-size: 1.05em;"
-        })
+    private fun queueButton(
+        text: String,
+        feather: Feather,
+        tooltipText: String,
+        action: () -> Unit,
+    ): Button {
+        val icon = FontIcon.of(feather).apply { iconSize = 14 }
+        return Button(text, iconGraphic(icon)).apply {
+            contentDisplay = javafx.scene.control.ContentDisplay.LEFT
+            graphicTextGap = 6.0
+            alignment = Pos.CENTER
+            minHeight = 32.0
+            prefHeight = 32.0
+            maxHeight = 32.0
+            tooltip(tooltipText)
+            setOnAction { action() }
+        }
     }
 
-    private fun updateContext() {
-        val tabId = mainView.root.selectionModel.selectedItem?.id ?: "download-tab"
-        val target = when (tabId) {
-            "thread-tab" -> SearchTarget(
-                Shared.threadsSearchInput,
-                "Search threads",
-                "Filter threads by title, URL or ID",
-            )
-            "subscription-tab" -> SearchTarget(
-                Shared.subscriptionsSearchInput,
-                "Search subscriptions",
-                "Filter subscriptions by title, URL, forum, starter or ID",
-            )
-            "task-tab" -> SearchTarget(
-                Shared.tasksSearchInput,
-                "Search tasks",
-                "Filter tasks by name, description, category or status",
-            )
-            "log-tab" -> SearchTarget(
-                Shared.logsSearchInput,
-                "Search logs",
-                "Filter logs by message, logger, thread or level",
-            )
-            else -> SearchTarget(
-                Shared.postsSearchInput,
-                "Search posts",
-                "Filter posts by title, ID, host, status or path",
-            )
+    private fun buildStartAllButton(): Button =
+        queueButton("Start all", Feather.PLAY, "Start all downloads [Ctrl+S]") {
+            coroutineScope.launch {
+                postController.startAll()
+            }
+        }.apply {
+            disableWhen(downloadActiveProperty)
         }
 
-        if (activeSearchProperty !== target.property) {
-            activeSearchProperty?.let { searchField.textProperty().unbindBidirectional(it) }
-            searchField.text = target.property.get()
-            searchField.textProperty().bindBidirectional(target.property)
-            activeSearchProperty = target.property
+    private fun buildStopAllButton(): Button =
+        queueButton("Stop all", Feather.SQUARE, "Stop all downloads [Ctrl+Q]") {
+            coroutineScope.launch {
+                postController.stopAll()
+            }
+        }.apply {
+            disableWhen(downloadActiveProperty.not())
         }
-        searchField.promptText = target.prompt
-        searchField.tooltip = Tooltip(target.tooltip)
+
+    private fun buildOverflowButton(): Button {
+        val clearFinished = MenuItem("Clear finished").apply {
+            graphic = FontIcon.of(Feather.TRASH_2).apply {
+                iconSize = AppThemeManager.scaledIconSize(18.0)
+            }
+            action {
+                confirmWithOption(
+                    "",
+                    "Confirm removal of finished posts?",
+                    "Also delete the downloaded images from disk",
+                    ButtonType.YES,
+                    ButtonType.NO,
+                    owner = primaryStage,
+                    title = "Clean finished posts"
+                ) { deleteImages ->
+                    coroutineScope.launch {
+                        val clearPosts = async { postController.clearPosts(deleteImages) }.await()
+                        runLater {
+                            postsController.removePostsByIds(clearPosts)
+                        }
+                    }
+                }
+            }
+        }
+        val menu = ContextMenu().apply {
+            AppThemeManager.stylePopup(this)
+            items.addAll(clearFinished)
+        }
+
+        val icon = FontIcon.of(Feather.MORE_HORIZONTAL).apply { iconSize = 15 }
+        val overflow = Button("", iconGraphic(icon)).apply {
+            contentDisplay = javafx.scene.control.ContentDisplay.GRAPHIC_ONLY
+            minWidth = 32.0
+            prefWidth = 32.0
+            maxWidth = 32.0
+            minHeight = 32.0
+            prefHeight = 32.0
+            maxHeight = 32.0
+            tooltip("More queue actions")
+            setOnAction { menu.show(this, Side.BOTTOM, 0.0, 0.0) }
+        }
+        var hovered = false
+        fun refreshStyle() {
+            val background = if (hovered) "-color-bg-subtle" else "-color-bg-default"
+            overflow.style = "-fx-background-color: $background; -fx-background-radius: 7;" +
+                    " -fx-border-color: -color-border-default; -fx-border-radius: 7; -fx-border-width: 1;" +
+                    " -fx-background-insets: 0; -fx-border-insets: 0; -fx-effect: null;" +
+                    " -fx-padding: 0; -fx-cursor: hand;"
+        }
+        overflow.setOnMouseEntered { hovered = true; refreshStyle() }
+        overflow.setOnMouseExited { hovered = false; refreshStyle() }
+        refreshStyle()
+        return overflow
     }
-
-    private data class SearchTarget(
-        val property: StringProperty,
-        val prompt: String,
-        val tooltip: String,
-    )
 }

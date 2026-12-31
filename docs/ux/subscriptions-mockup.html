@@ -1,0 +1,2787 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Subscriptions UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --radius: 10px;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        .ico.lg {
+            width: 19px;
+            height: 19px;
+        }
+
+        /* Reference chrome — deliberately separate from the mocked app */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        /* Design board: full 1400 × 860 app window */
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Fake window chrome shared by both frames */
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-title img {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        .app-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 216px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border-soft);
+        }
+
+        .side-brand {
+            height: 62px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 16px;
+            font-size: 15px;
+            font-weight: 750;
+            letter-spacing: -.01em;
+        }
+
+        .side-brand img {
+            width: 27px;
+            height: 27px;
+            border-radius: 6px;
+        }
+
+        .side-brand span small {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: .02em;
+            margin-top: -1px;
+        }
+
+        .side-nav {
+            flex: 1;
+            padding: 4px 10px;
+            overflow: hidden;
+        }
+
+        .nav-label {
+            margin: 14px 8px 5px;
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .nav-label:first-child {
+            margin-top: 6px;
+        }
+
+        .nav-item {
+            height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 9px;
+            margin-bottom: 2px;
+            border-radius: 7px;
+            color: var(--text-2);
+            font-size: 12.5px;
+            text-decoration: none;
+        }
+
+        .nav-item .ico {
+            color: var(--muted);
+        }
+
+        .nav-item.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-weight: 650;
+        }
+
+        .nav-item.active .ico {
+            color: var(--accent);
+        }
+
+        .nav-item .nav-count {
+            margin-left: auto;
+            font-size: 10.5px;
+            font-weight: 650;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .nav-item .nav-count.hot {
+            background: var(--accent);
+            color: #fff;
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+
+        .side-footer {
+            padding: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .side-footer .nav-item {
+            margin-bottom: 4px;
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px var(--success-soft);
+            flex: none;
+        }
+
+        .workspace {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--window);
+            position: relative;
+        }
+
+        .app-statusbar {
+            height: 29px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 12px;
+            border-top: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .app-statusbar .foot-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .app-statusbar .foot-group b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .footer-sep {
+            opacity: .4;
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-toolbar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background: var(--window);
+        }
+
+        .cur-search {
+            width: 240px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .cur-btn {
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .cur-btn .ico {
+            width: 13px;
+            height: 13px;
+        }
+
+        .cur-table-wrap {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cur-table-menu {
+            position: absolute;
+            top: 3px;
+            right: 5px;
+            z-index: 2;
+            width: 22px;
+            height: 22px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        table.cur-table {
+            width: 1290px;
+            table-layout: fixed;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        table.cur-table thead th {
+            height: 29px;
+            padding: 0 8px;
+            text-align: left;
+            font-weight: 500;
+            color: var(--text-2);
+            background: color-mix(in srgb, var(--panel) 72%, var(--window));
+            border-bottom: 1px solid var(--border);
+            border-right: 1px solid var(--border-soft);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        table.cur-table tbody td {
+            height: 30px;
+            padding: 0 8px;
+            color: var(--text-2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-bottom: 1px solid var(--border-soft);
+            font-variant-numeric: tabular-nums;
+        }
+
+        table.cur-table tbody tr:hover td {
+            background: color-mix(in srgb, var(--text) 3.5%, transparent);
+        }
+
+        table.cur-table tbody tr.selected td {
+            background: color-mix(in srgb, var(--accent) 16%, transparent);
+            color: var(--text);
+        }
+
+        table.cur-table tbody td:first-child {
+            color: var(--text);
+        }
+
+        .cur-hscroll {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 12px;
+            background: var(--panel-2);
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .cur-hscroll .track {
+            position: absolute;
+            inset: 2px;
+            border-radius: 99px;
+            background: color-mix(in srgb, var(--text) 8%, transparent);
+        }
+
+        .cur-hscroll .thumb {
+            position: absolute;
+            top: 2px;
+            bottom: 2px;
+            left: 2px;
+            width: 69%;
+            border-radius: 99px;
+            background: color-mix(in srgb, var(--text) 28%, transparent);
+        }
+
+        .cur-empty-tail {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 12px;
+            top: 270px;
+            background: var(--window);
+        }
+
+        /* ============================================================
+           PROPOSED — Thread Library
+           ============================================================ */
+        .page-head {
+            flex: none;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px 10px;
+        }
+
+        .page-head h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.2;
+            letter-spacing: -.025em;
+            font-weight: 750;
+        }
+
+        .page-head p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .page-head p b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.icon-only {
+            width: 32px;
+            padding: 0;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: color-mix(in srgb, var(--accent) 82%, black);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.toggle-active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.danger-ghost {
+            color: var(--danger);
+            border-color: transparent;
+            background: transparent;
+        }
+
+        .btn.danger-ghost:hover {
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .command-bar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 20px;
+            border-top: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 58%, var(--window));
+        }
+
+        .search-box {
+            width: 280px;
+            flex: none;
+            height: 31px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--window);
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .search-box span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .filter-chips {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 27px;
+            padding: 0 8px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 11.5px;
+            white-space: nowrap;
+            cursor: default;
+        }
+
+        .filter-chip b {
+            font-size: 10.5px;
+            font-weight: 650;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .filter-chip:hover {
+            background: var(--hover);
+            color: var(--text-2);
+        }
+
+        .filter-chip.active {
+            background: var(--accent-soft);
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .filter-chip.active b {
+            color: var(--accent);
+        }
+
+        .command-spacer {
+            flex: 1;
+        }
+
+        .command-note {
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+
+        .proposed-content {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .table-pane {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .table-menu {
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            z-index: 3;
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--muted);
+        }
+
+        .table-menu:hover {
+            background: var(--hover);
+            color: var(--text-2);
+        }
+
+        .table-menu:focus-visible {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        table.modern {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 12px;
+        }
+
+        table.modern thead th {
+            height: 34px;
+            padding: 0 8px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .065em;
+            text-transform: uppercase;
+            text-align: left;
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 38%, transparent);
+            white-space: nowrap;
+        }
+
+        table.modern thead th:first-child, table.modern tbody td:first-child {
+            padding-left: 18px;
+        }
+
+        table.modern thead th:last-child, table.modern tbody td:last-child {
+            padding-right: 12px;
+        }
+
+        table.modern tbody tr {
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        table.modern tbody td {
+            height: 70px;
+            padding: 0 8px;
+            vertical-align: middle;
+        }
+
+        table.modern tbody tr:hover td {
+            background: color-mix(in srgb, var(--text) 3.5%, transparent);
+        }
+
+        table.modern tbody tr.selected td {
+            background: color-mix(in srgb, var(--accent) 9%, transparent);
+        }
+
+        table.modern tbody tr.selected td:first-child {
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+
+        .thread-title-cell {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+
+        .thread-glyph {
+            width: 34px;
+            height: 34px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .title-copy {
+            min-width: 0;
+        }
+
+        .title-copy .t {
+            color: var(--text);
+            font-weight: 700;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-copy .s {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-copy .s .sep {
+            opacity: .5;
+            margin: 0 4px;
+        }
+
+        .status-cell {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 5px;
+        }
+
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 650;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-chip .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-chip .sdot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            flex: none;
+        }
+
+        .status-chip.open {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-chip.sticky {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 24%, transparent);
+        }
+
+        .status-chip.locked {
+            color: var(--muted);
+            background: color-mix(in srgb, var(--text) 6%, transparent);
+            border-color: var(--border-soft);
+        }
+
+        .posts-cell .p {
+            color: var(--text);
+            font-size: 12.5px;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .posts-cell .p span {
+            color: var(--muted);
+            font-weight: 400;
+            font-size: 10.5px;
+        }
+
+        .posts-cell .s {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 10px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .activity-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .activity-cell .d {
+            color: var(--text-2);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .activity-cell .by {
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .row-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 2px;
+            opacity: .24;
+        }
+
+        tr:hover .row-actions, tr.selected .row-actions {
+            opacity: 1;
+        }
+
+        .row-action {
+            width: 27px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .row-action:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        tr.selected .row-action.primary-row {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .selection-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            z-index: 4;
+            min-height: 40px;
+            max-width: calc(100% - 44px);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px 6px 12px;
+            background: color-mix(in srgb, var(--panel) 92%, var(--accent));
+            border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+            border-radius: 10px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
+        }
+
+        .selection-bar .sel-label {
+            font-size: 11.5px;
+            color: var(--text-2);
+            margin-right: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+        }
+
+        .selection-bar .sel-label b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .selection-bar .clear {
+            margin-left: 3px;
+            width: 27px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .inspector {
+            width: 306px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 72%, var(--window));
+            overflow: hidden;
+        }
+
+        .inspector-head {
+            height: 38px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .inspector-close {
+            width: 25px;
+            height: 25px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .inspector-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 10px 15px 10px;
+        }
+
+        .insp-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .inspector h2 {
+            margin: 3px 0 4px;
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: -.01em;
+        }
+
+        .insp-link {
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 9.5px;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+
+        .insp-chips {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 7px;
+        }
+
+        .section-rule {
+            height: 1px;
+            background: var(--border-soft);
+            margin: 9px 0 7px;
+        }
+
+        .section-title {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            margin-bottom: 5px;
+        }
+
+        .meta-row {
+            display: grid;
+            grid-template-columns: 92px minmax(0, 1fr);
+            gap: 8px;
+            padding: 2px 0;
+            align-items: start;
+            font-size: 11.5px;
+        }
+
+        .meta-row dt {
+            color: var(--muted);
+        }
+
+        .meta-row dd {
+            margin: 0;
+            color: var(--text-2);
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .meta-row dd.mono {
+            font-family: var(--mono);
+            font-size: 10px;
+            line-height: 1.4;
+        }
+
+        .meta-row dd.link-value {
+            color: var(--accent);
+        }
+
+        .entity-footnote {
+            margin-top: 7px;
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 1.45;
+        }
+
+        /* Optional numbered callouts, shown when Notes are open */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 56px;
+            left: 1236px;
+        }
+
+        .c2 {
+            top: 119px;
+            left: 560px;
+        }
+
+        .c3 {
+            top: 168px;
+            left: 700px;
+        }
+
+        .c4 {
+            top: 218px;
+            left: 1016px;
+        }
+
+        .c5 {
+            top: 286px;
+            left: 1108px;
+        }
+
+        .c6 {
+            top: 774px;
+            left: 390px;
+        }
+
+        .c7 {
+            top: 162px;
+            left: 1062px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        .field-map {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+
+        .field-map div {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            padding: 4px 6px;
+            border: 1px solid var(--border-soft);
+            border-radius: 5px;
+            background: var(--panel-2);
+            font-size: 9.5px;
+            line-height: 1.35;
+            min-width: 0;
+        }
+
+        .field-map code {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text-2);
+            flex: none;
+        }
+
+        .field-map span {
+            color: var(--muted);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .field-map div.was-missing {
+            border-color: color-mix(in srgb, var(--warning) 35%, var(--border-soft));
+        }
+
+        .field-map div.was-missing code {
+            color: var(--warning);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<!-- Inline icon sprite: self-contained 24px stroke icons -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/>
+    </symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/>
+    </symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24">
+        <path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/>
+        <circle cx="6" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/>
+        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M15 4v16"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="9" rx="2"/>
+        <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M9 3h6l-1 6 3 4H7l3-4zM12 13v8"/>
+    </symbol>
+    <symbol id="i-external" viewBox="0 0 24 24">
+        <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.1M3.5 12h.1M3.5 18h.1"/>
+    </symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M9 4v16M15 4v16"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Subscriptions</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Mockup view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed · shared screen
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Subscriptions</strong> — historical v7.6 reconstruction vs. proposed shared Thread Library
+            workspace (shipped).
+        </div>
+        <div class="right">Open format: single HTML + CSS + SVG · 1400 × 860 app window</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction (historical)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Subscriptions reconstruction">
+            <div class="win-titlebar">
+                <div class="win-title"><img
+                        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAHH0lEQVR4XtWba2gUVxTHr48qSlrrW/FTq6CiHyq2gvhCEMQv2jS2VjCKRf1a1CKi1qyiiFFb9IsIVq1tfEyMGuPb1tSYqEl8xMZYrTXatIS8Y7U1iSY7PWeyO3jPuTszOzOb7P7hR5ad+7/33Ltz5859RIgY67gQgzQh5mYKkXZUiMPw+RZQDjQAr0LgZ/zuFqQ7BH/XQ9oU9NL8EkJHhPgIKvINVKQUCAK6S9CLeew4JsSHtJy40o9CvAO/2lcQ7H1FRfyiDMvIFuJtWn6nCYLqB2zQ2m9jGnCsaICGCGQI0ZfG02HShegCt/lCCKZGEWBHUQ98GRCiK40vpoJCRwAFioA6i3x47gynccZEUFgy0KgIorN5Dnfk5zRe3xSA2wz63beKguONHRgrjd+TINMeofGZFhavZOwR4i1aD1eCzHoAZxSFxDunPTcCPunhtv9ekXlCgHdtwEt3SJA+bwk0wjZaL0cC46c0s0QFfsj5tH6WwjEVjM9oRgnMsywh3qf1VAr7vRZfLzl+kYd1o/Vlglt/icKs5NL48frjPXtsOTVkCPM64V5aGsuLgjFQXySgKyyi9ZWktU9saqkxEqeGDtX1YFC30/V585jXjqxevfS2lhaalSwoO2fYMOa1oPqEEO/SepuCX3+jwmRJY0kJDYvp9507mc+O3GnTaDZMjbdvM58D1tN6G8L5vOZiSvvbli00LqaG4mLms6N0zRqaDdP9zZuZzwH1yvWE0GIGTWxL7tSpNC6m4OvX+vGkJOa1ovLMGZoN0+XJk5nPISto/bH/49ITTWhLZvfu+qvGRhob0y/TpzNvRLp00Vvq62kWkloaGoyymdcZZVLlcQ1Pkcgxf2kajY+pdO1a5ovE+TFjqJ2p4vBh5ouGY0KMMxsgtIDJEjmlaPFiGh8T3tLUF4mby5ZRO1PhwoXMFw3SKzJ8cY8miAYc5+2GQ+wmmV27Mq+KJwcOULukYFubfmrwYOaLkjtG5UPr9l6Wrg1wSLIT3trUp+LFo0fUKqm+sJB5XBA8JMQA/PXnKi5Gzf1Nm2icTDeXLmU+SvagQdTGVBYIMJ8boBt8gsNfgF5ww+VJk2icTE/272c+SkFyMrUx/TRhAvO5Aer+NTYAblexi9GS2a2b3lJXR2OV9PzhQ+ajPNy+ndokNdfWOn6W2HEU3//gw016wS0VR47QeGXBgxJvcep7k7rr16lL0tODB5nHA0XYAE8VF1xRtGgRjZcpf84c5gvjZAJ0Y/585vNAOTYA7q7QC67IHjjQGKKs9GDrVuYLc3nKFJpcUrC1VT/Zvz/zeaAWG6BFccE1OPGxUu3Vq8wT5tfVq2lySbX5+czjkWbfG6Bs40Yat6S25mb9WM+ezIdU5uTQ5JKieZ12iNEAvnUB5OeJE2ncTJiG+nAChE94K10cN477vGF0Ad8egggOUc01NTR2SSUrVzLf+dGjaTJJTZWVRiNRn0eMh6Bvw2CYPzMyaPyS/s7KYp7iJUtoMknle/cyjw8U4UzQ9z2/wgULaPySmqqqmOfJvn00maRrKSnM4xWo+w/YAGn0gleyBwywHQ7PDh8uefAtMZJwRelEnz6sHK9A3dfhq3AKveAH9Tdu0HpIKkxNNdNig1lNp2tyc1n+PpHs23SYgmv6Vvpj924zLb4dWunuqlUsfx9oM6bDoQURV+uBVuCMzUrP7t410z5IT6eXJV0YO5bl7wO3zRUhr0tiKozhsLqa1sUUPiPC/bquoIBeNvVfRQXL2yfSzQbAQ4iKBJ7BmZuV8mbONN4KW5ua6CVTb3YVn/nAbACUFoNugDM3K5Vt2GC7kJI/ezbL1wfkZXGU240RK07262fM4CKp6tIl4wEXSThviHZDxSF8YwS3izQXW2N21F27Rutl6vWLF5Y7QFUXLrD8fEC9NYbS2o+8UoMnSteto/WShC85kVSyfDnLzyvGOmAk4dlbzeejr7h/71bnRo5k+XmkCuhD6y0JWugLhdE9MIPDmVy0+re8nOflnVRaX6bQEZl8hdk1djs9Kj3atYvl45Erjo7IoPw+JIUnRKJV3qxZLB8PNDo+JBWW5tOOEXKyb1/Lhx1V68uXelbv3iwftxg7QG4E5h00M7fgYqhTVZ4+zfxugWfaVlovxwo9D/bTTN1wbtQo/cqMGY44O2IE87skI+DlqCwKDxxriXlYOsfzYemwcoXoDv3oO0UhcQkudflW+bBC/yO0jRYWZwSxzzse7twICvhYi8GcwQf+gdg+o/HGRDimQoF5iiA6iyvAezTOmOqNf5urVgTUUeCu1rKY3vJ2wrO3EMT6UDA0wFhRh7M6zW5i05GCYJKAFZrHE2c2lELFl8PfJFp+XAkPIYZGjBKgTVERp6D3DpCu0TW8RBGuveO7OO7CQCUygGLgsdbeZXBrHsHP+F0xntsJpU021+1jqP8BBFayssDL0qIAAAAASUVORK5CYII="
+                        alt=""><span>VRipper 7.6</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation">
+                    <div class="side-brand"><img
+                            src="data:image/png;base64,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"
+                            alt=""><span>VRipper<small>Desktop</small></span></div>
+                    <nav class="side-nav">
+                        <div class="nav-label">Work</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-download"/>
+                            </svg>
+                            Downloads<span class="nav-count hot">3</span></a>
+                        <div class="nav-label">Library</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-file-text"/>
+                            </svg>
+                            Thread Library<span class="nav-count">128</span></a>
+                        <a class="nav-item active" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-rss"/>
+                            </svg>
+                            Subscriptions<span class="nav-count">8</span></a>
+                        <div class="nav-label">Monitor</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-activity"/>
+                            </svg>
+                            Tasks<span class="nav-count">3</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-database"/>
+                            </svg>
+                            Logs<span class="nav-count">230</span></a>
+                    </nav>
+                    <div class="side-footer">
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-settings"/>
+                            </svg>
+                            Settings</a>
+                    </div>
+                </aside>
+
+                <section class="workspace" aria-label="Current Subscriptions">
+                    <div class="cur-toolbar">
+                        <div class="cur-search">Search subscriptions</div>
+                        <button type="button" class="cur-btn">
+                            <svg class="ico">
+                                <use href="#i-refresh"/>
+                            </svg>
+                            Refresh subscriptions
+                        </button>
+                        <button type="button" class="cur-btn">
+                            <svg class="ico">
+                                <use href="#i-trash"/>
+                            </svg>
+                            Clear subscriptions
+                        </button>
+                    </div>
+
+                    <div class="cur-table-wrap">
+                        <button type="button" class="cur-table-menu" title="Show/hide columns"
+                                aria-label="Show or hide columns">
+                            <svg class="ico sm">
+                                <use href="#i-columns"/>
+                            </svg>
+                        </button>
+                        <table class="cur-table" aria-label="Subscriptions table, current layout">
+                            <colgroup>
+                                <col style="width:360px">
+                                <col style="width:70px">
+                                <col style="width:160px">
+                                <col style="width:120px">
+                                <col style="width:140px">
+                                <col style="width:140px">
+                                <col style="width:140px">
+                                <col style="width:80px">
+                                <col style="width:80px">
+                            </colgroup>
+                            <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Count</th>
+                                <th>Forum</th>
+                                <th>Prefix</th>
+                                <th>Starter</th>
+                                <th>Last post</th>
+                                <th>Last poster</th>
+                                <th>Replies</th>
+                                <th>Views</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr class="selected">
+                                <td>FemJoy Malena G — Natural</td>
+                                <td>137</td>
+                                <td>FemJoy</td>
+                                <td>3</td>
+                                <td>MalenaFan</td>
+                                <td>17 Mar 2024 05:58</td>
+                                <td>pixelhunter</td>
+                                <td>136</td>
+                                <td>42180</td>
+                            </tr>
+                            <tr>
+                                <td>OnlyTease Alice Brookes — 26064</td>
+                                <td>114</td>
+                                <td>OnlyTease</td>
+                                <td>3</td>
+                                <td>setcollector</td>
+                                <td>17 Mar 2024 05:58</td>
+                                <td>archivebot</td>
+                                <td>113</td>
+                                <td>35102</td>
+                            </tr>
+                            <tr>
+                                <td>Only-Secretaries Kara Carter — 11067</td>
+                                <td>141</td>
+                                <td>Only-Secretaries</td>
+                                <td>3</td>
+                                <td>KaraUpdates</td>
+                                <td>16 Mar 2024 23:42</td>
+                                <td>setcollector</td>
+                                <td>140</td>
+                                <td>28950</td>
+                            </tr>
+                            <tr>
+                                <td>MetArt — Lilit Blue Morning</td>
+                                <td>89</td>
+                                <td>MetArt</td>
+                                <td>3</td>
+                                <td>galleryposter</td>
+                                <td>16 Mar 2024 22:11</td>
+                                <td>nightowl</td>
+                                <td>88</td>
+                                <td>19820</td>
+                            </tr>
+                            <tr>
+                                <td>Gallery Archive — 2023 Index (locked)</td>
+                                <td>402</td>
+                                <td>MetArt</td>
+                                <td>5</td>
+                                <td>moderator</td>
+                                <td>05 Jan 2024 17:30</td>
+                                <td>moderator</td>
+                                <td>401</td>
+                                <td>96400</td>
+                            </tr>
+                            <tr>
+                                <td>Watch4Beauty — Amarna Miller Archive</td>
+                                <td>212</td>
+                                <td>Watch4Beauty</td>
+                                <td>3</td>
+                                <td>archivebot</td>
+                                <td>15 Mar 2024 20:07</td>
+                                <td>pixelhunter</td>
+                                <td>211</td>
+                                <td>51230</td>
+                            </tr>
+                            <tr>
+                                <td>CosplayErotica — Luna Silver Knight</td>
+                                <td>55</td>
+                                <td>CosplayErotica</td>
+                                <td>3</td>
+                                <td>costumecollector</td>
+                                <td>15 Mar 2024 18:12</td>
+                                <td>nightowl</td>
+                                <td>54</td>
+                                <td>12044</td>
+                            </tr>
+                            <tr>
+                                <td>StasyQ — Veronika Studio Set</td>
+                                <td>61</td>
+                                <td>StasyQ</td>
+                                <td>3</td>
+                                <td>galleryposter</td>
+                                <td>14 Mar 2024 21:35</td>
+                                <td>setcollector</td>
+                                <td>60</td>
+                                <td>14380</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <div class="cur-hscroll" aria-hidden="true">
+                            <div class="track"></div>
+                            <div class="thumb"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <footer class="app-statusbar">
+                <div class="foot-group"><span class="dot"></span><b>Local session</b><span>VRipper 7.6.0</span></div>
+                <div class="foot-group"><span>Preparing task…</span><span
+                        class="footer-sep">·</span><span>867 KiB/s</span></div>
+            </footer>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — shared Thread Library screen for Subscriptions
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Subscriptions">
+            <div class="win-titlebar">
+                <div class="win-title"><img
+                        src="data:image/png;base64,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"
+                        alt=""><span>VRipper 7.6</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation">
+                    <div class="side-brand"><img
+                            src="data:image/png;base64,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"
+                            alt=""><span>VRipper<small>Desktop</small></span></div>
+                    <nav class="side-nav">
+                        <div class="nav-label">Work</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-download"/>
+                            </svg>
+                            Downloads<span class="nav-count hot">3</span></a>
+                        <div class="nav-label">Library</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-file-text"/>
+                            </svg>
+                            Thread Library<span class="nav-count">128</span></a>
+                        <a class="nav-item active" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-rss"/>
+                            </svg>
+                            Subscriptions<span class="nav-count">8</span></a>
+                        <div class="nav-label">Monitor</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-activity"/>
+                            </svg>
+                            Tasks<span class="nav-count">3</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-database"/>
+                            </svg>
+                            Logs<span class="nav-count">230</span></a>
+                    </nav>
+                    <div class="side-footer">
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-settings"/>
+                            </svg>
+                            Settings</a>
+                    </div>
+                </aside>
+
+                <section class="workspace" aria-label="Proposed Subscriptions">
+                    <header class="page-head">
+                        <div>
+                            <h1>Subscriptions</h1>
+                            <p><b>8</b> subscriptions · <b>7</b> open · <b>1</b> locked · <b>2</b> sticky</p>
+                        </div>
+                        <div class="head-actions">
+                            <button class="btn" type="button" title="Refresh subscriptions">
+                                <svg class="ico sm">
+                                    <use href="#i-refresh"/>
+                                </svg>
+                                Refresh
+                            </button>
+                            <button class="btn icon-only" type="button"
+                                    title="More subscription actions: Clear subscriptions">
+                                <svg class="ico">
+                                    <use href="#i-more"/>
+                                </svg>
+                            </button>
+                            <button class="btn icon-only toggle-active" type="button"
+                                    title="Toggle subscription details" aria-pressed="true">
+                                <svg class="ico">
+                                    <use href="#i-panel"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="command-bar">
+                        <div class="search-box">
+                            <svg class="ico sm">
+                                <use href="#i-search"/>
+                            </svg>
+                            <span>Search subscriptions, IDs, people</span></div>
+                        <div class="filter-chips" aria-label="Quick filters">
+                            <button class="filter-chip active" type="button">All <b>8</b></button>
+                            <button class="filter-chip" type="button">Open <b>7</b></button>
+                            <button class="filter-chip" type="button">Locked <b>1</b></button>
+                            <button class="filter-chip" type="button">Sticky <b>2</b></button>
+                        </div>
+                        <div class="command-spacer"></div>
+                        <span class="command-note">Watcher refreshes subscriptions</span>
+                    </div>
+
+                    <div class="proposed-content">
+                        <section class="table-pane" aria-label="Subscriptions table">
+                            <button type="button" class="table-menu" title="Show/hide columns"
+                                    aria-label="Show or hide columns">
+                                <svg class="ico sm">
+                                    <use href="#i-columns"/>
+                                </svg>
+                            </button>
+                            <table class="modern">
+                                <colgroup>
+                                    <col>
+                                    <col style="width:108px">
+                                    <col style="width:152px">
+                                    <col style="width:172px">
+                                    <col style="width:76px">
+                                </colgroup>
+                                <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Status</th>
+                                    <th>Posts</th>
+                                    <th>Last activity</th>
+                                    <th></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr class="selected">
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">FemJoy Malena G — Natural</div>
+                                                <div class="s">FemJoy<span class="sep">·</span>by MalenaFan<span
+                                                        class="sep">·</span>#44120
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">137 <span>posts</span></div>
+                                        <div class="s">136 replies · 42.2k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">17 Mar 2024 05:58</span>
+                                        <span class="by">pixelhunter</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">OnlyTease Alice Brookes — 26064</div>
+                                                <div class="s">OnlyTease<span class="sep">·</span>by setcollector<span
+                                                        class="sep">·</span>#43980
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip sticky"><svg class="ico"><use href="#i-pin"/></svg>Sticky</span>
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">114 <span>posts</span></div>
+                                        <div class="s">113 replies · 35.1k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">17 Mar 2024 05:58</span>
+                                        <span class="by">archivebot</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Only-Secretaries Kara Carter — 11067</div>
+                                                <div class="s">Only-Secretaries<span class="sep">·</span>by
+                                                    KaraUpdates<span class="sep">·</span>#43871
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">141 <span>posts</span></div>
+                                        <div class="s">140 replies · 28.9k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">16 Mar 2024 23:42</span>
+                                        <span class="by">setcollector</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">MetArt — Lilit Blue Morning</div>
+                                                <div class="s">MetArt<span class="sep">·</span>by galleryposter<span
+                                                        class="sep">·</span>#43702
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">89 <span>posts</span></div>
+                                        <div class="s">88 replies · 19.8k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">16 Mar 2024 22:11</span>
+                                        <span class="by">nightowl</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Gallery Archive — 2023 Index (locked)</div>
+                                                <div class="s">MetArt<span class="sep">·</span>by moderator<span
+                                                        class="sep">·</span>#43110
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip locked"><svg class="ico"><use
+                                                    href="#i-lock"/></svg>Locked</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">402 <span>posts</span></div>
+                                        <div class="s">401 replies · 96.4k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">05 Jan 2024 17:30</span>
+                                        <span class="by">moderator</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Watch4Beauty — Amarna Miller Archive</div>
+                                                <div class="s">Watch4Beauty<span class="sep">·</span>by archivebot<span
+                                                        class="sep">·</span>#43008
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip sticky"><svg class="ico"><use href="#i-pin"/></svg>Sticky</span>
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">212 <span>posts</span></div>
+                                        <div class="s">211 replies · 51.2k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">15 Mar 2024 20:07</span>
+                                        <span class="by">pixelhunter</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">CosplayErotica — Luna Silver Knight</div>
+                                                <div class="s">CosplayErotica<span class="sep">·</span>by
+                                                    costumecollector<span class="sep">·</span>#43654
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">55 <span>posts</span></div>
+                                        <div class="s">54 replies · 12.0k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">15 Mar 2024 18:12</span>
+                                        <span class="by">nightowl</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="thread-title-cell">
+                                            <span class="thread-glyph"><svg class="ico sm"><use
+                                                    href="#i-rss"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">StasyQ — Veronika Studio Set</div>
+                                                <div class="s">StasyQ<span class="sep">·</span>by galleryposter<span
+                                                        class="sep">·</span>#43601
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="status-cell">
+                                            <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                        </div>
+                                    </td>
+                                    <td class="posts-cell">
+                                        <div class="p">61 <span>posts</span></div>
+                                        <div class="s">60 replies · 14.4k views</div>
+                                    </td>
+                                    <td class="activity-cell">
+                                        <span class="d">14 Mar 2024 21:35</span>
+                                        <span class="by">setcollector</span>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button"
+                                                    title="Select posts for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-list"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button"
+                                                    title="Open link for this subscription">
+                                                <svg class="ico sm">
+                                                    <use href="#i-external"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="selection-bar" role="status" aria-label="Selected subscription actions">
+                                <span class="sel-label"><b>1 selected</b> · FemJoy Malena G — Natural</span>
+                                <button class="btn small primary" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-list"/>
+                                    </svg>
+                                    Select posts
+                                </button>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-external"/>
+                                    </svg>
+                                    Open link
+                                </button>
+                                <button class="btn small danger-ghost" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-trash"/>
+                                    </svg>
+                                    Remove
+                                </button>
+                                <button class="clear" type="button" title="Clear selection">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </section>
+
+                        <aside class="inspector" aria-label="Selected subscription details">
+                            <div class="inspector-head"><span>Subscription details</span>
+                                <button class="inspector-close" type="button" title="Close details">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="inspector-scroll">
+                                <div class="insp-kicker">FemJoy · Prefix 3</div>
+                                <h2>FemJoy Malena G — Natural</h2>
+                                <div class="insp-link">https://vipergirls.to/threads/44120-FemJoy-Malena-G-Natural</div>
+                                <div class="insp-chips">
+                                    <span class="status-chip open"><span class="sdot"></span>Open</span>
+                                </div>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title">Thread</div>
+                                <dl style="margin:0">
+                                    <div class="meta-row">
+                                        <dt>Thread ID</dt>
+                                        <dd class="mono">44120</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Forum</dt>
+                                        <dd>FemJoy</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Forum ID</dt>
+                                        <dd class="mono">42</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Prefix ID</dt>
+                                        <dd class="mono">3</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Starter</dt>
+                                        <dd>MalenaFan</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Starter ID</dt>
+                                        <dd class="mono">88231</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Created</dt>
+                                        <dd>02 Mar 2024 10:14</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Link</dt>
+                                        <dd class="mono link-value">
+                                            https://vipergirls.to/threads/44120-FemJoy-Malena-G-Natural
+                                        </dd>
+                                    </div>
+                                </dl>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title">Activity</div>
+                                <dl style="margin:0">
+                                    <div class="meta-row">
+                                        <dt>Posts</dt>
+                                        <dd>137 total</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Replies</dt>
+                                        <dd>136</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Views</dt>
+                                        <dd>42,180</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Last post</dt>
+                                        <dd>17 Mar 2024 05:58</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Last poster</dt>
+                                        <dd>pixelhunter</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Last post ID</dt>
+                                        <dd class="mono">991203</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Newest post ID</dt>
+                                        <dd class="mono">991203</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title">State</div>
+                                <dl style="margin:0">
+                                    <div class="meta-row">
+                                        <dt>Open</dt>
+                                        <dd>Yes</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Sticky</dt>
+                                        <dd>No</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title">Local record</div>
+                                <dl style="margin:0">
+                                    <div class="meta-row">
+                                        <dt>Record ID</dt>
+                                        <dd class="mono">17</dd>
+                                    </div>
+                                </dl>
+                                <p class="entity-footnote">All 19 fields from the core <code>SubscriptionEntity</code>
+                                    are shown here; optional table columns expose the same values inline.</p>
+                            </div>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Numbered callouts, visible with Notes open -->
+            <span class="callout c1" aria-hidden="true">1</span>
+            <span class="callout c2" aria-hidden="true">2</span>
+            <span class="callout c3" aria-hidden="true">3</span>
+            <span class="callout c4" aria-hidden="true">4</span>
+            <span class="callout c5" aria-hidden="true">5</span>
+            <span class="callout c6" aria-hidden="true">6</span>
+            <span class="callout c7" aria-hidden="true">7</span>
+
+            <footer class="app-statusbar">
+                <div class="foot-group"><span class="dot"></span><b>Local session</b><span>VRipper 7.6.0</span></div>
+                <div class="foot-group"><span>Preparing task…</span><span
+                        class="footer-sep">·</span><span>867 KiB/s</span></div>
+            </footer>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Subscriptions · review</div>
+    <h3>Same thread records —<br>two different screens</h3>
+    <p class="lede">Subscriptions stores the same 19-field thread metadata as Thread Library, but v7.6 gives it a bare
+        toolbar and a nine-column table with hidden state, hidden actions and no details view.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Duplicate raw table · share the Thread Library workspace
+    </div>
+
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Live <code>StateStream</code> updates keep the table current for local and remote
+                sessions.
+            </li>
+            <li><span class="b"></span>Persisted column widths/order via <code>TableId.SUBSCRIPTIONS</code>, live
+                search, multi-select and Delete key.
+            </li>
+            <li><span class="b"></span>Double-click opens the shared in-workspace post picker; context menu exposes
+                Select posts / Open link.
+            </li>
+            <li><span class="b"></span>Manual <b>Refresh subscriptions</b>, confirmed <b>Clear subscriptions</b> and all
+                four session placeholders already exist.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction in v7.6</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>No page context.</b> The tab opens straight onto search + table; the count
+                lives only in the sidebar and window title, with no summary or heading.
+            </li>
+            <li><span class="n">2</span><b>Refresh and Clear are peers beside search.</b> A non-destructive action and a
+                destructive one sit as identical flat buttons, with no overflow separation.
+            </li>
+            <li><span class="n">3</span><b>Nine raw columns force horizontal scroll.</b> Title 360 + Count, Forum,
+                Prefix, Starter, Last post, Last poster, Replies and Views total 1,290 px against a 1,184 px workspace.
+            </li>
+            <li><span class="n">4</span><b>State is invisible.</b> <code>open</code>, <code>sticky</code> and <code>newestPostId</code>
+                reach <code>ThreadModel</code> but are never rendered or filterable; locked and sticky subscriptions
+                look identical to open ones.
+            </li>
+            <li><span class="n">5</span><b>Actions are hidden.</b> Select posts and Open link live only in the context
+                menu or double-click; there are no row actions, no selection bar and no Remove item in the menu even
+                though Delete removes rows.
+            </li>
+            <li><span class="n">6</span><b>It duplicates Thread Library instead of sharing it.</b> The same <code>ThreadModel</code>
+                and 19-field record get a separate raw implementation that misses page header, filters, pills, details
+                inspector and adaptive selection bar.
+            </li>
+            <li><span class="n">7</span><b>Empty state has no route forward.</b> Only “No subscriptions yet” (or a
+                filtered message) appears; nothing explains that watched threads arrive from a refresh or points at the
+                Refresh action.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Proposed direction · shipped</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>One shared Thread Library screen.</b> <code>ThreadLibraryPane</code> hosts
+                both Thread Library and Subscriptions with per-tab config: title, search/filter state, table id,
+                wording, details visibility and refresh action. <code>SubscriptionTableView</code> becomes a thin
+                wrapper around that shared screen.
+            </li>
+            <li><span class="n">2</span><b>Page header with live context.</b> Title + <code>8 subscriptions · 7 open · 1
+                locked · 2 sticky</code>, a labelled <b>Refresh</b> action, confirmed <b>Clear subscriptions</b> in the
+                overflow menu, and the details toggle.
+            </li>
+            <li><span class="n">3</span><b>Same search + counted filters.</b> 280 px search covering title, URL, forum,
+                prefix, starter, last poster, created and every ID; <b>All / Open / Locked / Sticky</b> chips with live
+                counts.
+            </li>
+            <li><span class="n">4</span><b>Same prioritised default table.</b> Title (forum · starter · thread ID
+                subline) · Status · Posts · Last activity · Actions, persisted under <code>TableId.SUBSCRIPTIONS</code>;
+                every remaining field stays available from the column chooser.
+            </li>
+            <li><span class="n">5</span><b>Same visible actions and selection bar.</b> Hover/selected row actions,
+                double-click/Enter picker, context menu + Delete key, and adaptive <b>Select posts / Open link /
+                    Remove</b> vs <b>Remove selected</b> bar.
+            </li>
+            <li><span class="n">6</span><b>Same closeable details inspector.</b> All 19 fields grouped under Thread /
+                Activity / State / Local record, labelled Subscription details; visibility persists separately as <code>visibleSubscriptionDetailsPanel</code>.
+            </li>
+            <li><span class="n">7</span><b>Honest subscription-specific states.</b> The shared placeholders keep
+                subscription wording and guidance (“Watched threads appear here after refreshing subscriptions.”); the
+                post picker keeps its <b>← Subscriptions</b> back label.
+            </li>
+            <li><span class="b"></span><b>Kept reachable:</b> manual refresh, confirmed clear, search, multi-select,
+                Delete key, context menu, double-click/Enter select posts, Open link, removal confirmation, persisted
+                column layout, Loading / Connection Failure / empty / no-match placeholders, live local and remote
+                updates, notification “Open” routing.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts 1–7 map to the proposed frame. The shared screen means future Thread Library
+            improvements (columns, pills, selection, inspector, navigation) land in Subscriptions automatically without
+            a second implementation.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Implementation status (proposal shipped)</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>Shipped.</b> Subscriptions now renders through the shared <code>ThreadLibraryPane</code>:
+                page header + summary counts + Refresh + overflow Clear + details toggle, shared command bar/chips,
+                prioritised table with row actions and selection bar, closeable 19-field details inspector and shared
+                placeholders.
+            </li>
+            <li><span class="b"></span><code>SubscriptionEntity</code> has the same 19 fields as
+                <code>ThreadEntity</code>; <code>SubscriptionController</code> already maps every field through <code>ThreadModel</code>
+                and upserts copy all of them.
+            </li>
+            <li><span class="b"></span><code>visibleSubscriptionDetailsPanel</code> persists beside <code>visibleThreadDetailsPanel</code>
+                in the widgets settings JSON (both default open); each tab remembers its own inspector state.
+            </li>
+            <li><span class="b"></span>Legacy subscription column ids were superseded by the shared prioritised columns
+                (<code>title</code>, <code>status</code>, <code>posts</code>, <code>activity</code>) and optional <code>field-*</code>
+                ids under <code>TableId.SUBSCRIPTIONS</code>, so upgraded layouts start on the new defaults and every
+                field stays available from the column chooser.
+            </li>
+            <li><span class="b"></span>The reconstruction frame above is kept as historical v7.6 context only; the
+                shipped implementation is the Proposed frame.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Data model — same 19-field record</h4>
+        <p class="lede" style="margin-bottom:9px"><code>SubscriptionEntity</code> is field-for-field aligned with <code>ThreadEntity</code>
+            and maps into the same <code>ThreadModel</code>. No schema or wire change is needed.</p>
+        <div class="field-map">
+            <div><code>id</code><span>Record ID · Local record</span></div>
+            <div><code>title</code><span>Title · inspector heading</span></div>
+            <div><code>link</code><span>Optional col · inspector Link</span></div>
+            <div><code>threadId</code><span>Subline · inspector Thread ID</span></div>
+            <div><code>total</code><span>Posts column · inspector Posts</span></div>
+            <div><code>forumId</code><span>Optional col · inspector Forum ID</span></div>
+            <div><code>forum</code><span>Subline · inspector Forum</span></div>
+            <div><code>prefixId</code><span>Optional col · inspector Prefix ID</span></div>
+            <div><code>starter</code><span>Subline · inspector Starter</span></div>
+            <div><code>starterId</code><span>Optional col · inspector Starter ID</span></div>
+            <div><code>created</code><span>Optional col · inspector Created</span></div>
+            <div><code>lastPost</code><span>Last activity · inspector Last post</span></div>
+            <div><code>lastPostId</code><span>Optional col · inspector Last post ID</span></div>
+            <div><code>lastPoster</code><span>Last activity · inspector Last poster</span></div>
+            <div><code>replyCount</code><span>Posts meta · inspector Replies</span></div>
+            <div><code>views</code><span>Posts meta · inspector Views</span></div>
+            <div><code>open</code><span>Open / Locked status chip</span></div>
+            <div><code>sticky</code><span>Sticky status chip</span></div>
+            <div><code>newestPostId</code><span>Optional col · inspector Newest post ID</span></div>
+        </div>
+        <p class="note-callout">Remote parity: the subscription proto already carries all 19 fields; Reusing the shared
+            screen adds no schema change.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Code anchors</h4>
+        <div class="anchor-list">
+            <div><code>.../components/views/ThreadLibraryPane.kt</code><span>Shared page header, command bar, persisted default/optional columns, row actions, context menu, adaptive selection bar, inspector wiring, refresh/clear, Delete/double-click/Enter, placeholders.</span>
+            </div>
+            <div><code>.../components/views/SubscriptionTableView.kt</code> · <code>ThreadTableView.kt</code><span>Thin View wrappers supplying per-tab config, controller source and picker origin.</span>
+            </div>
+            <div><code>.../components/views/ThreadDetailsPane.kt</code><span>Closeable inspector with all 19 core fields grouped Thread / Activity / State / Local record; configurable heading and wording.</span>
+            </div>
+            <div><code>.../components/cells/ThreadTableCells.kt</code> · <code>.../components/StatusPills.kt</code> ·
+                <code>.../components/ThreadStatusPills.kt</code><span>Shared status pills (wrapping for multiple values), title glyph/subline, posts/activity cells, row actions and optional-field cells.</span>
+            </div>
+            <div><code>.../components/views/ThreadLibrarySupport.kt</code><span>Search matching, quick filters, summary counts and table/inspector formatters shared by both tabs.</span>
+            </div>
+            <div><code>.../controller/SubscriptionController.kt</code> · <code>ThreadController.kt</code><span>Mappers for all 19 fields; delete/clear/refresh/grab/download endpoints.</span>
+            </div>
+            <div><code>.../components/Shared.kt</code> · <code>Filters.kt</code> · <code>MainView.kt</code><span><code>subscriptionsSearchInput</code>, <code>subscriptionQuickFilter</code>, Library nav group and live count binding.</span>
+            </div>
+            <div><code>.../utils/WidgetSettings.kt</code> · <code>WidgetsViewModel.kt</code> · <code>WidgetsController.kt</code><span>Persisted <code>visibleSubscriptionDetailsPanel</code> default beside the Thread Library inspector setting.</span>
+            </div>
+            <div><code>.../utils/TableLayouts.kt</code> · <code>fx/Tables.kt</code><span>Persisted column widths/order/visibility under <code>TableId.SUBSCRIPTIONS</code>.</span>
+            </div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code> · <code>Typography.kt</code><span>Shared geometry, chips, selection bar, inspector surfaces and semantic type roles.</span>
+            </div>
+            <div><code>vripper-core/.../entities/SubscriptionEntity.kt</code><span>19-field core entity mirrored from ViperGirls subscriptions; same shape as <code>ThreadEntity</code>.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+
+        const DESIGN_WIDTH = 1400;
+        const DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => {
+                tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next));
+            });
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => setView(tab.dataset.viewFor, true));
+        });
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            setTheme(html.dataset.theme === 'light' ? 'dark' : 'light');
+        });
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

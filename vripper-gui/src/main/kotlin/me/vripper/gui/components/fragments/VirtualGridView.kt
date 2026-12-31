@@ -44,14 +44,15 @@ class VirtualGridView(private val countProvider: () -> Int) : Region() {
     var selectedIndex: Int
         get() = activeIndex
         set(value) {
+            if (value == activeIndex &&
+                (value < 0 && selected.isEmpty() || value >= 0 && selected.size == 1 && selected.contains(value))
+            ) return
             activeIndex = value
             selected.clear()
             if (value >= 0) selected.add(value)
             anchorIndex = value
             applySelection()
         }
-
-    fun selectedIndices(): Set<Int> = selected.toSet()
 
     /**
      * Replaces the selection without notifying [onSelect] or
@@ -100,18 +101,23 @@ class VirtualGridView(private val countProvider: () -> Int) : Region() {
 
     /**
      * Refreshes visible cells in place and updates the scrollable height. Use
-     * this for list changes or cell size changes instead of [refreshAll] so
-     * cells are not removed from the scene graph and recreated.
+     * this for list changes or cell size changes so cells are neither removed
+     * from the scene graph nor recycled (which caused visible flicker when
+     * live updates arrived).
      */
     fun refreshKeepingCells() {
+        val count = countProvider()
+        val iterator = active.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.key >= count) {
+                children.remove(entry.value)
+                pool.addLast(entry.value)
+                iterator.remove()
+            }
+        }
         updateContentHeight()
         refreshVisible()
-        requestLayout()
-    }
-
-    fun refreshAll() {
-        recycleAll()
-        updateContentHeight()
         requestLayout()
     }
 

@@ -3,9 +3,7 @@ package me.vripper.gui.components.views
 import atlantafx.base.theme.Styles
 import javafx.animation.PauseTransition
 import javafx.beans.property.SimpleBooleanProperty
-import javafx.beans.property.SimpleIntegerProperty
 import javafx.beans.property.SimpleStringProperty
-import javafx.beans.binding.IntegerExpression
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.OverrunStyle
@@ -18,6 +16,7 @@ import me.vripper.gui.controller.StatusBarController
 import me.vripper.gui.controller.TaskController
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
+import me.vripper.gui.utils.Typography
 import me.vripper.utilities.formatSI
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
@@ -27,6 +26,7 @@ class StatusBarView : View("Status bar") {
 
     private companion object {
         const val RUNNING_TASK_LINGER_SECONDS = 2.0
+        const val STATUS_MESSAGE_SECONDS = 4.0
     }
     private val widgetsController: WidgetsController by inject()
     private val statusBarController: StatusBarController by inject()
@@ -37,12 +37,10 @@ class StatusBarView : View("Status bar") {
     private val tasksRunning = SimpleBooleanProperty(false)
     private val showRunningTask = SimpleBooleanProperty(false)
     private val downloadSpeed = SimpleStringProperty(0L.formatSI())
-    private val running = SimpleIntegerProperty(0)
-    private val pending = SimpleIntegerProperty(0)
-    private val error = SimpleIntegerProperty(0)
     private val connectionState = SimpleStringProperty("")
     private val runningTaskName = SimpleStringProperty("Preparing task…")
     private val runningTaskDetail = SimpleStringProperty("")
+    private val statusMessage = SimpleStringProperty("")
     private val connectionIcon = FontIcon.of(Feather.GLOBE).apply {
         styleClass.add("vripper-icon-statusbar")
     }
@@ -52,6 +50,9 @@ class StatusBarView : View("Status bar") {
             runningTaskName.set("Preparing task…")
             runningTaskDetail.set("")
         }
+    }
+    private val hideStatusMessage = PauseTransition(Duration.seconds(STATUS_MESSAGE_SECONDS)).apply {
+        setOnFinished { statusMessage.set("") }
     }
 
     @Volatile
@@ -91,6 +92,12 @@ class StatusBarView : View("Status bar") {
                                 loggedUser.set(null)
                             }
                         }
+                    }
+
+                    is GuiEventBus.StatusMessage -> runLater {
+                        statusMessage.set(it.message)
+                        hideStatusMessage.stop()
+                        hideStatusMessage.playFromStart()
                     }
 
                     else -> {}
@@ -155,27 +162,6 @@ class StatusBarView : View("Status bar") {
             }
         }
 
-        statusBarController.queueProgress.let { flow ->
-            coroutineScope.launch {
-                flow.collect {
-                    runLater {
-                        running.set(it.running)
-                        pending.set(it.remaining)
-                    }
-                }
-            }
-        }
-
-        statusBarController.errorCountUpdate.let { flow ->
-            coroutineScope.launch {
-                flow.collect {
-                    runLater {
-                        error.set(it.count)
-                    }
-                }
-            }
-        }
-
         coroutineScope.launch {
             var lastConnectionState = ""
             while (isActive) {
@@ -221,11 +207,24 @@ class StatusBarView : View("Status bar") {
             hbox {
                 spacing = 6.0
                 alignment = Pos.CENTER_LEFT
+                visibleWhen { widgetsController.currentSettings.localSessionProperty }
+                managedProperty().bind(visibleProperty())
+                add(FontIcon.of(Feather.HARD_DRIVE).apply {
+                    styleClass.addAll("vripper-icon-statusbar", Styles.SUCCESS)
+                })
+                label("Local session") {
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+                }
+            }
+
+            hbox {
+                spacing = 6.0
+                alignment = Pos.CENTER_LEFT
                 visibleWhen { widgetsController.currentSettings.localSessionProperty.not() }
                 managedProperty().bind(visibleProperty())
                 add(connectionIcon)
                 label(remoteText) {
-                    addClass(Styles.TEXT_SMALL, Styles.TEXT_MUTED)
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
                     minWidth = 0.0
                     maxWidth = 520.0
                     textOverrun = OverrunStyle.ELLIPSIS
@@ -241,7 +240,7 @@ class StatusBarView : View("Status bar") {
                     styleClass.addAll("vripper-icon-statusbar", Styles.TEXT_MUTED)
                 })
                 label(loggedUser.map { "Logged in as $it" }) {
-                    addClass(Styles.TEXT_SMALL, Styles.TEXT_MUTED)
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
                     minWidth = 0.0
                     maxWidth = 260.0
                     textOverrun = OverrunStyle.ELLIPSIS
@@ -252,6 +251,19 @@ class StatusBarView : View("Status bar") {
         right = hbox {
             spacing = 14.0
             alignment = Pos.CENTER_RIGHT
+
+            hbox {
+                spacing = 6.0
+                alignment = Pos.CENTER_LEFT
+                visibleWhen { showRunningTask.not() }
+                managedProperty().bind(visibleProperty())
+                add(FontIcon.of(Feather.CHECK_CIRCLE).apply {
+                    styleClass.addAll("vripper-icon-statusbar", Styles.TEXT_MUTED)
+                })
+                label("No active task") {
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+                }
+            }
 
             hbox {
                 spacing = 7.0
@@ -271,7 +283,7 @@ class StatusBarView : View("Status bar") {
                     styleClass.addAll("vripper-icon-statusbar", Styles.ACCENT)
                 })
                 label(runningTaskName) {
-                    addClass(Styles.TEXT_SMALL, Styles.TEXT_BOLD)
+                    addClass(Typography.CAPTION, Typography.WEIGHT_SEMIBOLD)
                     minWidth = 0.0
                     maxWidth = 320.0
                     textOverrun = OverrunStyle.ELLIPSIS
@@ -282,22 +294,30 @@ class StatusBarView : View("Status bar") {
             }
 
             hbox {
+                spacing = 8.0
+                alignment = Pos.CENTER_LEFT
+                visibleWhen(statusMessage.isNotBlank())
+                managedProperty().bind(visibleProperty())
+                add(label(statusMessage) {
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+                    minWidth = 0.0
+                    maxWidth = 320.0
+                    textOverrun = OverrunStyle.ELLIPSIS
+                })
+                add(label("·") {
+                    addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+                })
+            }
+
+            hbox {
                 spacing = 5.0
                 alignment = Pos.CENTER_LEFT
                 add(FontIcon.of(Feather.DOWNLOAD).apply {
                     styleClass.addAll("vripper-icon-statusbar", Styles.TEXT_MUTED)
                 })
                 label(downloadSpeed.map { "$it/s" }) {
-                    addClass(Styles.TEXT_SMALL)
+                    addClass(Typography.CAPTION)
                 }
-            }
-
-            hbox {
-                spacing = 10.0
-                alignment = Pos.CENTER_RIGHT
-                add(statChip(Feather.ARROW_DOWN, "Downloading", running))
-                add(statChip(Feather.CLOCK, "Pending", pending))
-                add(statChip(Feather.ALERT_CIRCLE, "Error", error, alert = true))
             }
         }
     }
@@ -308,36 +328,4 @@ class StatusBarView : View("Status bar") {
         }
     }
 
-    private fun statChip(
-        icon: Feather,
-        text: String,
-        value: IntegerExpression,
-        alert: Boolean = false,
-    ): HBox {
-        val iconNode = FontIcon.of(icon).apply {
-            styleClass.addAll("vripper-icon-statusbar", Styles.TEXT_MUTED)
-        }
-        val valueLabel = label(value.asString()) {
-            addClass(Styles.TEXT_SMALL, Styles.TEXT_BOLD)
-            if (alert) addClass(Styles.TEXT_MUTED)
-        }
-        if (alert) {
-            value.addListener { _, _, newValue ->
-                val style = if (newValue.toInt() > 0) Styles.DANGER else Styles.TEXT_MUTED
-                valueLabel.styleClass.removeAll(Styles.DANGER, Styles.TEXT_MUTED)
-                valueLabel.styleClass.add(style)
-                iconNode.styleClass.removeAll(Styles.DANGER, Styles.TEXT_MUTED)
-                iconNode.styleClass.add(style)
-            }
-        }
-        return hbox {
-            spacing = 4.0
-            alignment = Pos.CENTER_LEFT
-            add(iconNode)
-            label(text) {
-                addClass(Styles.TEXT_SMALL, Styles.TEXT_MUTED)
-            }
-            add(valueLabel)
-        }
-    }
 }

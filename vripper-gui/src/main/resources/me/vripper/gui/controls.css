@@ -1,0 +1,2381 @@
+/*
+ * VRipper workspace chrome controls.
+ *
+ * Shared by the Post window command bar (Photos and Viewer modes) and the
+ * viewer overlays. Colours use the active Atlantafx theme tokens plus the
+ * user's accent overrides, so light/dark themes and accent scaling apply
+ * automatically. Text sizes and weights come from the Typography tokens in
+ * typography.css; this file only owns geometry, surfaces and interaction
+ * states.
+ */
+
+/* Command bar ----------------------------------------------------------- */
+
+.vripper-cmd-bar {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 8 0 8;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 44px;
+    -fx-pref-height: 44px;
+    -fx-max-height: 44px;
+}
+
+.vripper-tool-sep {
+    -fx-background-color: -color-border-default;
+    -fx-min-width: 1px;
+    -fx-pref-width: 1px;
+    -fx-max-width: 1px;
+    -fx-min-height: 22px;
+    -fx-pref-height: 22px;
+    -fx-max-height: 22px;
+}
+
+/* Segmented switch ------------------------------------------------------ */
+
+.vripper-seg {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 0;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+}
+
+.vripper-seg-btn {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 0 9 0 9;
+    -fx-min-height: 26px;
+    -fx-pref-height: 26px;
+    -fx-max-height: 26px;
+    -fx-text-fill: -color-fg-muted;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER;
+}
+
+.vripper-seg-btn.vripper-seg-first {
+    -fx-background-radius: 6px 0 0 6px;
+}
+
+.vripper-seg-btn.vripper-seg-last {
+    -fx-background-radius: 0 6px 6px 0;
+}
+
+.vripper-seg-divider {
+    -fx-background-color: -color-border-default;
+    -fx-min-width: 1px;
+    -fx-pref-width: 1px;
+    -fx-max-width: 1px;
+    -fx-min-height: 26px;
+    -fx-pref-height: 26px;
+    -fx-max-height: 26px;
+}
+
+.vripper-seg-btn:hover {
+    -fx-background-color: -color-bg-default;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-seg-btn .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-seg-btn:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-seg-btn:selected,
+.vripper-seg-btn:selected:hover,
+.vripper-seg-btn:selected:focused {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-fg-emphasis;
+}
+
+.vripper-seg-btn:selected .ikonli-font-icon,
+.vripper-seg-btn:selected:hover .ikonli-font-icon,
+.vripper-seg-btn:selected:focused .ikonli-font-icon {
+    -fx-icon-color: -color-fg-emphasis;
+    -fx-fill: -color-fg-emphasis;
+}
+
+.vripper-seg-btn:focused {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+}
+
+/* Borderless icon buttons (prev/next, info, fullscreen, zoom +/-) -------- */
+
+.vripper-icon-btn {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-effect: null;
+    -fx-padding: 0;
+    -fx-min-width: 28px;
+    -fx-pref-width: 28px;
+    -fx-max-width: 28px;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+    -fx-alignment: CENTER;
+    -fx-content-display: graphic-only;
+    -fx-text-fill: -color-fg-default;
+    -fx-cursor: hand;
+}
+
+.vripper-icon-btn:hover,
+.vripper-icon-btn:selected:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-icon-btn:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-icon-btn:selected {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-icon-btn .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-icon-btn:selected .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+/* Position chip --------------------------------------------------------- */
+
+.vripper-pos-chip {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 999px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px;
+    -fx-border-radius: 999px;
+    -fx-padding: 0 9 0 9;
+    -fx-min-height: 26px;
+    -fx-pref-height: 26px;
+    -fx-max-height: 26px;
+    -fx-alignment: CENTER;
+    -fx-text-fill: -color-fg-default;
+}
+
+/* Zoom group ------------------------------------------------------------ */
+
+.vripper-zoom-group {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-alignment: CENTER;
+    -fx-spacing: 4;
+    -fx-padding: 0 4 0 4;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+}
+
+.vripper-zoom-group .vripper-icon-btn {
+    -fx-min-width: 24px;
+    -fx-pref-width: 24px;
+    -fx-max-width: 24px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-border-width: 0;
+    -fx-background-radius: 5px;
+}
+
+.vripper-zoom-slider {
+    -fx-min-width: 64px;
+    -fx-pref-width: 112px;
+    -fx-max-width: 112px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -color-slider-thumb: -color-fg-default;
+    -color-slider-thumb-border: -color-border-default;
+    -color-slider-track: -color-border-default;
+}
+
+.vripper-zoom-slider:horizontal > .thumb {
+    -fx-padding: 6px 6px 6px 6px;
+}
+
+/*
+ * Keep the track radius small: SliderSkin reads the track background radius
+ * and extends the track node by that amount on both sides, so a pill-sized
+ * radius (e.g. 99px) makes the track overflow the zoom group and cover the
+ * adjacent zoom buttons. A 2px radius gives a pill on the 4px track and stays
+ * inside the slider bounds.
+ */
+.vripper-zoom-slider:horizontal > .track {
+    -fx-padding: 4px 0 4px 0;
+    -fx-background-insets: 0, 2px 0 2px 0;
+    -fx-background-radius: 2px;
+}
+
+.vripper-zoom-readout {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-text-fill: -color-fg-default;
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+}
+
+/* Filmstrip toggle ------------------------------------------------------ */
+
+.vripper-film-toggle {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-effect: null;
+    -fx-padding: 0 8 0 8;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-text-fill: -color-fg-muted;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER;
+}
+
+.vripper-film-toggle:hover {
+    -fx-background-color: -color-bg-subtle;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-film-toggle:selected,
+.vripper-film-toggle:selected:hover,
+.vripper-film-toggle:selected:focused {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-muted;
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-film-toggle:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-film-toggle .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-film-toggle:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-film-toggle:selected .ikonli-font-icon,
+.vripper-film-toggle:selected:hover .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+/* Photos mode command-bar buttons and search field ----------------------- */
+
+.vripper-cmd-btn {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-effect: null;
+    -fx-padding: 0 9 0 9;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+    -fx-text-fill: -color-fg-default;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER;
+}
+
+.vripper-cmd-btn:hover {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-cmd-btn:selected,
+.vripper-cmd-btn:selected:hover,
+.vripper-cmd-btn:selected:focused {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-emphasis;
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-cmd-btn:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-cmd-btn .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-cmd-btn:selected .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-search {
+    -fx-background-color: -color-border-default, -color-bg-default;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 7px, 6px;
+    -fx-padding: 0 8 0 8;
+    -fx-min-height: 31px;
+    -fx-pref-height: 31px;
+    -fx-max-height: 31px;
+    -fx-text-fill: -color-fg-default;
+    -fx-prompt-text-fill: -color-fg-muted;
+}
+
+.vripper-search:focused {
+    -fx-background-color: -color-accent-emphasis, -color-bg-default;
+}
+
+/* Status bar ------------------------------------------------------------ */
+
+.vripper-status-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.vripper-status-row {
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-padding: 0 12px 0 12px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 10px;
+}
+
+.vripper-source-chip {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 999px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px;
+    -fx-border-radius: 999px;
+    -fx-padding: 2px 8px 2px 8px;
+    -fx-alignment: CENTER_RIGHT;
+    -fx-graphic-text-gap: 4px;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-strip {
+    -fx-padding: 0;
+}
+
+.vripper-loading-strip > .track {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+}
+
+.vripper-loading-strip > .bar {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 0;
+}
+
+.vripper-hint-pill {
+    -fx-background-color: rgba(8, 12, 18, 0.58);
+    -fx-background-radius: 999px;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-width: 1px;
+    -fx-border-radius: 999px;
+    -fx-padding: 4px 9px 4px 9px;
+    -fx-text-fill: rgba(255, 255, 255, 0.78);
+}
+
+/* Viewer canvas + recovery state (state inset) -------------------------- */
+
+.vripper-view-canvas {
+    -fx-background-color: -color-bg-inset;
+}
+
+.vripper-recovery {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.24), 18, 0, 0, 5);
+}
+
+.vripper-recovery-icon {
+    -fx-background-radius: 999px;
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-recovery-icon-danger {
+    -fx-background-color: -color-danger-subtle;
+}
+
+/* Info sheet ------------------------------------------------------------ */
+
+.vripper-info-card {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 10px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 20, 0.15, 0, 6);
+}
+
+.vripper-info-close {
+    -fx-min-width: 24px;
+    -fx-pref-width: 24px;
+    -fx-max-width: 24px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+}
+
+.vripper-info-sep {
+    -fx-background-color: -color-border-subtle;
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+/* Filmstrip ------------------------------------------------------------- */
+
+.vripper-filmstrip {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.vripper-film-item {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4px;
+}
+
+.vripper-film-thumb {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 4px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 4px;
+}
+
+.vripper-film-item-active .vripper-film-thumb {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-effect: dropshadow(gaussian, -color-accent-muted, 7, 0.55, 0, 0);
+}
+
+.vripper-film-progress {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+}
+
+.vripper-film-progress > .track {
+    -fx-background-color: rgba(8, 12, 18, 0.55);
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+}
+
+.vripper-film-progress > .bar {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 2px;
+}
+
+.vripper-film-fade {
+    -fx-background-color: linear-gradient(to right, transparent, -color-bg-subtle);
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 0;
+    -fx-max-height: 10000px;
+}
+
+/* Shared redesign system ------------------------------------------------
+ * Used by Thread Library, the in-workspace post picker and Downloads so the
+ * redesigned surfaces share one page header, command bar, search box, filter
+ * chips, table, row actions, selection bar and inspector language.
+ */
+
+.vripper-page {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-page-head {
+    -fx-min-height: 72px;
+    -fx-padding: 12 20 10 20;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.vripper-head-btn {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-effect: null;
+    -fx-padding: 0;
+    -fx-min-width: 32px;
+    -fx-pref-width: 32px;
+    -fx-max-width: 32px;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-max-height: 32px;
+    -fx-alignment: CENTER;
+    -fx-cursor: hand;
+}
+
+.vripper-head-btn-text {
+    -fx-padding: 0 11 0 11;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-max-height: 32px;
+    -fx-cursor: hand;
+}
+
+.vripper-head-btn-outline {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-effect: null;
+    -fx-padding: 0 11 0 11;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-max-height: 32px;
+    -fx-cursor: hand;
+}
+
+.vripper-head-btn-outline:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-head-btn-outline .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-head-btn-outline:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-head-btn:hover,
+.vripper-head-btn:selected:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-head-btn:selected {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-head-btn .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-head-btn:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-head-btn:selected .ikonli-font-icon,
+.vripper-head-btn:selected:hover .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-command-bar {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 1px 0;
+    -fx-padding: 8 20 8 20;
+    -fx-spacing: 9;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.vripper-command-select {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-effect: null;
+    -fx-padding: 0 8px 0 8px;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-cursor: hand;
+}
+
+.vripper-command-select:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-command-select:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-command-select .label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-command-select .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+/* Compact inline filter input in a command bar (for example Logs ID filters). */
+.vripper-command-input {
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0;
+    -fx-border-radius: 6px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px;
+}
+
+.vripper-command-input:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-search-box .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-search-input {
+    -fx-padding: 4 10 4 29;
+    -fx-background-radius: 7, 6;
+    -fx-background-insets: 0, 1;
+    -fx-min-height: 31px;
+    -fx-pref-height: 31px;
+    -fx-max-height: 31px;
+}
+
+.vripper-chip {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 5 8 5 8;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER;
+}
+
+.vripper-chip:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-chip:selected,
+.vripper-chip:selected:hover,
+.vripper-chip:selected:focused {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-chip .label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-chip:selected .label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-chip .vripper-chip-count {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-chip:selected .vripper-chip-count {
+    -fx-text-fill: -color-accent-emphasis;
+}
+
+.vripper-table-pane {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-table {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.vripper-table > .column-header-background .column-header {
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-max-height: 34px;
+}
+
+.vripper-table > .column-header-background .column-header .label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-table .table-row-cell:filled:hover {
+    -fx-background-color: -color-cell-border, -color-bg-subtle;
+}
+
+.vripper-table .table-row-cell:filled:selected,
+.vripper-table .table-row-cell:filled:selected:hover {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-table .table-row-cell > .table-cell {
+    -fx-padding: 0 8px 0 8px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-background-color: transparent;
+}
+
+.vripper-table > .column-header-background .column-header.vripper-thread-first-column,
+.vripper-table > .column-header-background .column-header.vripper-picker-post-column {
+    -fx-padding: 0 8px 0 18px;
+}
+
+.vripper-table > .column-header-background .column-header.vripper-thread-actions-column,
+.vripper-table > .column-header-background .column-header.vripper-picker-actions-column {
+    -fx-padding: 0 12px 0 8px;
+}
+
+.vripper-table .table-row-cell > .table-cell.vripper-table-first-cell {
+    -fx-padding: 0 8px 0 18px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3px;
+}
+
+.vripper-table .table-row-cell:selected > .table-cell.vripper-table-first-cell {
+    -fx-border-color: transparent transparent transparent -color-accent-emphasis;
+}
+
+.vripper-table .table-row-cell > .table-cell.vripper-table-actions-cell {
+    -fx-padding: 0 12px 0 8px;
+    -fx-alignment: CENTER_RIGHT;
+}
+
+.vripper-glyph {
+    -fx-background-color: -color-accent-subtle;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-accent-muted;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+}
+
+.vripper-glyph .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-post-thumb {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+}
+
+.vripper-post-thumb-empty {
+    -fx-border-style: dashed;
+}
+
+.vripper-post-thumb:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-post-thumb .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-row-actions {
+    -fx-opacity: 0.24;
+}
+
+.vripper-table .table-row-cell:hover .vripper-row-actions,
+.vripper-table .table-row-cell:selected .vripper-row-actions {
+    -fx-opacity: 1;
+}
+
+.vripper-row-action {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 0;
+    -fx-min-width: 27px;
+    -fx-pref-width: 27px;
+    -fx-max-width: 27px;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+    -fx-alignment: CENTER;
+    -fx-cursor: hand;
+}
+
+.vripper-row-action:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-row-action .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-row-action:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-table .table-row-cell:selected .vripper-row-primary {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-table .table-row-cell:selected .vripper-row-primary .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+/*
+ * The column chooser is overlaid on the table header. Keep it on an opaque
+ * surface with a border so resized columns that scroll underneath the button
+ * cannot bleed through its icon or make the hit target ambiguous.
+ */
+.vripper-table-menu {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 5px;
+    -fx-effect: null;
+    -fx-padding: 0;
+    -fx-min-width: 24px;
+    -fx-pref-width: 24px;
+    -fx-max-width: 24px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-alignment: CENTER;
+    -fx-cursor: hand;
+}
+
+.vripper-table-menu:hover {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+}
+
+.vripper-table-menu:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-table-menu .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-table-menu:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+/*
+ * The selection bar floats over the table rows. -color-accent-subtle is only a
+ * 15% accent wash, so lay it over an opaque elevated surface; otherwise the
+ * rows scrolling underneath bleed through the label and actions.
+ */
+.vripper-selection-bar {
+    -fx-background-color: -color-bg-subtle, -color-accent-subtle;
+    -fx-background-insets: 0, 0;
+    -fx-background-radius: 10px, 10px;
+    -fx-border-color: -color-accent-muted;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 22, 0.18, 0, 8);
+    -fx-padding: 6 10 6 12;
+    -fx-spacing: 7;
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 40px;
+}
+
+.vripper-selection-action {
+    -fx-padding: 0 9px 0 9px;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+}
+
+.vripper-selection-label {
+    -fx-min-width: 0;
+}
+
+.vripper-selection-remove {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-selection-remove:hover {
+    -fx-background-color: -color-danger-subtle;
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-selection-remove .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-selection-clear {
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-padding: 0;
+    -fx-min-width: 27px;
+    -fx-pref-width: 27px;
+    -fx-max-width: 27px;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+    -fx-max-height: 27px;
+}
+
+.vripper-selection-clear .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-selection-clear:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-inspector {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.vripper-inspector-head {
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-inspector-divider {
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-inspector-kicker {
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-inspector-link {
+    -fx-text-fill: -color-accent-fg;
+    -fx-cursor: hand;
+}
+
+.vripper-inspector-link .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-inspector-rule {
+    -fx-background-color: -color-border-subtle;
+}
+
+.vripper-inspector-close,
+.vripper-inspector-copy {
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+    -fx-padding: 0;
+}
+
+.vripper-inspector-result {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px;
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-padding: 8 9 8 9;
+}
+
+.vripper-inspector-result .label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-inspector-post {
+    -fx-padding: 5 0 5 0;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-status-pills {
+    -fx-hgap: 5px;
+    -fx-vgap: 4px;
+}
+
+.vripper-status-pill {
+    -fx-padding: 0 8px 0 8px;
+    -fx-min-height: 22px;
+    -fx-pref-height: 22px;
+    -fx-max-height: 22px;
+    -fx-spacing: 5px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-background-radius: 999px;
+    -fx-border-radius: 999px;
+    -fx-border-width: 1px;
+}
+
+.vripper-status-pill-dot {
+    -fx-background-radius: 999px;
+    -fx-min-width: 5px;
+    -fx-pref-width: 5px;
+    -fx-max-width: 5px;
+    -fx-min-height: 5px;
+    -fx-pref-height: 5px;
+    -fx-max-height: 5px;
+}
+
+.vripper-status-pill-accent {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-muted;
+}
+
+.vripper-status-pill-accent .label,
+.vripper-status-pill-accent .ikonli-font-icon {
+    -fx-text-fill: -color-accent-fg;
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-status-pill-accent .vripper-status-pill-dot {
+    -fx-background-color: -color-accent-fg;
+}
+
+.vripper-status-pill-success {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+}
+
+.vripper-status-pill-success .label,
+.vripper-status-pill-success .ikonli-font-icon {
+    -fx-text-fill: -color-success-fg;
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-status-pill-success .vripper-status-pill-dot {
+    -fx-background-color: -color-success-fg;
+}
+
+.vripper-status-pill-danger {
+    -fx-background-color: -color-danger-subtle;
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-status-pill-danger .label,
+.vripper-status-pill-danger .ikonli-font-icon {
+    -fx-text-fill: -color-danger-fg;
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-status-pill-danger .vripper-status-pill-dot {
+    -fx-background-color: -color-danger-fg;
+}
+
+.vripper-status-pill-warning {
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-muted;
+}
+
+.vripper-status-pill-warning .label,
+.vripper-status-pill-warning .ikonli-font-icon {
+    -fx-text-fill: -color-warning-fg;
+    -fx-icon-color: -color-warning-fg;
+    -fx-fill: -color-warning-fg;
+}
+
+.vripper-status-pill-warning .vripper-status-pill-dot {
+    -fx-background-color: -color-warning-fg;
+}
+
+.vripper-status-pill-neutral {
+    -fx-background-color: -color-neutral-subtle;
+    -fx-border-color: -color-border-subtle;
+}
+
+.vripper-status-pill-neutral .label,
+.vripper-status-pill-neutral .ikonli-font-icon {
+    -fx-text-fill: -color-fg-muted;
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-status-pill-neutral .vripper-status-pill-dot {
+    -fx-background-color: -color-fg-muted;
+}
+
+/* In-workspace post picker specifics ------------------------------------- */
+
+.vripper-picker-back {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 0 6px 0 2px;
+    -fx-min-height: 22px;
+    -fx-pref-height: 22px;
+    -fx-max-height: 22px;
+    -fx-text-fill: -color-accent-fg;
+    -fx-cursor: hand;
+}
+
+.vripper-picker-back:hover {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-picker-back .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-picker-kicker {
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-picker-sep {
+    -fx-padding: 0 1px 0 1px;
+}
+
+/* Shared icon-role colouring for chrome buttons -------------------------- */
+
+.vripper-icon-header-action,
+.vripper-icon-row-action,
+.vripper-icon-table-menu {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+/* Compact icon-only segmented switch variant (Downloads view switch) ----- */
+
+.vripper-seg-btn-icon {
+    -fx-padding: 0 7 0 7;
+    -fx-min-width: 28px;
+    -fx-pref-width: 28px;
+    -fx-max-width: 28px;
+}
+
+/* Settings dialog redesigned workspace ---------------------------------- */
+
+.vripper-settings-side {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 1px 0 0;
+    -fx-padding: 12 10 10 10;
+}
+
+.vripper-settings-side-head {
+    -fx-padding: 0 8 10 8;
+}
+
+.vripper-settings-side-glyph {
+    -fx-background-color: -color-accent-subtle;
+    -fx-background-radius: 8px;
+    -fx-min-width: 26px;
+    -fx-pref-width: 26px;
+    -fx-max-width: 26px;
+    -fx-min-height: 26px;
+    -fx-pref-height: 26px;
+    -fx-max-height: 26px;
+}
+
+.vripper-settings-side-glyph .ikonli-font-icon {
+    -fx-icon-color: -color-accent-emphasis;
+    -fx-fill: -color-accent-emphasis;
+}
+
+.vripper-settings-nav-group {
+    -fx-padding: 8 8 3 8;
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-settings-nav-item {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 7px;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-effect: null;
+    -fx-padding: 0 8 0 8;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-max-height: 32px;
+    -fx-cursor: hand;
+}
+
+.vripper-settings-nav-item .label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-settings-nav-item .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-settings-nav-item:hover {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-settings-nav-item:selected {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-settings-nav-item:selected .label {
+    -fx-text-fill: -color-accent-emphasis;
+}
+
+.vripper-settings-nav-item:selected .ikonli-font-icon {
+    -fx-icon-color: -color-accent-emphasis;
+    -fx-fill: -color-accent-emphasis;
+}
+
+.vripper-settings-nav-item:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-settings-dirty-dot {
+    -fx-background-color: -color-warning-emphasis;
+    -fx-background-radius: 99px;
+    -fx-min-width: 6px;
+    -fx-pref-width: 6px;
+    -fx-max-width: 6px;
+    -fx-min-height: 6px;
+    -fx-pref-height: 6px;
+    -fx-max-height: 6px;
+}
+
+.vripper-settings-side-foot {
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 0 0;
+    -fx-padding: 9 8 2 8;
+}
+
+.vripper-settings-head {
+    -fx-padding: 16 20 13 20;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-settings-scroll {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.vripper-settings-content {
+    -fx-padding: 16 20 12 20;
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-settings-card {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 9px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 9px;
+    -fx-border-width: 1px;
+    -fx-padding: 13 14 12 14;
+}
+
+.vripper-settings-card-head {
+    -fx-padding: 0 0 2 0;
+}
+
+.fieldset-subtitle {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-settings-field-label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-settings-field-hint {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-settings-empty {
+    -fx-padding: 24 4 4 4;
+}
+
+.vripper-settings-footer {
+    -fx-padding: 10 20 10 20;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.vripper-accent-swatch-btn:selected {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
+
+.vripper-settings-type-preview {
+    -fx-padding: 6 10 6 10;
+    -fx-border-color: -color-border-default;
+    -fx-border-style: dashed;
+    -fx-border-radius: 7px;
+    -fx-background-color: -color-bg-default;
+}
+
+/* ---------------------------------------------------------------------------
+ * Main sidebar navigation (MainView)
+ * ------------------------------------------------------------------------- */
+
+.vripper-sidebar {
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 1 0 0;
+}
+
+.vripper-nav-group-label {
+    -fx-padding: 12 16 3 16;
+}
+
+.vripper-nav-item {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-padding: 8 10 8 10;
+    -fx-cursor: hand;
+}
+
+.vripper-nav-item:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-nav-item:selected {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.vripper-nav-item:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-nav-title {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-nav-title .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-nav-item:selected .vripper-nav-title {
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-nav-item:selected .vripper-nav-title .ikonli-font-icon {
+    -fx-icon-color: -color-accent-emphasis;
+    -fx-fill: -color-accent-emphasis;
+}
+
+.vripper-nav-count {
+    -fx-background-radius: 999px;
+    -fx-padding: 1 6 1 6;
+}
+
+.vripper-nav-count.vripper-nav-count-hot {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-fg-emphasis;
+}
+
+.vripper-sidebar-settings {
+    -fx-background-radius: 6px;
+    -fx-padding: 8 10 8 10;
+}
+
+.vripper-sidebar-settings:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-sidebar-settings .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+/* About dialog ---------------------------------------------------------- */
+
+.vripper-about-hero,
+.vripper-update-hero,
+.vripper-add-links-hero,
+.vripper-shortcuts-hero,
+.vripper-session-hero {
+    -fx-padding: 18 22 16 22;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-about-scroll {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.vripper-about-content {
+    -fx-padding: 14 22 16 22;
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-about-address {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 5 9 5 9;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-about-address:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-about-copy {
+    -fx-min-width: 88px;
+}
+
+.vripper-about-copied {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+    -fx-text-fill: -color-success-fg;
+}
+
+.vripper-about-copied .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-about-license-text {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-border-width: 1px;
+    -fx-padding: 6 8 6 8;
+}
+
+.vripper-about-license-text .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.vripper-about-footer,
+.vripper-update-footer,
+.vripper-add-links-footer,
+.vripper-shortcuts-footer,
+.vripper-session-footer {
+    -fx-padding: 10 22 11 22;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 0 0;
+}
+
+/* Update check dialog --------------------------------------------------- */
+
+.vripper-update-arrow {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-update-state-icon {
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-max-width: 32px;
+    -fx-max-height: 32px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+}
+
+.vripper-update-state-icon-accent {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-muted;
+}
+
+.vripper-update-state-icon-accent .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-update-state-icon-success {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+}
+
+.vripper-update-state-icon-success .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-update-state-icon-warning {
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-muted;
+}
+
+.vripper-update-state-icon-warning .ikonli-font-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-fill: -color-warning-fg;
+}
+
+.vripper-update-state-icon-danger {
+    -fx-background-color: -color-danger-subtle;
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-update-state-icon-danger .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-update-state-icon-neutral {
+    -fx-background-color: -color-neutral-subtle;
+    -fx-border-color: -color-border-subtle;
+}
+
+.vripper-update-state-icon-neutral .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+/* Diagnostics window ---------------------------------------------------- */
+
+.vripper-diag-head {
+    -fx-spacing: 6;
+    -fx-padding: 12 20 10 20;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-diag-sep {
+    -fx-background-color: -color-border-default;
+    -fx-min-width: 1px;
+    -fx-pref-width: 1px;
+    -fx-max-width: 1px;
+    -fx-min-height: 20px;
+    -fx-pref-height: 20px;
+    -fx-max-height: 20px;
+}
+
+.vripper-diag-summary {
+    -fx-padding: 10 20 10 20;
+    -fx-spacing: 8;
+}
+
+.vripper-diag-stat {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+    -fx-padding: 8 10 9 10;
+}
+
+.vripper-diag-ok .label,
+.vripper-diag-ok .ikonli-font-icon {
+    -fx-text-fill: -color-success-fg;
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-diag-bad .label,
+.vripper-diag-bad .ikonli-font-icon {
+    -fx-text-fill: -color-danger-fg;
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-diag-meter {
+    -fx-pref-height: 5px;
+    -fx-min-height: 5px;
+    -fx-max-height: 5px;
+    -fx-padding: 0;
+}
+
+.vripper-diag-meter .track {
+    -fx-background-color: -color-border-subtle;
+    -fx-background-insets: 0;
+    -fx-background-radius: 99px;
+}
+
+.vripper-diag-meter .bar {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-background-insets: 0;
+    -fx-background-radius: 99px;
+    -fx-padding: 2px;
+}
+
+.vripper-diag-meter-ok .bar {
+    -fx-background-color: -color-success-emphasis;
+}
+
+.vripper-diag-scroll {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.vripper-diag-card {
+    -fx-padding: 0;
+}
+
+.vripper-diag-card-head {
+    -fx-padding: 8 12 8 12;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-diag-card-head .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-diag-row {
+    -fx-padding: 4 10 4 10;
+    -fx-spacing: 10;
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 30px;
+    -fx-border-color: transparent transparent -color-border-subtle -color-accent-emphasis;
+    -fx-border-width: 0 0 1 2;
+}
+
+.vripper-diag-row-last {
+    -fx-border-width: 0 0 0 2;
+}
+
+.vripper-diag-row:hover {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-diag-row .vripper-diag-copy {
+    -fx-opacity: 0;
+}
+
+.vripper-diag-row:hover .vripper-diag-copy,
+.vripper-diag-row .vripper-diag-copy:focused {
+    -fx-opacity: 1;
+}
+
+.vripper-diag-footer {
+    -fx-padding: 7 20 7 20;
+    -fx-spacing: 10;
+    -fx-alignment: CENTER_LEFT;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.vripper-diag-auto {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 999px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-radius: 999px;
+    -fx-border-width: 1px;
+    -fx-padding: 3 9 3 9;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-cursor: hand;
+    -fx-effect: null;
+}
+
+.vripper-diag-auto .label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-diag-auto:selected .label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-diag-live {
+    -fx-background-color: -color-success-emphasis;
+    -fx-background-radius: 999px;
+    -fx-min-width: 7px;
+    -fx-pref-width: 7px;
+    -fx-max-width: 7px;
+    -fx-min-height: 7px;
+    -fx-pref-height: 7px;
+    -fx-max-height: 7px;
+}
+
+.vripper-diag-copied {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+    -fx-text-fill: -color-success-fg;
+}
+
+.vripper-diag-copied .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+/* Shared keyboard-key chip (Diagnostics, Keyboard shortcuts) */
+.vripper-kbd {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 4px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-radius: 4px;
+    -fx-border-width: 1px;
+    -fx-padding: 1 5 1 5;
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-diag-empty {
+    -fx-padding: 24 4 4 4;
+}
+
+/* Inline rename / post naming section (shared inspector component) */
+.button.vripper-inline-link,
+.vripper-inline-link {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 1 4 1 4;
+    -fx-text-fill: -color-fg-default;
+    -fx-cursor: hand;
+}
+
+.button.vripper-inline-link:hover,
+.button.vripper-inline-link:focused,
+.button.vripper-inline-link:armed,
+.vripper-inline-link:hover,
+.vripper-inline-link:focused,
+.vripper-inline-link:armed {
+    -fx-background-color: -color-bg-subtle;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-inline-link:disabled {
+    -fx-opacity: 0.5;
+}
+
+.button.vripper-inline-link .ikonli-font-icon,
+.vripper-inline-link .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-fill: -color-fg-default;
+}
+
+.vripper-rename-input {
+    -fx-padding: 4 8 4 8;
+    -fx-background-radius: 6px;
+    -fx-min-height: 27px;
+    -fx-pref-height: 27px;
+}
+
+.vripper-icon-btn.vripper-rename-save .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-icon-btn.vripper-rename-cancel .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-rename-preview {
+    -fx-padding: 6 8 6 8;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 6px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-radius: 6px;
+    -fx-border-width: 1px;
+}
+
+.vripper-rename-preview .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-rename-preview-invalid {
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-rename-preview-invalid .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-rename-preview-normalized .ikonli-font-icon {
+    -fx-icon-color: -color-warning-emphasis;
+    -fx-fill: -color-warning-emphasis;
+}
+
+.vripper-rename-preview-path {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-rename-chip {
+    -fx-padding: 3 7 3 7;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-rename-chip:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.vripper-rename-chip:selected,
+.vripper-rename-chip:selected:hover {
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-rename-error {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-rename-status {
+    -fx-text-fill: -color-success-fg;
+}
+
+.vripper-rename-review-row {
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-rename-review-skip {
+    -fx-opacity: 0.75;
+}
+
+/* Add links dialog ------------------------------------------------------ */
+
+.vripper-add-links-dialog {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-add-links-body {
+    -fx-padding: 14 20 12 20;
+    -fx-spacing: 12;
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-add-links-hero-icon,
+.vripper-shortcuts-hero-icon,
+.vripper-session-hero-icon {
+    -fx-min-width: 42px;
+    -fx-pref-width: 42px;
+    -fx-max-width: 42px;
+    -fx-min-height: 42px;
+    -fx-pref-height: 42px;
+    -fx-max-height: 42px;
+    -fx-background-color: -color-accent-subtle;
+    -fx-background-radius: 10px;
+    -fx-border-color: -color-accent-muted;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+}
+
+.vripper-add-links-hero-icon .ikonli-font-icon,
+.vripper-shortcuts-hero-icon .ikonli-font-icon,
+.vripper-session-hero-icon .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+/* Change session dialog ------------------------------------------------- */
+
+.vripper-session-dialog {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-session-source {
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-effect: null;
+    -fx-padding: 10 11 10 11;
+    -fx-alignment: TOP_LEFT;
+    -fx-cursor: hand;
+}
+
+.vripper-session-source:hover {
+    -fx-border-color: -color-accent-muted;
+}
+
+.vripper-session-source:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-session-source:selected,
+.vripper-session-source:selected:hover,
+.vripper-session-source:selected:focused {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-session-source-icon {
+    -fx-min-width: 32px;
+    -fx-pref-width: 32px;
+    -fx-max-width: 32px;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-max-height: 32px;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+}
+
+.vripper-session-source-icon .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-session-source:selected .vripper-session-source-icon {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-muted;
+}
+
+.vripper-session-source:selected .vripper-session-source-icon .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-session-source-title {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-session-source:selected .vripper-session-source-title {
+    -fx-text-fill: -color-accent-fg;
+}
+
+.vripper-session-detail-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-session-validation {
+    -fx-padding: 8 10 8 10;
+    -fx-background-color: -color-danger-subtle;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-danger-muted;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+}
+
+.vripper-session-validation .label {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-session-validation .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+/* Keyboard shortcuts dialog --------------------------------------------- */
+
+.vripper-shortcuts-row {
+    -fx-padding: 5 2 5 2;
+    -fx-spacing: 12;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-shortcuts-row-last {
+    -fx-border-width: 0;
+}
+
+.vripper-add-links-card {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 9px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 9px;
+    -fx-border-width: 1px;
+}
+
+.vripper-add-links-card-toolbar {
+    -fx-padding: 7 8 5 12;
+}
+
+.vripper-add-links-tool-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 4 8 4 8;
+    -fx-cursor: hand;
+}
+
+.vripper-add-links-tool-btn:hover {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-add-links-editor {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1px 0 1px 0;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 8 10 8 10;
+}
+
+.vripper-add-links-editor:focused {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 1px 0 1px 0;
+}
+
+.vripper-add-links-editor .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.vripper-add-links-editor .scroll-pane,
+.vripper-add-links-editor .scroll-pane .viewport {
+    -fx-background-color: transparent;
+}
+
+.vripper-add-links-hint {
+    -fx-padding: 6 12 7 12;
+    -fx-spacing: 6;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.vripper-add-links-hint-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-add-links-review-head {
+    -fx-padding: 9 12 8 12;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-add-links-review-scroll {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.vripper-add-links-review-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.vripper-add-links-review-rows {
+    -fx-padding: 4 6 4 6;
+    -fx-spacing: 0;
+}
+
+.vripper-add-links-review-empty {
+    -fx-padding: 24 12 24 12;
+    -fx-alignment: CENTER;
+    -fx-spacing: 7;
+}
+
+.vripper-add-links-row {
+    -fx-padding: 6 8 6 8;
+    -fx-border-color: transparent transparent -color-border-subtle transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.vripper-add-links-row-skipped {
+    -fx-background-color: -color-warning-subtle;
+}
+
+.vripper-add-links-row-icon {
+    -fx-min-width: 22px;
+    -fx-pref-width: 22px;
+    -fx-max-width: 22px;
+    -fx-min-height: 22px;
+    -fx-pref-height: 22px;
+    -fx-max-height: 22px;
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-border-width: 1px;
+}
+
+.vripper-add-links-row-icon-success {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+}
+
+.vripper-add-links-row-icon-success .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-add-links-row-icon-muted {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+}
+
+.vripper-add-links-row-icon-muted .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-add-links-row-icon-warning {
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-muted;
+}
+
+.vripper-add-links-row-icon-warning .ikonli-font-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-fill: -color-warning-fg;
+}
+
+.vripper-add-links-error {
+    -fx-padding: 8 10 8 10;
+    -fx-spacing: 8;
+    -fx-alignment: CENTER_LEFT;
+    -fx-background-color: -color-danger-subtle;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-danger-muted;
+    -fx-border-radius: 7px;
+    -fx-border-width: 1px;
+}
+
+.vripper-add-links-error .label {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-add-links-error .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+/* Loading view (startup surface) ---------------------------------------- */
+
+.vripper-loading {
+    -fx-background-color: -color-bg-default;
+}
+
+.vripper-loading-top {
+    -fx-min-height: 56px;
+    -fx-pref-height: 56px;
+    -fx-padding: 0 22 0 22;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vripper-loading-top-action {
+    -fx-padding: 0 9 0 9;
+}
+
+.vripper-loading-top-action .label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-top-action .vripper-kbd {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-loading-top-action:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
+.vripper-loading-center {
+    -fx-padding: 24 24 28 24;
+}
+
+.vripper-loading-logo {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 22, 0.15, 0, 8);
+}
+
+.vripper-loading-card {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 24, 0.12, 0, 8);
+}
+
+.vripper-loading-detail {
+    -fx-padding: 9 11 10 11;
+    -fx-spacing: 3px;
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 7px;
+    -fx-border-width: 1px;
+}
+
+.vripper-loading-detail-danger {
+    -fx-background-color: -color-danger-subtle;
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-loading-detail-warning {
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-muted;
+}
+
+.vripper-loading-detail-text {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-context-key {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-actions {
+    -fx-padding: 13 0 0 0;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-width: 1 0 0 0;
+}
+
+.vripper-loading-step {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 9px;
+}
+
+.vripper-loading-step-icon {
+    -fx-min-width: 18px;
+    -fx-pref-width: 18px;
+    -fx-max-width: 18px;
+    -fx-min-height: 18px;
+    -fx-pref-height: 18px;
+    -fx-max-height: 18px;
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 999px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 999px;
+    -fx-border-width: 1px;
+    -fx-alignment: CENTER;
+}
+
+.vripper-loading-step-icon .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-loading-step-label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-loading-step-detail {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.vripper-loading-step-done .vripper-loading-step-icon {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+}
+
+.vripper-loading-step-done .vripper-loading-step-icon .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-loading-step-done .vripper-loading-step-label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-step-active .vripper-loading-step-icon {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-muted;
+}
+
+.vripper-loading-step-active .vripper-loading-step-icon .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-fill: -color-accent-fg;
+}
+
+.vripper-loading-step-active .vripper-loading-step-label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-step-failed .vripper-loading-step-icon {
+    -fx-background-color: -color-danger-subtle;
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-loading-step-failed .vripper-loading-step-icon .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-loading-step-failed .vripper-loading-step-label {
+    -fx-text-fill: -color-fg-default;
+}
+
+.vripper-loading-step-failed .vripper-loading-step-detail {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-loading-strip {
+    -fx-padding: 0;
+    -fx-min-height: 3px;
+    -fx-pref-height: 3px;
+    -fx-max-height: 3px;
+    -fx-background-color: transparent;
+    -fx-indeterminate-bar-length: 120;
+    -fx-indeterminate-bar-escape: true;
+    -fx-indeterminate-bar-flip: true;
+    -fx-indeterminate-bar-animation-time: 1.4;
+}
+
+.vripper-loading-strip > .track {
+    -fx-background-color: -color-border-subtle;
+    -fx-background-insets: 0;
+    -fx-background-radius: 99px;
+}
+
+.vripper-loading-strip > .bar {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-background-insets: 0;
+    -fx-background-radius: 99px;
+    -fx-padding: 1.5px;
+}

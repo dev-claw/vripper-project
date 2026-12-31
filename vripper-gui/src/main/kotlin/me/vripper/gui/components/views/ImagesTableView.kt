@@ -17,13 +17,14 @@ import me.vripper.gui.components.cells.ProgressTableCell
 import me.vripper.gui.components.cells.StatusTableCell
 import me.vripper.gui.components.fragments.PostWorkspaceFragment
 import me.vripper.gui.controller.ImageController
+import me.vripper.gui.fx.*
 import me.vripper.gui.model.ImageModel
 import me.vripper.gui.utils.Preview
 import me.vripper.gui.utils.TableId
+import me.vripper.gui.utils.Typography
 import me.vripper.gui.utils.openLink
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.*
 
 class ImagesTableView : View("Photos") {
 
@@ -82,7 +83,10 @@ class ImagesTableView : View("Photos") {
                         cell.onMouseEntered = EventHandler { mouseEvent ->
                             preview.cleanup()
                             if (cell.tableRow.item != null && cell.tableRow.item.thumbUrl.isNotEmpty()) {
-                                preview.display(cell.tableRow.item.postEntityId, listOf(cell.tableRow.item.thumbUrl))
+                                preview.display(
+                                    cell.tableRow.item.postEntityId.toString(),
+                                    listOf(cell.tableRow.item.thumbUrl)
+                                )
                                 preview.previewPopup.apply {
                                     x = mouseEvent.screenX + 20
                                     y = mouseEvent.screenY + 10
@@ -127,7 +131,7 @@ class ImagesTableView : View("Photos") {
                         TextFieldTableCell<ImageModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                persistedColumn(TableId.IMAGES, "status", "Status", ImageModel::statusProperty, 100.0) {
+                persistedColumn(TableId.IMAGES, "status", "Status", ImageModel::statusProperty, 126.0) {
                     cellFactory = Callback {
                         StatusTableCell()
                     }
@@ -189,7 +193,9 @@ class ImagesTableView : View("Photos") {
                 if (token != selectionToken) return@runLater
                 items.addAll(list)
                 tableView.sort()
-                tableView.placeholder = Label("No content in table")
+                tableView.placeholder = Label("No content in table").apply {
+                    styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
+                }
             }
         }
 

@@ -3,18 +3,14 @@ package me.vripper.gui.controller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import me.vripper.entities.CustomField
 import me.vripper.entities.Status
 import me.vripper.gui.components.fragments.BytesImageSource
 import me.vripper.gui.components.fragments.ImageSource
 import me.vripper.gui.event.GuiEventBus
+import me.vripper.gui.fx.Controller
 import me.vripper.gui.model.PostModel
 import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
@@ -29,7 +25,6 @@ import me.vripper.model.QueueState
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
 import me.vripper.utilities.formatSI
-import me.vripper.gui.fx.Controller
 import java.time.format.DateTimeFormatter
 
 class PostController : Controller() {
@@ -82,8 +77,8 @@ class PostController : Controller() {
         }
     }
 
-    suspend fun scan(postLinks: String) {
-        GuiErrorReporter.call("posts.scan") {
+    suspend fun scan(postLinks: String): Result<Unit> {
+        return GuiErrorReporter.call("posts.scan") {
             currentAppEndpointService().scanLinks(
                 postLinks,
                 IPostCommandEndpoint.ScanOrigin.PASTED
@@ -144,12 +139,16 @@ class PostController : Controller() {
         }.onSuccess { _queueRanks.value = it.ranks }.getOrDefault(QueueState())
     }
 
-    suspend fun rename(postEntityId: Long, value: String) {
-        GuiErrorReporter.call("posts.rename") { currentAppEndpointService().rename(postEntityId, value) }
+    suspend fun rename(postEntityId: Long, value: String): Result<Unit> {
+        return GuiErrorReporter.call("posts.rename", reportErrors = false) {
+            currentAppEndpointService().rename(postEntityId, value)
+        }
     }
 
-    suspend fun renameToFirst(postEntityIds: List<Long>) {
-        GuiErrorReporter.call("posts.renameToFirst") { currentAppEndpointService().renameToFirst(postEntityIds) }
+    suspend fun renameToFirst(postEntityIds: List<Long>): Result<Unit> {
+        return GuiErrorReporter.call("posts.renameToFirst", reportErrors = false) {
+            currentAppEndpointService().renameToFirst(postEntityIds)
+        }
     }
 
     suspend fun runAction(postEntityId: Long) {

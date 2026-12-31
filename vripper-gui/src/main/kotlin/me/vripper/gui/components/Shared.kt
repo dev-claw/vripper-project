@@ -12,6 +12,8 @@ object Shared {
     val logsSearchInput = SimpleStringProperty("")
     val logsThreadIdInput = SimpleStringProperty("")
     val logsPostIdInput = SimpleStringProperty("")
+    val threadQuickFilter = SimpleObjectProperty(ThreadQuickFilter.ALL)
+    val subscriptionQuickFilter = SimpleObjectProperty(ThreadQuickFilter.ALL)
     val taskQuickFilter = SimpleObjectProperty(TaskQuickFilter.ALL)
     val taskCategoryFilter = SimpleObjectProperty<TaskCategory?>(null)
     val logQuickFilter = SimpleObjectProperty(LogQuickFilter.ALL)

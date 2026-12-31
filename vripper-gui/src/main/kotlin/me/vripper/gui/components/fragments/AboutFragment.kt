@@ -1,82 +1,279 @@
 package me.vripper.gui.components.fragments
 
-import javafx.geometry.Insets
-import javafx.scene.control.TabPane
-import me.vripper.gui.controller.WidgetsController
+import atlantafx.base.theme.Styles
+import javafx.animation.PauseTransition
+import javafx.geometry.Pos
+import javafx.scene.control.Button
+import javafx.scene.control.Label
+import javafx.scene.control.ScrollPane
+import javafx.scene.input.Clipboard
+import javafx.scene.input.ClipboardContent
+import javafx.scene.layout.HBox
+import javafx.scene.layout.Priority
+import javafx.scene.layout.Region
+import javafx.scene.layout.VBox
+import javafx.util.Duration
+import me.vripper.gui.components.StatusPill
+import me.vripper.gui.components.StatusPillSpec
+import me.vripper.gui.components.StatusPillTone
+import me.vripper.gui.components.iconGraphic
+import me.vripper.gui.fx.*
+import me.vripper.gui.utils.Typography
 import me.vripper.gui.utils.openLink
 import me.vripper.utilities.ApplicationProperties
-import me.vripper.gui.fx.*
+import org.kordamp.ikonli.feather.Feather
+import org.kordamp.ikonli.javafx.FontIcon
 
+/**
+ * Single-surface About dialog: app identity and version, project facts,
+ * support links with copyable crypto addresses and the in-place GPL license.
+ */
 class AboutFragment : Fragment("About") {
 
-    private val widgetsController: WidgetsController by inject()
+    override val root = vbox {
+        add(buildHero())
+        add(buildContent())
+        add(buildFooter())
+    }
 
-    override val root = tabpane()
+    override fun onBeforeShow() {
+        super.onBeforeShow()
+        // Size the stage before openModal() centers it on the owner.
+        currentStage?.apply {
+            minWidth = 680.0
+            minHeight = 520.0
+            width = 820.0
+            height = 640.0
+        }
+    }
 
-    init {
-        with(root) {
-            tab("About") {
-                tabClosingPolicy = TabPane.TabClosingPolicy.UNAVAILABLE
-                hbox {
-                    padding = Insets(15.0, 15.0, 15.0, 15.0)
-                    spacing = 15.0
-                    imageview("icons/64x64.png")
-                    vbox(spacing = 5.0) {
-                        text("VRipper ${ApplicationProperties.VERSION}") {
-                            style = "-fx-font-size: 18px; -fx-font-weight: bold;"
-                        }
-                        text("Developed by dev-claw and VRipper working group")
-                        hbox(spacing = 5.0) {
-                            hyperlink {
-                                if (widgetsController.currentSettings.darkMode) {
-                                    imageview("icons/github-mark-white.png").apply {
-                                        isPreserveRatio = true
-                                        fitHeight = 32.0
-                                    }
-                                } else {
-                                    imageview("icons/github-mark.png").apply {
-                                        isPreserveRatio = true
-                                        fitHeight = 32.0
-                                    }
-                                }
-                                action {
-                                    openLink("https://github.com/dev-claw/vripper-project")
-                                }
-                            }
-                        }
-                        form {
-                            fieldset("Donation") {
-                                minWidth = 400.0
-                                field {
-                                    hyperlink {
-                                        imageview("icons/buymeacoffee-logo.png").apply {
-                                            isPreserveRatio = true
-                                            fitHeight = 32.0
-                                        }
-                                        action {
-                                            openLink("https://buymeacoffee.com/devclaw")
-                                        }
-                                    }
-                                }
-                                field("ETH:") {
-                                    textfield("0xDdac82B16dC5E3D742fc915ffF583D8548A301cA") {
-
-                                        isEditable = false
-                                    }
-                                }
-                                field("BTC:") {
-                                    textfield("bc1qcqudnkrndwyadsjwrxww42svkf8trnzx3c8vlr") {
-                                        isEditable = false
-                                    }
-                                }
-                            }
-                        }
-                    }
+    private fun buildHero(): HBox = hbox(14.0) {
+        alignment = Pos.CENTER_LEFT
+        styleClass.add("vripper-about-hero")
+        imageview("icons/64x64.png") {
+            fitWidth = 56.0
+            fitHeight = 56.0
+            isPreserveRatio = true
+        }
+        vbox(3.0) {
+            HBox.setHgrow(this, Priority.ALWAYS)
+            hbox(8.0) {
+                alignment = Pos.CENTER_LEFT
+                label("VRipper") {
+                    addClass(Typography.PAGE_TITLE)
                 }
+                add(pill("v${ApplicationProperties.VERSION}", StatusPillTone.ACCENT))
             }
-            tab("License") {
-                textarea(
-                    """
+            label("Developed by dev-claw and the VRipper working group") {
+                addClass(Typography.SECONDARY, Styles.TEXT_MUTED)
+            }
+        }
+        hbox(8.0) {
+            alignment = Pos.CENTER_LEFT
+            button("GitHub") {
+                graphic = iconGraphic(FontIcon.of(Feather.GITHUB))
+                tooltip("Open the VRipper repository on GitHub")
+                action { openLink(REPOSITORY_URL) }
+            }
+            button("Buy me a coffee") {
+                graphic = iconGraphic(FontIcon.of(Feather.COFFEE))
+                tooltip("Support VRipper development on Buy Me a Coffee")
+                action { openLink(SUPPORT_URL) }
+            }
+        }
+    }
+
+    private fun buildContent(): ScrollPane {
+        val content = vbox(12.0) {
+            styleClass.add("vripper-about-content")
+            add(buildAboutCard())
+            add(buildSupportCard())
+            add(buildLicenseCard())
+        }
+        return scrollpane(fitToWidth = true) {
+            hbarPolicy = ScrollPane.ScrollBarPolicy.NEVER
+            vbarPolicy = ScrollPane.ScrollBarPolicy.AS_NEEDED
+            styleClass.add("vripper-about-scroll")
+            this.content = content
+            VBox.setVgrow(this, Priority.ALWAYS)
+        }
+    }
+
+    private fun buildAboutCard(): VBox {
+        val grid = FormGrid().apply {
+            hgap = 12.0
+            vgap = 9.0
+        }
+        grid.addRow(
+            metaLabel("Version"),
+            hbox(6.0) {
+                alignment = Pos.CENTER_LEFT
+                label(ApplicationProperties.VERSION) {
+                    addClass(Typography.SECONDARY)
+                }
+                if (ApplicationProperties.IS_NIGHTLY) {
+                    add(pill("Nightly", StatusPillTone.WARNING))
+                } else {
+                    add(pill("Stable", StatusPillTone.SUCCESS))
+                }
+            },
+        )
+        grid.addRow(metaLabel("License"), valueLabel("GNU General Public License v3.0"))
+        grid.addRow(metaLabel("Authors"), valueLabel("dev-claw and the VRipper working group"))
+        return card(
+            cardHeader("About this build", "Version, license and authorship for this installation."),
+            grid,
+        )
+    }
+
+    private fun buildSupportCard(): VBox {
+        val supportButton = button("Buy me a coffee") {
+            graphic = iconGraphic(FontIcon.of(Feather.COFFEE))
+            tooltip("Support VRipper development on Buy Me a Coffee")
+            action { openLink(SUPPORT_URL) }
+        }
+        return card(
+            cardHeader(
+                "Support the project",
+                "VRipper is free and open source. If it saves you time, you can support development.",
+                supportButton,
+            ),
+            cryptoRow("ETH", ETH_ADDRESS),
+            cryptoRow("BTC", BTC_ADDRESS),
+        )
+    }
+
+    private fun buildLicenseCard(): VBox {
+        val licenseArea = textarea(LICENSE_TEXT) {
+            isEditable = false
+            isWrapText = true
+            prefHeight = 260.0
+            addClass(Typography.META, Typography.MONO, "vripper-about-license-text")
+            isVisible = false
+            isManaged = false
+        }
+        val toggle = button("Show full license") {
+            graphic = iconGraphic(FontIcon.of(Feather.CHEVRON_DOWN))
+            tooltip("Show the full GNU General Public License v3.0 text")
+            action {
+                val show = !licenseArea.isVisible
+                licenseArea.isVisible = show
+                licenseArea.isManaged = show
+                text = if (show) "Hide full license" else "Show full license"
+                graphic = iconGraphic(FontIcon.of(if (show) Feather.CHEVRON_UP else Feather.CHEVRON_DOWN))
+            }
+        }
+        return card(
+            cardHeader(
+                "GNU General Public License v3.0",
+                "Free software — you may redistribute and modify it under the terms of the GPL.",
+                toggle,
+            ),
+            licenseArea,
+        )
+    }
+
+    private fun buildFooter(): HBox = hbox(12.0) {
+        alignment = Pos.CENTER_LEFT
+        styleClass.add("vripper-about-footer")
+        label("Esc closes") {
+            addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+        }
+        spacer()
+        button("Close") {
+            addClass(Styles.ACCENT)
+            isDefaultButton = true
+            action { close() }
+        }
+    }
+
+    private fun card(vararg children: javafx.scene.Node): VBox = vbox(9.0) {
+        styleClass.add("vripper-settings-card")
+        maxWidth = Double.MAX_VALUE
+        children.forEach { add(it) }
+    }
+
+    private fun cardHeader(title: String, subtitle: String, action: javafx.scene.Node? = null): HBox = hbox(12.0) {
+        alignment = Pos.TOP_LEFT
+        maxWidth = Double.MAX_VALUE
+        vbox(2.0) {
+            HBox.setHgrow(this, Priority.ALWAYS)
+            label(title) {
+                addClass(Typography.HEADING)
+                isWrapText = true
+            }
+            label(subtitle) {
+                addClass(Typography.META, Styles.TEXT_MUTED)
+                isWrapText = true
+            }
+        }
+        if (action != null) {
+            add(action)
+        }
+    }
+
+    private fun metaLabel(text: String): Label = Label(text).apply {
+        addClass(Typography.SECONDARY, Styles.TEXT_MUTED)
+        minWidth = Region.USE_PREF_SIZE
+    }
+
+    private fun valueLabel(text: String): Label = Label(text).apply {
+        addClass(Typography.SECONDARY)
+        isWrapText = true
+    }
+
+    private fun pill(text: String, tone: StatusPillTone): StatusPill =
+        StatusPill().apply { update(StatusPillSpec(text, tone)) }
+
+    private fun cryptoRow(coin: String, address: String): HBox = hbox(10.0) {
+        alignment = Pos.CENTER_LEFT
+        label(coin) {
+            addClass(Typography.OVERLINE, Styles.TEXT_MUTED)
+            minWidth = 40.0
+            prefWidth = 40.0
+        }
+        textfield(address) {
+            isEditable = false
+            addClass(Typography.META, Typography.MONO, "vripper-about-address")
+            maxWidth = Double.MAX_VALUE
+            HBox.setHgrow(this, Priority.ALWAYS)
+            tooltip("$coin address — select and copy, or use the Copy button")
+        }
+        add(copyButton(coin, address))
+    }
+
+    private fun copyButton(coin: String, address: String): Button {
+        var resetTimer: PauseTransition? = null
+        return button("Copy") {
+            graphic = iconGraphic(FontIcon.of(Feather.COPY))
+            addClass("vripper-about-copy")
+            tooltip("Copy $coin address")
+            action {
+                val content = ClipboardContent().apply { putString(address) }
+                Clipboard.getSystemClipboard().setContent(content)
+                text = "Copied"
+                graphic = iconGraphic(FontIcon.of(Feather.CHECK))
+                addClass("vripper-about-copied")
+                resetTimer?.stop()
+                val reset = PauseTransition(Duration.seconds(1.5))
+                reset.setOnFinished {
+                    text = "Copy"
+                    graphic = iconGraphic(FontIcon.of(Feather.COPY))
+                    styleClass.remove("vripper-about-copied")
+                }
+                resetTimer = reset
+                reset.play()
+            }
+        }
+    }
+
+    private companion object {
+        const val REPOSITORY_URL = "https://github.com/dev-claw/vripper-project"
+        const val SUPPORT_URL = "https://buymeacoffee.com/devclaw"
+        const val ETH_ADDRESS = "0xDdac82B16dC5E3D742fc915ffF583D8548A301cA"
+        const val BTC_ADDRESS = "bc1qcqudnkrndwyadsjwrxww42svkf8trnzx3c8vlr"
+
+        val LICENSE_TEXT = """
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 
@@ -752,10 +949,5 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
                 """.trimIndent()
-                ).apply {
-                    isEditable = false
-                }
-            }
-        }
     }
 }

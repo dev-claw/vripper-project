@@ -16,8 +16,8 @@ class WorkspaceSettingsModel {
     val detailsPanelDividerPositionProperty = SimpleDoubleProperty()
     var detailsPanelDividerPosition: Double by detailsPanelDividerPositionProperty
 
-    val overviewGridTileSizeProperty = SimpleDoubleProperty()
-    var overviewGridTileSize: Double by overviewGridTileSizeProperty
+    val postWindowGridTileSizeProperty = SimpleDoubleProperty()
+    var postWindowGridTileSize: Double by postWindowGridTileSizeProperty
 
     val windowWidthProperty = SimpleDoubleProperty()
     var windowWidth: Double by windowWidthProperty

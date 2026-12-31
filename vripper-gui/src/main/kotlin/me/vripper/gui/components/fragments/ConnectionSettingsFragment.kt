@@ -20,7 +20,7 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
         connectionSettingsModel.proxyPort = connectionSettings.proxyPort
         with(root) {
             form {
-                fieldset("Concurrency") {
+                fieldset("Concurrency", "Parallel download limits") {
                     field("Concurrent downloads per host") {
                         add(Spinner<Int>(1, 4, connectionSettings.maxConcurrentPerHost).apply {
                             connectionSettingsModel.maxThreadsProperty.bind(valueProperty())
@@ -36,7 +36,7 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
                         })
                     }
                 }
-                fieldset("Reliability") {
+                fieldset("Reliability", "Retry and timeout policy") {
                     field("Connection timeout (s)") {
                         add(Spinner<Int>(1, 300, connectionSettings.timeout).apply {
                             connectionSettingsModel.timeoutProperty.bind(valueProperty())
@@ -52,7 +52,7 @@ class ConnectionSettingsFragment : Fragment("Connection Settings") {
                         })
                     }
                 }
-                fieldset("Proxy") {
+                fieldset("Proxy", "Optional HTTP/SOCKS routing") {
                     field("Type") {
                         combobox<ProxyType> {
                             items = FXCollections.observableArrayList(ProxyType.entries)

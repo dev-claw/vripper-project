@@ -31,7 +31,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
         proxies.addAll(runBlocking { settingsController.getProxies() })
         with(root) {
             form {
-                fieldset("Connection") {
+                fieldset("Connection", "Forum endpoint and request pacing") {
                     field("Viper domain") {
                         combobox(viperSettingsModel.hostProperty, proxies)
                     }
@@ -50,7 +50,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
                         }
                     }
                 }
-                fieldset("Account") {
+                fieldset("Account", "Sign-in and engagement") {
                     field("Authentication") {
                         add(ToggleSwitch().apply {
                             isSelected = viperSettings.login
@@ -72,7 +72,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
                         }
                     }
                 }
-                fieldset("Watcher") {
+                fieldset("Watcher", "Background subscription and thread checks") {
                     field("Watch Thread Library") {
                         checkbox {
                             bind(viperSettingsModel.watchThreadsProperty)

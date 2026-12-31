@@ -1,11 +1,6 @@
 package me.vripper.web.grpc
 
-import io.grpc.ForwardingServerCall
-import io.grpc.Metadata
-import io.grpc.ServerCall
-import io.grpc.ServerCallHandler
-import io.grpc.ServerInterceptor
-import io.grpc.Status
+import io.grpc.*
 
 /**
  * Maps domain exceptions escaping coroutine handlers into meaningful gRPC statuses.
@@ -31,11 +26,12 @@ class GrpcServerExceptionInterceptor : ServerInterceptor {
 internal fun mapServerStatus(status: Status): Status {
     if (status.code != Status.Code.UNKNOWN) return status
     val cause = generateSequence(status.cause) { it.cause }.firstOrNull { cause ->
-        cause is NoSuchElementException || cause is IllegalArgumentException
+        cause is NoSuchElementException || cause is IllegalArgumentException || cause is IllegalStateException
     } ?: return status
     val mapped = when (cause) {
         is NoSuchElementException -> Status.NOT_FOUND
         is IllegalArgumentException -> Status.INVALID_ARGUMENT
+        is IllegalStateException -> Status.FAILED_PRECONDITION
         else -> return status
     }
     val description = cause.message?.takeIf { it.isNotBlank() } ?: status.description

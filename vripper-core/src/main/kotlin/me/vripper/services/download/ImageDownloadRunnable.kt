@@ -3,14 +3,15 @@ package me.vripper.services.download
 import dev.failsafe.function.CheckedRunnable
 import kotlinx.coroutines.*
 import me.vripper.entities.ImageEntity
+import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.exception.DownloadException
 import me.vripper.exception.HostException
 import me.vripper.host.DownloadedImage
-import me.vripper.host.Host
 import me.vripper.host.HostRegistry
 import me.vripper.model.Settings
 import me.vripper.services.HTTPService
+import me.vripper.services.PostMutationLock
 import me.vripper.services.VGAuthService
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.LogContext
@@ -23,11 +24,7 @@ import org.apache.hc.client5.http.cookie.Cookie
 import org.apache.hc.client5.http.impl.cookie.BasicClientCookie
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.koin.core.context.GlobalContext
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.FileAlreadyExistsException
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import java.nio.file.*
 import java.time.Instant
 import kotlin.io.path.Path
 import kotlin.io.path.listDirectoryEntries
@@ -60,6 +57,8 @@ internal class ImageDownloadRunnable(
     reporter: ImageDownloadReporter,
     private val hostRegistry: HostRegistry? = null,
     private val vgAuthService: VGAuthService? = null,
+    private val resolvePost: ((Long) -> PostEntity?)? = null,
+    private val postMutationLock: PostMutationLock = PostMutationLock.shared,
 ) : CheckedRunnable {
 
     class Context(
@@ -169,12 +168,20 @@ internal class ImageDownloadRunnable(
             val downloadedImage = host.downloadInternal(context)
             log.debug("Resolved name for ${context.imageEntity.url}: ${downloadedImage.name}")
             log.debug("Downloaded image {} to {}", context.imageEntity.url, downloadedImage.path)
-            val downloadDirectory = Path(post.downloadDirectory, post.folderName).pathString
             if (context.imageEntity.downloaded == context.imageEntity.size && context.imageEntity.size > 0) {
-                context.imageEntity.filename = checkImageTypeAndRename(
-                    downloadDirectory, downloadedImage, context.imageEntity.index
-                )
-                context.imageEntity.status = Status.FINISHED
+                // Serialize finalization with rename/automation mutations and resolve the
+                // current post folder at move time so an in-flight rename cannot split
+                // the post across two directories (#463).
+                postMutationLock.withLock(context.imageEntity.postEntityId) {
+                    val currentPost = resolvePost?.invoke(context.imageEntity.postEntityId) ?: post
+                    val downloadDirectory = Path(currentPost.downloadDirectory, currentPost.folderName).pathString
+                    context.imageEntity.filename = checkImageTypeAndRename(
+                        downloadDirectory,
+                        downloadedImage,
+                        context.imageEntity.index,
+                    )
+                    context.imageEntity.status = Status.FINISHED
+                }
             } else {
                 context.imageEntity.status = Status.ERROR
                 Files.deleteIfExists(downloadedImage.path)

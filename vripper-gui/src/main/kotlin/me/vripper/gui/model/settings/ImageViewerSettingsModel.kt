@@ -3,6 +3,7 @@ package me.vripper.gui.model.settings
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleDoubleProperty
 import javafx.beans.property.SimpleIntegerProperty
+import javafx.beans.property.SimpleStringProperty
 import me.vripper.gui.fx.getValue
 import me.vripper.gui.fx.setValue
 
@@ -25,6 +26,12 @@ class ImageViewerSettingsModel {
     val fadeAnimationProperty = SimpleBooleanProperty()
     var fadeAnimation: Boolean by fadeAnimationProperty
 
+    val filmstripVisibleProperty = SimpleBooleanProperty()
+    var filmstripVisible: Boolean by filmstripVisibleProperty
+
+    val wheelBehaviorProperty = SimpleStringProperty()
+    var wheelBehavior: String by wheelBehaviorProperty
+
     val windowWidthProperty = SimpleDoubleProperty()
     var windowWidth: Double by windowWidthProperty
 
@@ -39,4 +46,12 @@ class ImageViewerSettingsModel {
 
     val windowMaximizedProperty = SimpleBooleanProperty()
     var windowMaximized: Boolean by windowMaximizedProperty
+
+    companion object {
+        /** Mouse wheel zooms around the pointer (default). */
+        const val WHEEL_ZOOM = "ZOOM"
+
+        /** Mouse wheel navigates to the previous / next image. */
+        const val WHEEL_NAVIGATE = "NAVIGATE"
+    }
 }

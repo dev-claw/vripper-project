@@ -1,0 +1,2835 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Tasks UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome — deliberately separate from the mocked app */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        /* Design board: full 1400 × 860 app window */
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Fake window chrome shared by both frames */
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-title img {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        .app-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 216px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border-soft);
+        }
+
+        .side-brand {
+            height: 62px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 16px;
+            font-size: 15px;
+            font-weight: 750;
+            letter-spacing: -.01em;
+        }
+
+        .side-brand img {
+            width: 27px;
+            height: 27px;
+            border-radius: 6px;
+        }
+
+        .side-brand span small {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: .02em;
+            margin-top: -1px;
+        }
+
+        .side-nav {
+            flex: 1;
+            padding: 4px 10px;
+            overflow: hidden;
+        }
+
+        .nav-label {
+            margin: 14px 8px 5px;
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .nav-label:first-child {
+            margin-top: 6px;
+        }
+
+        .nav-item {
+            height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 9px;
+            margin-bottom: 2px;
+            border-radius: 7px;
+            color: var(--text-2);
+            font-size: 12.5px;
+            text-decoration: none;
+        }
+
+        .nav-item .ico {
+            color: var(--muted);
+        }
+
+        .nav-item.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-weight: 650;
+        }
+
+        .nav-item.active .ico {
+            color: var(--accent);
+        }
+
+        .nav-item .nav-count {
+            margin-left: auto;
+            font-size: 10.5px;
+            font-weight: 650;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .nav-item .nav-count.hot {
+            background: var(--accent);
+            color: #fff;
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+
+        .side-footer {
+            padding: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .side-footer .nav-item {
+            margin-bottom: 4px;
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px var(--success-soft);
+            flex: none;
+        }
+
+        .workspace {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--window);
+            position: relative;
+        }
+
+        .app-statusbar {
+            height: 29px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 12px;
+            border-top: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .app-statusbar .foot-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .app-statusbar .foot-group b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .footer-sep {
+            opacity: .4;
+        }
+
+        /* Shared status pill look used by both frames */
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 650;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-chip .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-chip.waiting {
+            color: var(--muted);
+            background: color-mix(in srgb, var(--text) 6%, transparent);
+            border-color: var(--border-soft);
+        }
+
+        .status-chip.running {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-chip.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-chip.warning {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 24%, transparent);
+        }
+
+        .status-chip.failure {
+            color: var(--danger);
+            background: var(--danger-soft);
+            border-color: color-mix(in srgb, var(--danger) 24%, transparent);
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-toolbar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background: var(--window);
+        }
+
+        .cur-search {
+            width: 240px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-btn {
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .cur-btn .ico {
+            width: 13px;
+            height: 13px;
+        }
+
+        .cur-label {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-combo {
+            height: 28px;
+            min-width: 138px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 0 8px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-combo .ico {
+            width: 12px;
+            height: 12px;
+            color: var(--muted);
+        }
+
+        .cur-spacer {
+            flex: 1;
+        }
+
+        .cur-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-pill-group {
+            display: inline-flex;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            overflow: hidden;
+            background: var(--panel);
+        }
+
+        .cur-pill {
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 10px;
+            border-right: 1px solid var(--border);
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .cur-pill:last-child {
+            border-right: 0;
+        }
+
+        .cur-pill.active {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .cur-list {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 4px 8px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .cur-card {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: none;
+        }
+
+        .cur-card.st-waiting {
+            border-left: 4px solid var(--muted);
+        }
+
+        .cur-card.st-running {
+            border-left: 4px solid var(--accent);
+        }
+
+        .cur-card.st-success {
+            border-left: 4px solid var(--success);
+        }
+
+        .cur-card.st-warning {
+            border-left: 4px solid var(--warning);
+        }
+
+        .cur-card.st-failure {
+            border-left: 4px solid var(--danger);
+        }
+
+        .cur-card-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .cur-card-title {
+            color: var(--text);
+            font-weight: 700;
+            font-size: 13px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cur-cat-badge {
+            font-size: 10.5px;
+            color: var(--text-2);
+            background: color-mix(in srgb, var(--text) 7%, transparent);
+            border-radius: 8px;
+            padding: 1px 7px;
+            white-space: nowrap;
+            flex: none;
+        }
+
+        .cur-time {
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            flex: none;
+        }
+
+        .cur-dismiss {
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--muted);
+            flex: none;
+        }
+
+        .cur-dismiss .ico {
+            width: 13px;
+            height: 13px;
+        }
+
+        .cur-card-body {
+            padding-left: 26px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .cur-desc {
+            color: var(--text-2);
+            font-size: 11px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cur-posts {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            flex-wrap: wrap;
+        }
+
+        .cur-posts .plabel {
+            color: var(--muted);
+        }
+
+        .cur-link {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .cur-result {
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.45;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+
+        .cur-more {
+            color: var(--accent);
+            font-size: 11px;
+            text-decoration: none;
+            align-self: flex-start;
+        }
+
+        /* ============================================================
+           PROPOSED — activity workspace
+           ============================================================ */
+        .page-head {
+            flex: none;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px 10px;
+        }
+
+        .page-head h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.2;
+            letter-spacing: -.025em;
+            font-weight: 750;
+        }
+
+        .page-head p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .page-head p b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.icon-only {
+            width: 32px;
+            padding: 0;
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.toggle-active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn.danger-ghost {
+            color: var(--danger);
+            border-color: transparent;
+            background: transparent;
+        }
+
+        .btn.danger-ghost:hover {
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .command-bar {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 20px;
+            border-top: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 58%, var(--window));
+        }
+
+        .search-box {
+            width: 280px;
+            flex: none;
+            height: 31px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--window);
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .search-box span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .filter-chips {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 27px;
+            padding: 0 8px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 11.5px;
+            white-space: nowrap;
+            cursor: default;
+        }
+
+        .filter-chip b {
+            font-size: 10.5px;
+            font-weight: 650;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .filter-chip:hover {
+            background: var(--hover);
+            color: var(--text-2);
+        }
+
+        .filter-chip.active {
+            background: var(--accent-soft);
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .filter-chip.active b {
+            color: var(--accent);
+        }
+
+        .command-select {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 27px;
+            padding: 0 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--window);
+            color: var(--text-2);
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+
+        .command-select .ico {
+            width: 11px;
+            height: 11px;
+            color: var(--muted);
+        }
+
+        .command-spacer {
+            flex: 1;
+        }
+
+        .command-note {
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+
+        .proposed-content {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .table-pane {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        table.modern {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 12px;
+        }
+
+        table.modern thead th {
+            height: 34px;
+            padding: 0 8px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .065em;
+            text-transform: uppercase;
+            text-align: left;
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 38%, transparent);
+            white-space: nowrap;
+        }
+
+        table.modern thead th:first-child, table.modern tbody td:first-child {
+            padding-left: 18px;
+        }
+
+        table.modern thead th:last-child, table.modern tbody td:last-child {
+            padding-right: 12px;
+        }
+
+        table.modern tbody tr {
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        table.modern tbody td {
+            height: 70px;
+            padding: 0 8px;
+            vertical-align: middle;
+        }
+
+        table.modern tbody tr:hover td {
+            background: color-mix(in srgb, var(--text) 3.5%, transparent);
+        }
+
+        table.modern tbody tr.selected td {
+            background: color-mix(in srgb, var(--accent) 9%, transparent);
+        }
+
+        table.modern tbody tr.selected td:first-child {
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+
+        .task-title-cell {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+
+        .task-glyph {
+            width: 34px;
+            height: 34px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .title-copy {
+            min-width: 0;
+        }
+
+        .title-copy .t {
+            color: var(--text);
+            font-weight: 700;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-copy .s {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-copy .s .sep {
+            opacity: .5;
+            margin: 0 4px;
+        }
+
+        .result-cell {
+            color: var(--muted);
+            font-size: 11px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .result-cell.empty {
+            opacity: .7;
+        }
+
+        .updated-cell .d {
+            color: var(--text-2);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .updated-cell .t {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 10.5px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .row-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 2px;
+            opacity: .24;
+        }
+
+        tr:hover .row-actions, tr.selected .row-actions {
+            opacity: 1;
+        }
+
+        .row-action {
+            width: 27px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .row-action:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        tr.selected .row-action.primary-row {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .selection-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            z-index: 4;
+            min-height: 40px;
+            max-width: calc(100% - 44px);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px 6px 12px;
+            background: color-mix(in srgb, var(--panel) 92%, var(--accent));
+            border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+            border-radius: 10px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
+        }
+
+        .selection-bar .sel-label {
+            font-size: 11.5px;
+            color: var(--text-2);
+            margin-right: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+        }
+
+        .selection-bar .sel-label b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .selection-bar .clear {
+            margin-left: 3px;
+            width: 27px;
+            height: 27px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .inspector {
+            width: 306px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 72%, var(--window));
+            overflow: hidden;
+        }
+
+        .inspector-head {
+            height: 38px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .inspector-close {
+            width: 25px;
+            height: 25px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .inspector-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 10px 15px 12px;
+        }
+
+        .insp-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .inspector h2 {
+            margin: 3px 0 4px;
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: -.01em;
+        }
+
+        .insp-desc {
+            margin: 7px 0 0;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .insp-chips {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 7px;
+        }
+
+        .section-rule {
+            height: 1px;
+            background: var(--border-soft);
+            margin: 11px 0 8px;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            margin-bottom: 6px;
+        }
+
+        .section-title button {
+            width: 22px;
+            height: 22px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .section-title button .ico {
+            width: 12px;
+            height: 12px;
+        }
+
+        .insp-result {
+            margin: 0;
+            padding: 8px 9px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-family: var(--mono);
+            font-size: 10px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .insp-post {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 5px 0;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .insp-post:last-child {
+            border-bottom: 0;
+        }
+
+        .insp-post .label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--accent);
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .insp-post .label .ico {
+            width: 11px;
+            height: 11px;
+        }
+
+        .insp-post .title {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.4;
+        }
+
+        .meta-row {
+            display: grid;
+            grid-template-columns: 92px minmax(0, 1fr);
+            gap: 8px;
+            padding: 2px 0;
+            align-items: start;
+            font-size: 11.5px;
+        }
+
+        .meta-row dt {
+            color: var(--muted);
+        }
+
+        .meta-row dd {
+            margin: 0;
+            color: var(--text-2);
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .meta-row dd.mono {
+            font-family: var(--mono);
+            font-size: 10px;
+            line-height: 1.4;
+        }
+
+        .insp-footnote {
+            margin-top: 11px;
+            padding-top: 9px;
+            border-top: 1px solid var(--border-soft);
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 1.45;
+        }
+
+        /* Optional numbered callouts, shown when Notes are open */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 24px;
+            left: 1118px;
+        }
+
+        .c2 {
+            top: 86px;
+            left: 620px;
+        }
+
+        .c3 {
+            top: 154px;
+            left: 388px;
+        }
+
+        .c4 {
+            top: 384px;
+            left: 844px;
+        }
+
+        .c5 {
+            top: 200px;
+            left: 1012px;
+        }
+
+        .c6 {
+            top: 200px;
+            left: 128px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<!-- Inline icon sprite: self-contained 24px stroke icons -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/>
+    </symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24">
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/>
+    </symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24">
+        <path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/>
+        <circle cx="6" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/>
+        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M15 4v16"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-external" viewBox="0 0 24 24">
+        <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2"/>
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
+    </symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24">
+        <path d="M13 2 4 14h7l-1 8 9-12h-7z"/>
+    </symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24">
+        <path d="M20.6 13.4 12 22l-9-9 8.6-8.6a2 2 0 0 1 1.4-.6H19a2 2 0 0 1 2 2v6.2a2 2 0 0 1-.4 1.4zM17 7h.01"/>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.1M3.5 12h.1M3.5 18h.1"/>
+    </symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>
+    </symbol>
+    <symbol id="i-package" viewBox="0 0 24 24">
+        <path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12 4.5 4.5L19 6.5"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Tasks</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Mockup view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Shipped · activity workspace
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Tasks</strong> — v7.6 reconstruction vs. proposed task activity workspace.</div>
+        <div class="right">Open format: single HTML + CSS + SVG · 1400 × 860 app window</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Tasks reconstruction">
+            <div class="win-titlebar">
+                <div class="win-title"><img
+                        src="data:image/png;base64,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"
+                        alt=""><span>VRipper 7.6</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation">
+                    <div class="side-brand"><img
+                            src="data:image/png;base64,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"
+                            alt=""><span>VRipper<small>Desktop</small></span></div>
+                    <nav class="side-nav">
+                        <div class="nav-label">Work</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-download"/>
+                            </svg>
+                            Downloads<span class="nav-count hot">3</span></a>
+                        <div class="nav-label">Library</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-file-text"/>
+                            </svg>
+                            Thread Library<span class="nav-count">128</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-rss"/>
+                            </svg>
+                            Subscriptions<span class="nav-count">12</span></a>
+                        <div class="nav-label">Monitor</div>
+                        <a class="nav-item active" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-activity"/>
+                            </svg>
+                            Tasks<span class="nav-count">9</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-database"/>
+                            </svg>
+                            Logs<span class="nav-count">230</span></a>
+                    </nav>
+                    <div class="side-footer">
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-settings"/>
+                            </svg>
+                            Settings</a>
+                    </div>
+                </aside>
+
+                <section class="workspace" aria-label="Current Tasks">
+                    <div class="cur-toolbar">
+                        <div class="cur-search">Search tasks</div>
+                        <button type="button" class="cur-btn">
+                            <svg class="ico">
+                                <use href="#i-trash"/>
+                            </svg>
+                            Clear tasks
+                        </button>
+                        <span class="cur-label">Category</span>
+                        <div class="cur-combo"><span>All categories</span>
+                            <svg class="ico">
+                                <use href="#i-chevron"/>
+                            </svg>
+                        </div>
+                        <div class="cur-spacer"></div>
+                        <div class="cur-pills">
+                            <span>Status</span>
+                            <div class="cur-pill-group">
+                                <span class="cur-pill active">All</span>
+                                <span class="cur-pill">Active</span>
+                                <span class="cur-pill">Success</span>
+                                <span class="cur-pill">Issues</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cur-list" aria-label="Current task cards">
+                        <!-- 1 Running · Automation -->
+                        <article class="cur-card st-running">
+                            <div class="cur-card-head">
+                                <span class="status-chip running"><svg class="ico"><use href="#i-activity"/></svg>Running</span>
+                                <span class="cur-card-title">Applying post actions</span>
+                                <span class="cur-cat-badge">Automation</span>
+                                <span class="cur-time">2024-03-17 05:58:12</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Applying post actions to post #48211</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #49223</a></div>
+                            </div>
+                        </article>
+
+                        <!-- 2 Waiting · Queue -->
+                        <article class="cur-card st-waiting">
+                            <div class="cur-card-head">
+                                <span class="status-chip waiting"><svg class="ico"><use
+                                        href="#i-clock"/></svg>Waiting</span>
+                                <span class="cur-card-title">Queuing posts</span>
+                                <span class="cur-cat-badge">Queue</span>
+                                <span class="cur-time">2024-03-17 05:58:04</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Adding galleries to the download queue</div>
+                                <div class="cur-posts">
+                                    <span class="plabel">Posts:</span>
+                                    <a class="cur-link" href="#" onclick="return false">Post #49224</a>
+                                    <a class="cur-link" href="#" onclick="return false">Post #49225</a>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 3 Warning · Automation -->
+                        <article class="cur-card st-warning">
+                            <div class="cur-card-head">
+                                <span class="status-chip warning"><svg class="ico"><use
+                                        href="#i-alert"/></svg>Warning</span>
+                                <span class="cur-card-title">Applying post actions</span>
+                                <span class="cur-cat-badge">Automation</span>
+                                <span class="cur-time">2024-03-17 05:57:41</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Applying post actions to post #48190</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #48190</a></div>
+                                <div class="cur-result">Awaiting review: 2 custom fields are missing for post #48190
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 4 Failure · Metadata -->
+                        <article class="cur-card st-failure">
+                            <div class="cur-card-head">
+                                <span class="status-chip failure"><svg class="ico"><use
+                                        href="#i-alert"/></svg>Failure</span>
+                                <span class="cur-card-title">Fetching metadata</span>
+                                <span class="cur-cat-badge">Metadata</span>
+                                <span class="cur-time">2024-03-17 05:56:18</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Fetching metadata for post #48188</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #48188</a></div>
+                                <div class="cur-result">Failed to fetch metadata for post #48188: HTTP 404 Not Found
+                                    Gallery page moved or removed from host
+                                    Request: GET https://vipergirls.to/threads/43601&amp;p=48188
+                                    Retries: 3 of 3 exhausted
+                                </div>
+                                <a class="cur-more" href="#" onclick="return false">Show full result</a>
+                            </div>
+                        </article>
+
+                        <!-- 5 Success · Thread -->
+                        <article class="cur-card st-success">
+                            <div class="cur-card-head">
+                                <span class="status-chip success"><svg class="ico"><use
+                                        href="#i-check"/></svg>Success</span>
+                                <span class="cur-card-title">Refreshing thread library</span>
+                                <span class="cur-cat-badge">Thread</span>
+                                <span class="cur-time">2024-03-17 05:55:02</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Refreshing thread metadata without queueing posts</div>
+                                <div class="cur-result">Refreshed 128 thread(s), failed 0</div>
+                            </div>
+                        </article>
+
+                        <!-- 6 Success · Rename -->
+                        <article class="cur-card st-success">
+                            <div class="cur-card-head">
+                                <span class="status-chip success"><svg class="ico"><use
+                                        href="#i-check"/></svg>Success</span>
+                                <span class="cur-card-title">Renaming post</span>
+                                <span class="cur-cat-badge">Rename</span>
+                                <span class="cur-time">2024-03-17 05:54:20</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Renaming post #48197 to "FemJoy Malena G - Natural"</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #48197</a></div>
+                                <div class="cur-result">Renamed post #48197 to "FemJoy Malena G - Natural"</div>
+                            </div>
+                        </article>
+
+                        <!-- 7 Success · Thanks -->
+                        <article class="cur-card st-success">
+                            <div class="cur-card-head">
+                                <span class="status-chip success"><svg class="ico"><use
+                                        href="#i-check"/></svg>Success</span>
+                                <span class="cur-card-title">Thanking post</span>
+                                <span class="cur-cat-badge">Thanks</span>
+                                <span class="cur-time">2024-03-17 05:53:47</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Thanking post #48190</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #48190</a></div>
+                                <div class="cur-result">Already thanked post #48190</div>
+                            </div>
+                        </article>
+
+                        <!-- 8 Warning · Scan -->
+                        <article class="cur-card st-warning">
+                            <div class="cur-card-head">
+                                <span class="status-chip warning"><svg class="ico"><use
+                                        href="#i-alert"/></svg>Warning</span>
+                                <span class="cur-card-title">Scanning links</span>
+                                <span class="cur-cat-badge">Scan</span>
+                                <span class="cur-time">2024-03-17 05:52:10</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Scanning pasted links</div>
+                                <div class="cur-result">Found 2 thread(s) and 14 post(s)
+                                    Ignored 1 invalid link(s):
+                                    - https://vipergirls.to/threads/unknown
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- 9 Success · Processing -->
+                        <article class="cur-card st-success">
+                            <div class="cur-card-head">
+                                <span class="status-chip success"><svg class="ico"><use
+                                        href="#i-check"/></svg>Success</span>
+                                <span class="cur-card-title">Processing post</span>
+                                <span class="cur-cat-badge">Processing</span>
+                                <span class="cur-time">2024-03-17 05:51:33</span>
+                                <button type="button" class="cur-dismiss" title="Dismiss task">
+                                    <svg class="ico">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="cur-card-body">
+                                <div class="cur-desc">Compressing and processing post #48180</div>
+                                <div class="cur-posts"><span class="plabel">Posts:</span><a class="cur-link" href="#"
+                                                                                            onclick="return false">Post
+                                    #48180</a></div>
+                                <div class="cur-result">Post #48180 processed: 55 images archived (104.2 MiB)</div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </div>
+
+            <footer class="app-statusbar">
+                <div class="foot-group"><span class="dot"></span><b>Local session</b><span>VRipper 7.6.0</span></div>
+                <div class="foot-group"><span>Applying post actions</span><span class="footer-sep">·</span><span>867 KiB/s</span>
+                </div>
+            </footer>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — activity workspace
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Tasks workspace (implemented)">
+            <div class="win-titlebar">
+                <div class="win-title"><img
+                        src="data:image/png;base64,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"
+                        alt=""><span>VRipper 7.6</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span class="close">×</span>
+                </div>
+            </div>
+
+            <div class="app-body">
+                <aside class="sidebar" aria-label="Navigation">
+                    <div class="side-brand"><img
+                            src="data:image/png;base64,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"
+                            alt=""><span>VRipper<small>Desktop</small></span></div>
+                    <nav class="side-nav">
+                        <div class="nav-label">Work</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-download"/>
+                            </svg>
+                            Downloads<span class="nav-count hot">3</span></a>
+                        <div class="nav-label">Library</div>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-file-text"/>
+                            </svg>
+                            Thread Library<span class="nav-count">128</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-rss"/>
+                            </svg>
+                            Subscriptions<span class="nav-count">12</span></a>
+                        <div class="nav-label">Monitor</div>
+                        <a class="nav-item active" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-activity"/>
+                            </svg>
+                            Tasks<span class="nav-count">9</span></a>
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-database"/>
+                            </svg>
+                            Logs<span class="nav-count">230</span></a>
+                    </nav>
+                    <div class="side-footer">
+                        <a class="nav-item" href="#" onclick="return false">
+                            <svg class="ico">
+                                <use href="#i-settings"/>
+                            </svg>
+                            Settings</a>
+                    </div>
+                </aside>
+
+                <section class="workspace" aria-label="Proposed Tasks (implemented)">
+                    <header class="page-head">
+                        <div>
+                            <h1>Tasks</h1>
+                            <p><b>9</b> tasks · <b>1</b> running · <b>1</b> waiting · <b>3</b> issues</p>
+                        </div>
+                        <div class="head-actions">
+                            <button class="btn icon-only" type="button" title="More task actions: Clear tasks"
+                                    aria-label="More task actions">
+                                <svg class="ico">
+                                    <use href="#i-more"/>
+                                </svg>
+                            </button>
+                            <button class="btn icon-only toggle-active" type="button" title="Toggle task details"
+                                    aria-pressed="true" aria-label="Toggle task details">
+                                <svg class="ico">
+                                    <use href="#i-panel"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="command-bar">
+                        <div class="search-box">
+                            <svg class="ico sm">
+                                <use href="#i-search"/>
+                            </svg>
+                            <span>Search tasks, posts, results</span></div>
+                        <div class="filter-chips" aria-label="Status filters">
+                            <button class="filter-chip active" type="button">All <b>9</b></button>
+                            <button class="filter-chip" type="button">Active <b>2</b></button>
+                            <button class="filter-chip" type="button">Success <b>4</b></button>
+                            <button class="filter-chip" type="button">Issues <b>3</b></button>
+                        </div>
+                        <div class="command-select" title="Filter tasks by category"><span>All categories</span>
+                            <svg class="ico">
+                                <use href="#i-chevron"/>
+                            </svg>
+                        </div>
+                        <div class="command-spacer"></div>
+                        <span class="command-note">Newest activity first</span>
+                    </div>
+
+                    <div class="proposed-content">
+                        <section class="table-pane" aria-label="Task activity table">
+                            <table class="modern">
+                                <colgroup>
+                                    <col style="width:108px">
+                                    <col style="width:336px">
+                                    <col>
+                                    <col style="width:128px">
+                                    <col style="width:76px">
+                                </colgroup>
+                                <thead>
+                                <tr>
+                                    <th>Status</th>
+                                    <th>Task</th>
+                                    <th>Result</th>
+                                    <th>Updated</th>
+                                    <th></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td><span class="status-chip running"><svg class="ico"><use
+                                            href="#i-activity"/></svg>Running</span></td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-zap"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Applying post actions</div>
+                                                <div class="s">Automation<span class="sep">·</span>Applying post actions
+                                                    to post #48211
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell empty">No result yet</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:58:12</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip waiting"><svg class="ico"><use href="#i-clock"/></svg>Waiting</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-list"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Queuing posts</div>
+                                                <div class="s">Queue<span class="sep">·</span>Adding galleries to the
+                                                    download queue
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell empty">No result yet</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:58:04</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip warning"><svg class="ico"><use href="#i-alert"/></svg>Warning</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-zap"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Applying post actions</div>
+                                                <div class="s">Automation<span class="sep">·</span>Applying post actions
+                                                    to post #48190
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Awaiting review: 2 custom fields are missing for post
+                                        #48190
+                                    </td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:57:41</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="selected">
+                                    <td><span class="status-chip failure"><svg class="ico"><use href="#i-alert"/></svg>Failure</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-tag"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Fetching metadata</div>
+                                                <div class="s">Metadata<span class="sep">·</span>Fetching metadata for
+                                                    post #48188
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Failed to fetch metadata for post #48188: HTTP 404 Not
+                                        Found
+                                    </td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:56:18</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip success"><svg class="ico"><use href="#i-check"/></svg>Success</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-file-text"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Refreshing thread library</div>
+                                                <div class="s">Thread<span class="sep">·</span>Refreshing thread
+                                                    metadata without queueing posts
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Refreshed 128 thread(s), failed 0</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:55:02</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip success"><svg class="ico"><use href="#i-check"/></svg>Success</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-edit"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Renaming post</div>
+                                                <div class="s">Rename<span class="sep">·</span>Renaming post #48197 to
+                                                    "FemJoy Malena G - Natural"
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Renamed post #48197 to "FemJoy Malena G - Natural"</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:54:20</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip success"><svg class="ico"><use href="#i-check"/></svg>Success</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-heart"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Thanking post</div>
+                                                <div class="s">Thanks<span class="sep">·</span>Thanking post #48190
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Already thanked post #48190</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:53:47</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip warning"><svg class="ico"><use href="#i-alert"/></svg>Warning</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use
+                                                    href="#i-search"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Scanning links</div>
+                                                <div class="s">Scan<span class="sep">·</span>Scanning pasted links</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Found 2 thread(s) and 14 post(s) · Ignored 1 invalid
+                                        link(s)
+                                    </td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:52:10</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><span class="status-chip success"><svg class="ico"><use href="#i-check"/></svg>Success</span>
+                                    </td>
+                                    <td>
+                                        <div class="task-title-cell">
+                                            <span class="task-glyph"><svg class="ico sm"><use href="#i-package"/></svg></span>
+                                            <div class="title-copy">
+                                                <div class="t">Processing post</div>
+                                                <div class="s">Processing<span class="sep">·</span>Compressing and
+                                                    processing post #48180
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="result-cell">Post #48180 processed: 55 images archived (104.2 MiB)</td>
+                                    <td class="updated-cell">
+                                        <div class="d">2024-03-17</div>
+                                        <div class="t">05:51:33</div>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="row-action primary-row" type="button" title="Copy result">
+                                                <svg class="ico sm">
+                                                    <use href="#i-copy"/>
+                                                </svg>
+                                            </button>
+                                            <button class="row-action" type="button" title="Dismiss task">
+                                                <svg class="ico sm">
+                                                    <use href="#i-x"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="selection-bar" role="status" aria-label="Selected task actions">
+                                <span class="sel-label"><b>1 selected</b> · Fetching metadata</span>
+                                <button class="btn small" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-copy"/>
+                                    </svg>
+                                    Copy result
+                                </button>
+                                <button class="btn small danger-ghost" type="button">
+                                    <svg class="ico sm">
+                                        <use href="#i-trash"/>
+                                    </svg>
+                                    Dismiss
+                                </button>
+                                <button class="clear" type="button" title="Clear selection">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </section>
+
+                        <aside class="inspector" aria-label="Selected task details">
+                            <div class="inspector-head"><span>Task details</span>
+                                <button class="inspector-close" type="button" title="Close details">
+                                    <svg class="ico sm">
+                                        <use href="#i-x"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="inspector-scroll">
+                                <div class="insp-kicker">Metadata · Task #1039</div>
+                                <h2>Fetching metadata</h2>
+                                <div class="insp-chips"><span class="status-chip failure"><svg class="ico"><use
+                                        href="#i-alert"/></svg>Failure</span></div>
+                                <p class="insp-desc">Fetching metadata for post #48188</p>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title"><span>Result</span>
+                                    <button type="button" title="Copy full result">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <pre class="insp-result">Failed to fetch metadata for post #48188: HTTP 404 Not Found
+Gallery page moved or removed from host
+Request: GET https://vipergirls.to/threads/43601&amp;p=48188
+Retries: 3 of 3 exhausted</pre>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title"><span>Related posts</span></div>
+                                <div class="insp-post">
+                                    <span class="label"><svg class="ico"><use
+                                            href="#i-external"/></svg>Post #48188</span>
+                                    <span class="title">StasyQ — Veronika Studio Set</span>
+                                </div>
+
+                                <div class="section-rule"></div>
+                                <div class="section-title"><span>Metadata</span></div>
+                                <dl style="margin:0">
+                                    <div class="meta-row">
+                                        <dt>Task ID</dt>
+                                        <dd class="mono">1039</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Category</dt>
+                                        <dd>Metadata</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Status</dt>
+                                        <dd>Failure</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Post entity</dt>
+                                        <dd class="mono">#48188</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Created</dt>
+                                        <dd>2024-03-17 05:56:02</dd>
+                                    </div>
+                                    <div class="meta-row">
+                                        <dt>Updated</dt>
+                                        <dd>2024-03-17 05:56:18</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="insp-footnote">Dismissing removes this task record only; it does not cancel
+                                    work that is already running.
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <!-- Numbered callouts, visible with Notes open -->
+                    <span class="callout c1" aria-hidden="true">1</span>
+                    <span class="callout c2" aria-hidden="true">2</span>
+                    <span class="callout c3" aria-hidden="true">3</span>
+                    <span class="callout c4" aria-hidden="true">4</span>
+                    <span class="callout c5" aria-hidden="true">5</span>
+                    <span class="callout c6" aria-hidden="true">6</span>
+                </section>
+            </div>
+
+            <footer class="app-statusbar">
+                <div class="foot-group"><span class="dot"></span><b>Local session</b><span>VRipper 7.6.0</span></div>
+                <div class="foot-group"><span>Applying post actions</span><span class="footer-sep">·</span><span>867 KiB/s</span>
+                </div>
+            </footer>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Tasks tab · review</div>
+    <h3>Task history,<br>not a wall of cards</h3>
+    <p class="lede">Tasks already stream structured records with shared status pills, related posts and results — but
+        the flat card feed buries triage, hides actions behind tiny links and opens modals for the content the user is
+        looking for.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Useful data · buried in card chrome
+    </div>
+
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Live <code>StateStream</code> task records; all 10 <code>TaskEntity</code> fields
+                reach <code>TaskModel</code>.
+            </li>
+            <li><span class="b"></span>Shared <code>StatusPill</code> + <code>taskStatusPillSpec</code> already map all
+                five statuses.
+            </li>
+            <li><span class="b"></span>Search covers name, description, category, status, result and related posts;
+                category + status filters.
+            </li>
+            <li><span class="b"></span>Related post links open in the browser; confirmation on Clear tasks; per-task
+                dismiss.
+            </li>
+            <li><span class="b"></span>Virtualized list was deliberate so thousands of task cards stay off the node
+                graph.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction on Tasks</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>No page context or shared chrome.</b> The tab opens on a raw toolbar and card
+                feed — no page heading, summary counts or inspector, and none of the shared <code>.vripper-page</code> /
+                <code>.vripper-command-bar</code> language used by Downloads and Thread Library.
+            </li>
+            <li><span class="n">2</span><b>Flat toolbar of mixed weight.</b> Plain 240 px search, destructive <b>Clear
+                tasks</b> as a peer button, muted “Category” label with a native combobox, and uncounted status pills
+                pushed to the far right. Two filters, no counts.
+            </li>
+            <li><span class="n">3</span><b>Cards are tall and repeat status.</b> Every card carries a 4 px status
+                border, status pill, category badge, timestamp and dismiss X, plus description, up to three related
+                posts and up to three lines of result — only about six tasks fit at once.
+            </li>
+            <li><span class="n">4</span><b>Actions are hidden or modal.</b> Dismiss is a tiny unlabeled X; the full
+                result is a separate <code>Alert</code> with a <code>TextArea</code> (“Show full result”) and extra
+                related posts open another dialog (“+N more”); no selection, keyboard navigation, context menu or copy.
+            </li>
+            <li><span class="n">5</span><b>State is under-reported.</b> No running/waiting/issues summary; filter chips
+                have no counts; no loading or connection-failure placeholder; empty state gives no guidance.
+            </li>
+            <li><span class="n">6</span><b>Metadata competes with content.</b> Full <code>yyyy-MM-dd HH:mm:ss</code>
+                sits in each card header; <code>createdAt</code>, task ID and post entity ID are never shown; result
+                preview is cropped arbitrarily (260 chars / 3 lines).
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Shipped implementation</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span>Shared <b>page header</b> — title plus live summary (<b>9 tasks · 1 running · 1
+                waiting · 3 issues</b>); confirmed <b>Clear tasks</b> moves into the overflow menu; details inspector
+                toggle sits beside it.
+            </li>
+            <li><span class="n">2</span>Shared <b>command bar</b> — 280 × 31 search over name, description, category,
+                status, result and related posts/URLs; counted <b>All / Active / Success / Issues</b> chips; compact
+                category select; “Newest activity first” note.
+            </li>
+            <li><span class="n">3</span>Prioritised <b>70 px table</b> — Status pill · Task (category glyph, title,
+                category · description) · one-line Result preview · Updated (date/time) · actions. Default sort
+                updated-newest first; headers sortable.
+            </li>
+            <li><span class="n">4</span><b>Visible actions + adaptive selection bar</b> — hover/selected Copy result and
+                Dismiss row actions; context menu with explicit scope (<b>Copy result</b>, <b>Dismiss task</b>, <b>Dismiss
+                    selected</b>); floating bar shows Copy result / Dismiss for one task and Dismiss selected for
+                several; Delete dismisses selected; clear X.
+            </li>
+            <li><span class="n">5</span>Closeable <b>Task details inspector</b> (306 px) — category · task ID kicker,
+                title, status pill, description, full result with copy, every related post with link + title, and all
+                metadata (task ID, category, status, post entity, created, updated). Replaces the result and
+                related-posts modal dialogs; visibility persists as <code>visibleTaskDetailsPanel</code> (default open).
+                Footnote states dismissal removes the record only.
+            </li>
+            <li><span class="n">6</span><b>Honest states + shared tokens</b> — Loading, Connection Failure, empty and
+                no-match placeholders with guidance; semantic <code>Typography</code> roles and shared
+                pill/chip/table/inspector classes in relative <code>em</code>. Status mapping stays in <code>taskStatusPillSpec</code>.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts map to the proposed frame. Numbers 1–6 match the six shipped changes above.
+            Preserved: search coverage, category + status filters, dismiss, confirmed clear, related-post links,
+            virtualized table behaviour, local/remote sessions and the sidebar Tasks count. Implemented in <code>TaskTableView</code>,
+            <code>TaskLibrarySupport</code>, <code>TaskTableCells</code> and <code>TaskDetailsPane</code>; the “Current
+            · v7.6” frame remains a historical reconstruction.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/views/TaskTableView.kt</code><span>Implemented workspace: shared page header, command bar, 70 px persisted table, adaptive selection bar, details inspector, placeholders, keyboard/context actions and confirmations; live <code>TaskController.tasks</code> flow retained.</span>
+            </div>
+            <div><code>.../components/views/TaskLibrarySupport.kt</code> ·
+                <code>.../components/cells/TaskTableCells.kt</code> ·
+                <code>.../components/views/TaskDetailsPane.kt</code><span>Task counts/search/filter/format helpers, five table cells and the 306 px inspector.</span>
+            </div>
+            <div><code>.../components/TaskStatusPills.kt</code><span>Existing <code>taskStatusPillSpec</code> mapping reused unchanged by the status column and inspector.</span>
+            </div>
+            <div><code>.../model/TaskModel.kt</code> · <code>.../controller/TaskController.kt</code><span>All 10 <code>TaskEntity</code> fields already mapped; <code>createdAt</code> is surfaced in the inspector; sorting and dismissal flow unchanged; <code>tasksLoaded</code> drives loading/empty placeholders and resets on session change.</span>
+            </div>
+            <div><code>vripper-core/.../entities/TaskEntity.kt</code> · <code>tasks/TaskCategory.kt</code> · <code>TaskStatus.kt</code>
+                ·
+                <code>TaskPostRef.kt</code><span>Core record, 8 categories, 5 statuses and related-post references.</span>
+            </div>
+            <div><code>vripper-core/.../services/TaskService.kt</code><span>Dismiss deletes the record only (does not cancel running work); clear + result persistence semantics behind the inspector footnote.</span>
+            </div>
+            <div><code>.../components/Shared.kt</code> · <code>.../components/Filters.kt</code><span><code>tasksSearchInput</code>, <code>taskQuickFilter</code>, <code>taskCategoryFilter</code> and <code>TaskQuickFilter</code>.</span>
+            </div>
+            <div><code>.../components/SearchField.kt</code> · <code>QuickFilterPills.kt</code> ·
+                <code>StatusPills.kt</code> ·
+                <code>IconGraphic.kt</code><span>Shared <code>tableSearchBox</code>, <code>countedFilterPills</code>, <code>StatusPill</code>, <code>rowActionIcon</code>.</span>
+            </div>
+            <div>
+                <code>.../components/EmptyState.kt</code><span>Empty / no-match placeholder reused with task guidance.</span>
+            </div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code><span>Shared classes: <code>.vripper-page</code>, <code>.vripper-page-head</code>, <code>.vripper-command-bar</code>, <code>.vripper-command-select</code>, <code>.vripper-table*</code>, <code>.vripper-chip</code>, <code>.vripper-status-pill*</code>, <code>.vripper-selection-bar*</code>, <code>.vripper-inspector*</code>, <code>.vripper-inspector-result</code>, <code>.vripper-inspector-post</code>.</span>
+            </div>
+            <div><code>.../utils/WidgetSettings.kt</code> · <code>.../model/WidgetsViewModel.kt</code> · <code>.../controller/WidgetsController.kt</code><span>Persisted <code>visibleTaskDetailsPanel</code> (default open) alongside the thread/subscription details flags; task column widths/order persist under <code>TableId.TASKS</code>.</span>
+            </div>
+            <div><code>.../components/views/MainView.kt</code><span>Sidebar Tasks count binding (unchanged).</span>
+            </div>
+            <div><code>.../utils/Typography.kt</code> · <code>typography.css</code><span>Semantic roles (page title, item title, meta, caption/overline) in relative <code>em</code>, guarded by <code>TypographyTest</code>.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+
+        /* The design board is 1400x860. Scale it down uniformly on narrower
+           viewports so the whole Tasks workspace stays visible in one glance. */
+        const DESIGN_WIDTH = 1400;
+        const DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => {
+                tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next));
+            });
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => setView(tab.dataset.viewFor, true));
+        });
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            setTheme(html.dataset.theme === 'light' ? 'dark' : 'light');
+        });
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

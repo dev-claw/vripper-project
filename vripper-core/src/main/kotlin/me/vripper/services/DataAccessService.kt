@@ -1,13 +1,9 @@
 package me.vripper.services
 
-import me.vripper.data.repositories.ImageRepository
-import me.vripper.data.repositories.MetadataRepository
-import me.vripper.data.repositories.PostActionRepository
-import me.vripper.data.repositories.PostRepository
-import me.vripper.data.repositories.SubscriptionRepository
-import me.vripper.data.repositories.ThreadRepository
+import me.vripper.data.repositories.*
 import me.vripper.entities.*
-import me.vripper.event.*
+import me.vripper.event.EventBus
+import me.vripper.event.PostCompletedEvent
 import me.vripper.model.StateSnapshot
 import me.vripper.vgapi.PostItem
 import java.util.*
@@ -348,6 +344,9 @@ internal class DataAccessService(
     override fun findAllPosts(): List<PostEntity> {
         return persistenceWriter.findAllPosts()
     }
+
+    override fun findPost(postEntityId: Long): PostEntity? =
+        persistenceWriter.findPost(postEntityId)
 
     suspend fun findAllPostsSnapshotAsync(): PostsSnapshot {
         val (revision, posts) = db.io { persistenceWriter.createPostStateSnapshot() }

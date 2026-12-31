@@ -7,31 +7,29 @@ import javafx.scene.control.Label
 import javafx.scene.control.Spinner
 import javafx.scene.layout.HBox
 import javafx.util.StringConverter
-import me.vripper.gui.components.gridTileSizeSelector
 import me.vripper.gui.controller.WidgetsController
+import me.vripper.gui.fx.*
 import me.vripper.gui.model.settings.ImageViewerSettingsModel
 import me.vripper.gui.model.settings.WorkspaceSettingsModel
-import me.vripper.gui.fx.*
+import me.vripper.gui.utils.Typography
 
-class ViewersSettingsFragment : Fragment("Viewers") {
+class ViewingSettingsFragment : Fragment("Viewing") {
 
     private val widgetsController: WidgetsController by inject()
 
-    val overviewWindowSettingsModel = WorkspaceSettingsModel().apply {
+    val postWindowSettingsModel = WorkspaceSettingsModel().apply {
         val current = widgetsController.currentSettings.workspaceSettingsModel
-        browseLayout = current.browseLayout
-        detailsPanelVisible = current.detailsPanelVisible
         detailsPanelDividerPosition = current.detailsPanelDividerPosition
-        overviewGridTileSize = current.overviewGridTileSize.coerceIn(
-            PostWorkspacePane.MIN_THUMB_SIZE,
-            PostWorkspacePane.MAX_THUMB_SIZE,
-        )
         windowWidth = current.windowWidth
         windowHeight = current.windowHeight
         windowX = current.windowX
         windowY = current.windowY
         windowMaximized = current.windowMaximized
     }
+
+    /** Set when the user asks to restore the default Post window geometry. */
+    var resetPostWindowGeometryRequested = false
+        private set
 
     val imageViewerSettingsModel = ImageViewerSettingsModel().apply {
         val current = widgetsController.currentSettings.imageViewerSettingsModel
@@ -41,6 +39,7 @@ class ViewersSettingsFragment : Fragment("Viewers") {
         decodePreloadConcurrency = current.decodePreloadConcurrency
         diskCacheMb = current.diskCacheMb
         fadeAnimation = current.fadeAnimation
+        wheelBehavior = current.wheelBehavior
     }
 
     override val root = vbox {}
@@ -48,50 +47,23 @@ class ViewersSettingsFragment : Fragment("Viewers") {
     init {
         with(root) {
             form {
-                fieldset("Overview Window") {
-                    field("Default layout") {
-                        combobox(overviewWindowSettingsModel.browseLayoutProperty, listOf("GRID", "TABLE")) {
-                            converter = object : StringConverter<String>() {
-                                override fun toString(mode: String?): String = when (mode) {
-                                    "GRID" -> "Grid"
-                                    else -> "Table"
-                                }
-
-                                override fun fromString(label: String?): String? = when (label) {
-                                    "Grid" -> "GRID"
-                                    "Table" -> "TABLE"
-                                    else -> null
-                                }
-                            }
-                        }
-                    }
-                    field("Tile size") {
-                        add(
-                            gridTileSizeSelector(
-                                overviewWindowSettingsModel.overviewGridTileSizeProperty,
-                                PostWorkspacePane.MIN_THUMB_SIZE,
-                                PostWorkspacePane.MAX_THUMB_SIZE,
-                            )
-                        )
-                    }
-                    field("Details panel") {
-                        checkbox(
-                            "Show the details panel by default",
-                            overviewWindowSettingsModel.detailsPanelVisibleProperty
-                        )
-                    }
-                    field("Remembered position & size") {
+                fieldset("Post window", "Details, photos and automation") {
+                    field(
+                        "Remembered position & size",
+                        "Restores the default 900 × 650 Post window size and clears its remembered position.",
+                    ) {
                         button("Reset") {
-                            overviewWindowSettingsModel.windowWidth = 900.0
-                            overviewWindowSettingsModel.windowHeight = 650.0
-                            overviewWindowSettingsModel.windowX = Double.NaN
-                            overviewWindowSettingsModel.windowY = Double.NaN
-                            overviewWindowSettingsModel.windowMaximized = false
-                            overviewWindowSettingsModel.detailsPanelDividerPosition = 0.7
+                            resetPostWindowGeometryRequested = true
+                            postWindowSettingsModel.windowWidth = 900.0
+                            postWindowSettingsModel.windowHeight = 650.0
+                            postWindowSettingsModel.windowX = Double.NaN
+                            postWindowSettingsModel.windowY = Double.NaN
+                            postWindowSettingsModel.windowMaximized = false
+                            postWindowSettingsModel.detailsPanelDividerPosition = 0.7
                         }
                     }
                 }
-                fieldset("Image Viewer") {
+                fieldset("Single-image viewer", "Transitions, mouse wheel and image caches") {
                     field("Transitions") {
                         add(
                             checkbox(
@@ -100,9 +72,31 @@ class ViewersSettingsFragment : Fragment("Viewers") {
                             )
                         )
                     }
+                    field("Mouse wheel") {
+                        combobox(
+                            imageViewerSettingsModel.wheelBehaviorProperty,
+                            listOf(
+                                ImageViewerSettingsModel.WHEEL_ZOOM,
+                                ImageViewerSettingsModel.WHEEL_NAVIGATE,
+                            )
+                        ) {
+                            converter = object : StringConverter<String>() {
+                                override fun toString(mode: String?): String = when (mode) {
+                                    ImageViewerSettingsModel.WHEEL_NAVIGATE -> "Browse previous / next"
+                                    else -> "Zoom at pointer"
+                                }
+
+                                override fun fromString(label: String?): String? = when (label) {
+                                    "Browse previous / next" -> ImageViewerSettingsModel.WHEEL_NAVIGATE
+                                    "Zoom at pointer" -> ImageViewerSettingsModel.WHEEL_ZOOM
+                                    else -> null
+                                }
+                            }
+                        }
+                    }
                     field("Decoded frames cache (MB)") {
                         val hint = Label(effectiveLimitText(imageViewerSettingsModel.decodedCacheMb)).apply {
-                            styleClass.addAll(Styles.TEXT_SMALL, Styles.TEXT_MUTED)
+                            addClass(Typography.META, Styles.TEXT_MUTED)
                             HBox.setMargin(this, Insets(0.0, 0.0, 0.0, 8.0))
                         }
                         add(
@@ -157,6 +151,6 @@ class ViewersSettingsFragment : Fragment("Viewers") {
         val configured = configuredMb.coerceAtLeast(0).toLong()
         val effectiveMb = DecodedCacheBudget.effectiveLimitMb(configuredMb)
         val cap = if (effectiveMb < configured) " (JVM heap cap)" else ""
-        return "Effective limit: $effectiveMb MB$cap, shared by all open viewers"
+        return "Effective limit: $effectiveMb MB$cap, shared by all open Post windows"
     }
 }

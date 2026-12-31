@@ -1,5 +1,9 @@
 package me.vripper.services
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import me.vripper.data.repositories.ImageRepository
 import me.vripper.data.repositories.MetadataRepository
 import me.vripper.data.repositories.PostActionRepository
@@ -8,19 +12,11 @@ import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
 import me.vripper.event.EventBus
+import me.vripper.event.ImageEvent
 import me.vripper.event.PostChangeEvent
 import me.vripper.utilities.DatabaseManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -57,6 +53,21 @@ class PersistenceWriterTest {
             writers.add(it)
             it.start()
         }
+
+    @Test
+    fun `stale hot path snapshots cannot undo an authoritative folder rename`() {
+        val writer = newWriter()
+        val post = fixture.savePost(vgPostId = 5, folderName = "old")
+        val image = fixture.saveImages(post.id, 1, filename = { "image-0.jpg" }).single()
+
+        writer.writePost(post.copy(folderName = "renamed"))
+        writer.queuePostAndImage(post.copy(folderName = "old", done = 1), image.copy(status = Status.FINISHED))
+        writer.flushPersistenceAndEvents()
+
+        val persisted = fixture.dataAccessService.findPostByEntityId(post.id)
+        assertEquals("renamed", persisted.folderName)
+        assertEquals(1, persisted.done)
+    }
 
     @Test
     fun `buffered snapshots overlay database reads and error counts`() {
@@ -467,6 +478,30 @@ class PersistenceWriterTest {
             EventBus.subscribe<PostChangeEvent>().collect { events.add(it) }
         }
         return events to job
+    }
+
+    @Test
+    fun `queued terminal image updates publish image events`() {
+        val writer = newWriter()
+        val post = fixture.savePost(vgPostId = 77, total = 2, status = Status.DOWNLOADING, imageCount = 1)
+        val image = fixture.dataAccessService.findImagesByPostEntityId(post.id).single()
+        val events = CopyOnWriteArrayList<ImageEvent>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch {
+            EventBus.subscribe<ImageEvent>().collect { events.add(it) }
+        }
+        try {
+            writer.queuePostAndImage(
+                post.copy(done = 1),
+                image.copy(status = Status.FINISHED, size = 10, downloaded = 10),
+            )
+            writer.flushPersistenceAndEvents()
+            val finished = events.flatMap { it.imageEntities }
+                .firstOrNull { it.id == image.id && it.status == Status.FINISHED }
+            assertNotNull(finished)
+            assertEquals(10L, finished!!.downloaded)
+        } finally {
+            job.cancel()
+        }
     }
 
     @Test

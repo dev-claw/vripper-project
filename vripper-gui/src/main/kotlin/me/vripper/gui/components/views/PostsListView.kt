@@ -16,39 +16,18 @@ import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
-import javafx.scene.layout.Region
 import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import javafx.util.Callback
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import me.vripper.entities.Status
-import me.vripper.gui.components.PostsPlaceholder
-import me.vripper.gui.components.SmoothProgressBar
+import kotlinx.coroutines.*
+import me.vripper.gui.components.*
 import me.vripper.gui.controller.PostsTabController
 import me.vripper.gui.controller.WidgetsController
+import me.vripper.gui.fx.*
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.utils.AppThemeManager
-import me.vripper.gui.utils.ImageCacheManager
-import me.vripper.gui.utils.Preview
-import me.vripper.gui.utils.displayActionState
-import me.vripper.gui.utils.displayLabel
-import me.vripper.gui.utils.displayStatusLabel
-import me.vripper.gui.utils.actionStateStyleClass
-import me.vripper.gui.utils.isActionStateVisible
-import me.vripper.gui.utils.ACTION_STATE_STYLE_CLASSES
-import me.vripper.gui.utils.parseStatus
-import me.vripper.gui.utils.showPostPreviewOnHover
+import me.vripper.gui.utils.*
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.View
-import me.vripper.gui.fx.listview
-import me.vripper.gui.fx.runLater
-import me.vripper.gui.fx.vbox
 import java.io.ByteArrayInputStream
 import kotlin.math.max
 
@@ -84,7 +63,7 @@ class PostsListView : View("Posts") {
                 PostsListCell(coroutineScope, preview, { previewPopupEnabled }, postsController::findPreviews).also { cell ->
                     cell.setOnMouseClicked { event ->
                         if (event.clickCount == 2) {
-                            cell.item?.let { postsController.openOverview(it) }
+                            cell.item?.let { postsController.openPostWindow(it) }
                         }
                     }
                     cell.addEventFilter(MouseEvent.MOUSE_PRESSED) { event ->
@@ -158,6 +137,16 @@ class PostsListView : View("Posts") {
         }
     }
 
+    fun clearSelection() {
+        syncingSelection = true
+        try {
+            listView.selectionModel.clearSelection()
+            postsController.setSelection(emptyList(), null)
+        } finally {
+            syncingSelection = false
+        }
+    }
+
     private fun publishSelection() {
         if (syncingSelection || !root.isVisible) return
         val selected = listView.selectionModel.selectedItems.toList()
@@ -201,72 +190,47 @@ class PostsListView : View("Posts") {
                     "-fx-border-color: rgba(128,128,128,0.16); -fx-border-width: 1;"
         }
         private val titleLabel = Label().apply {
+            addClass(Typography.ITEM_TITLE)
             maxWidth = Double.MAX_VALUE
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.93em; -fx-font-weight: bold;"
         }
-        private val statusIcon = FontIcon.of(Feather.CLOCK).apply {
-            styleClass.add("vripper-icon-status")
-        }
-        private val statusLabel = Label().apply {
-            style = "-fx-font-size: 0.714em;"
-        }
-        private val statusBadge = HBox(4.0, statusIcon, statusLabel).apply {
-            alignment = Pos.CENTER_LEFT
-            padding = Insets(2.0, 8.0, 2.0, 8.0)
-            style = "-fx-background-color: rgba(128,128,128,0.12); -fx-background-radius: 10;"
-        }
+        private val statusPill = StatusPill()
         private val progressCountLabel = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.78;"
         }
         private val queueLabel = Label().apply {
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.78;"
+            addClass(Typography.META, Styles.TEXT_MUTED)
         }
         private val hostsLabel = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
             maxWidth = 260.0
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.62;"
         }
         private val prefixLabel = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
             maxWidth = 200.0
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.62;"
         }
-        private val automationIcon = FontIcon.of(Feather.ZAP).apply {
-            styleClass.add("vripper-icon-status")
-        }
-        private val automationLabel = Label().apply {
-            textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em;"
-        }
-        private val automationBadge = HBox(4.0, automationIcon, automationLabel).apply {
-            alignment = Pos.CENTER_LEFT
-            padding = Insets(2.0, 8.0, 2.0, 8.0)
-            style = "-fx-background-color: rgba(128,128,128,0.12); -fx-background-radius: 10;"
-            isVisible = false
-            isManaged = false
-        }
-        private val metaRow = HBox(10.0, statusBadge, queueLabel, progressCountLabel, hostsLabel, prefixLabel, automationBadge).apply {
+        private val automationBadge = AutomationStateBadge()
+        private val metaRow =
+            HBox(10.0, statusPill, queueLabel, progressCountLabel, hostsLabel, prefixLabel, automationBadge).apply {
             alignment = Pos.CENTER_LEFT
         }
         private val pathLabel = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
             maxWidth = Double.MAX_VALUE
             textOverrun = OverrunStyle.ELLIPSIS
-            styleClass.add(Styles.TEXT_MUTED)
-            style = "-fx-font-size: 0.714em;"
         }
         private val centerBox = VBox(3.0, titleLabel, metaRow, pathLabel).apply {
             alignment = Pos.CENTER_LEFT
             maxWidth = Double.MAX_VALUE
         }
         private val addedOnLabel = Label().apply {
-            styleClass.add(Styles.TEXT_MUTED)
-            style = "-fx-font-size: 0.714em;"
+            addClass(Typography.META, Styles.TEXT_MUTED)
         }
         private val authorLabel = Label().apply {
-            styleClass.add(Styles.TEXT_MUTED)
-            style = "-fx-font-size: 0.714em;"
+            addClass(Typography.META, Styles.TEXT_MUTED)
         }
         private val authorIcon = FontIcon.of(Feather.USER).apply {
             styleClass.add("vripper-icon-meta")
@@ -394,24 +358,6 @@ class PostsListView : View("Posts") {
             )
             prefixLabel.visibleProperty().bind(prefixLabel.textProperty().isNotEmpty)
             prefixLabel.managedProperty().bind(prefixLabel.visibleProperty())
-            automationLabel.textProperty().bind(
-                Bindings.createStringBinding(
-                    {
-                        item.actionState
-                            .takeIf { it.isActionStateVisible() }
-                            ?.displayActionState()
-                            .orEmpty()
-                    },
-                    item.actionStateProperty,
-                )
-            )
-            automationBadge.visibleProperty().bind(
-                Bindings.createBooleanBinding(
-                    { item.actionState.isActionStateVisible() },
-                    item.actionStateProperty,
-                )
-            )
-            automationBadge.managedProperty().bind(automationBadge.visibleProperty())
             pathLabel.textProperty().bind(
                 Bindings.createStringBinding(
                     { item.folderName.ifBlank { item.path } },
@@ -459,9 +405,6 @@ class PostsListView : View("Posts") {
             prefixLabel.textProperty().unbind()
             prefixLabel.visibleProperty().unbind()
             prefixLabel.managedProperty().unbind()
-            automationLabel.textProperty().unbind()
-            automationBadge.visibleProperty().unbind()
-            automationBadge.managedProperty().unbind()
             pathLabel.textProperty().unbind()
             addedOnLabel.textProperty().unbind()
             authorLabel.textProperty().unbind()
@@ -483,9 +426,7 @@ class PostsListView : View("Posts") {
             prefixLabel.text = ""
             prefixLabel.isVisible = false
             prefixLabel.isManaged = false
-            automationLabel.text = ""
-            automationBadge.isVisible = false
-            automationBadge.isManaged = false
+            automationBadge.updateState("")
             pathLabel.text = ""
             addedOnLabel.text = ""
             authorLabel.text = ""
@@ -543,38 +484,11 @@ class PostsListView : View("Posts") {
         }
 
         private fun updateStatus(item: PostModel) {
-            val status = parseStatus(item.status)
-            statusIcon.iconCode = when (status) {
-                Status.PENDING -> Feather.CLOCK
-                Status.DOWNLOADING -> Feather.DOWNLOAD
-                Status.FINISHED -> Feather.CHECK
-                Status.ERROR -> Feather.ALERT_TRIANGLE
-                Status.STOPPED -> Feather.PAUSE
-                null -> Feather.CLOCK
-            }
-            statusLabel.text = status?.displayLabel() ?: item.status.displayStatusLabel()
-            statusIcon.styleClass.removeAll(STATUS_STYLE_CLASSES)
-            statusLabel.styleClass.removeAll(STATUS_STYLE_CLASSES)
-            val styleClass = when (status) {
-                Status.DOWNLOADING -> Styles.ACCENT
-                Status.FINISHED -> Styles.SUCCESS
-                Status.ERROR -> Styles.DANGER
-                Status.STOPPED -> Styles.WARNING
-                Status.PENDING, null -> Styles.TEXT_MUTED
-            }
-            statusIcon.styleClass.add(styleClass)
-            statusLabel.styleClass.add(styleClass)
+            statusPill.update(postStatusPillSpec(item, item.status))
         }
 
         private fun updateAutomation(item: PostModel) {
-            automationIcon.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
-            automationLabel.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
-            if (!item.actionState.isActionStateVisible()) {
-                return
-            }
-            val styleClass = item.actionState.actionStateStyleClass()
-            automationIcon.styleClass.add(styleClass)
-            automationLabel.styleClass.add(styleClass)
+            automationBadge.updateState(item.actionState)
         }
 
         private fun applyRowStyle() {
@@ -582,16 +496,8 @@ class PostsListView : View("Posts") {
         }
 
         private companion object {
-            const val THUMBNAIL_WIDTH = 96.0
-            const val THUMBNAIL_HEIGHT = 72.0
-
-            val STATUS_STYLE_CLASSES = listOf(
-                Styles.ACCENT,
-                Styles.SUCCESS,
-                Styles.DANGER,
-                Styles.WARNING,
-                Styles.TEXT_MUTED,
-            )
+            const val THUMBNAIL_WIDTH = 84.0
+            const val THUMBNAIL_HEIGHT = 84.0
 
             const val BASE_ROW_STYLE =
                 "-fx-background-radius: 8; -fx-border-radius: 8;" +

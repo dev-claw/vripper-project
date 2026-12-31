@@ -57,6 +57,26 @@ internal class ViewZoomController(
         applyZoom(immediateDeepZoom)
     }
 
+    /**
+     * Zooms while keeping the image point under the scene-space pointer in
+     * place. Falls back to a normal centred zoom when no image is displayed or
+     * the pointer anchor cannot be computed.
+     */
+    fun setZoomAt(newZoom: Double, sceneX: Double, sceneY: Double) {
+        val size = currentSourceSize()
+        val anchor = canvas.capturePointerAnchor(sceneX, sceneY)
+        setZoom(newZoom)
+        if (anchor == null || size == null) return
+        canvas.applyPointerAnchor(
+            anchor = anchor,
+            displayedWidth = size.first * zoom,
+            displayedHeight = size.second * zoom,
+        )
+        canvas.refreshMinimapViewport()
+    }
+
+    fun isActualSize(): Boolean = abs(zoom - 1.0) < 1e-6
+
     fun zoomIn(step: Double) = setZoom(zoom * step)
 
     fun zoomOut(step: Double) = setZoom(zoom / step)

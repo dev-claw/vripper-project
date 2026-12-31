@@ -4,7 +4,6 @@ import atlantafx.base.theme.Styles
 import javafx.beans.property.ReadOnlyDoubleProperty
 import javafx.beans.property.SimpleDoubleProperty
 import javafx.event.EventTarget
-import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.Node
 import javafx.scene.control.Label
@@ -14,6 +13,7 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
 import javafx.scene.layout.VBox
+import me.vripper.gui.utils.Typography
 
 /**
  * Two-column form grid: labels occupy the first column and values the second.
@@ -78,7 +78,7 @@ open class FormGrid : GridPane() {
     }
 }
 
-class Field(label: String? = null) : HBox() {
+class Field(label: String? = null, hint: String? = null) : HBox() {
     val labelContainer = HBox()
     val inputContainer = HBox()
 
@@ -90,19 +90,43 @@ class Field(label: String? = null) : HBox() {
         HBox.setHgrow(inputContainer, Priority.ALWAYS)
         children.addAll(labelContainer, inputContainer)
         if (label != null) {
-            labelContainer.children.add(Label(label))
+            if (hint != null) {
+                labelContainer.children.add(VBox(2.0).apply {
+                    prefWidth = 270.0
+                    maxWidth = 270.0
+                    children.add(Label(label).apply {
+                        styleClass.add("vripper-settings-field-label")
+                        isWrapText = true
+                    })
+                    children.add(Label(hint).apply {
+                        styleClass.addAll(Typography.META, "vripper-settings-field-hint")
+                        isWrapText = true
+                    })
+                })
+            } else {
+                labelContainer.children.add(Label(label))
+            }
         }
     }
 }
 
-class Fieldset(title: String? = null) : FormGrid() {
+class Fieldset(title: String? = null, subtitle: String? = null) : FormGrid() {
     init {
         if (title != null) {
-            padding = Insets(12.0)
-            style = "-fx-border-color: -color-border-default; -fx-border-radius: 8; -fx-border-width: 1;"
-            addSpanningRow(Label(title).apply {
-                styleClass.addAll("fieldset-title", Styles.TITLE_4)
-            })
+            styleClass.add("vripper-settings-card")
+            val header = VBox(2.0).apply {
+                styleClass.add("vripper-settings-card-head")
+                children.add(Label(title).apply {
+                    styleClass.addAll("fieldset-title", Typography.HEADING)
+                })
+                if (subtitle != null) {
+                    children.add(Label(subtitle).apply {
+                        styleClass.addAll("fieldset-subtitle", Typography.META)
+                        isWrapText = true
+                    })
+                }
+            }
+            addSpanningRow(header)
         }
     }
 
@@ -134,15 +158,15 @@ class Form : VBox() {
     }
 }
 
-fun EventTarget.field(label: String? = null, op: Field.() -> Unit = {}): Field {
-    val field = Field(label)
+fun EventTarget.field(label: String? = null, hint: String? = null, op: Field.() -> Unit = {}): Field {
+    val field = Field(label, hint)
     addChildIfPossible(field)
     op(field)
     return field
 }
 
-fun EventTarget.fieldset(title: String? = null, op: Fieldset.() -> Unit = {}): Fieldset {
-    val fieldset = Fieldset(title)
+fun EventTarget.fieldset(title: String? = null, subtitle: String? = null, op: Fieldset.() -> Unit = {}): Fieldset {
+    val fieldset = Fieldset(title, subtitle)
     addChildIfPossible(fieldset)
     op(fieldset)
     return fieldset

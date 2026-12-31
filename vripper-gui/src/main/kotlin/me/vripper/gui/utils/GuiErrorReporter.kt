@@ -54,13 +54,17 @@ object GuiErrorReporter {
         connectionDown = false
     }
 
-    suspend fun <T> call(source: String, block: suspend () -> T): Result<T> {
+    suspend fun <T> call(source: String, reportErrors: Boolean = true, block: suspend () -> T): Result<T> {
         return try {
             Result.success(block())
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            report(source, t)
+            if (reportErrors) {
+                report(source, t)
+            } else {
+                log.debug("Endpoint error [$source]: ${describe(t)}", t)
+            }
             Result.failure(t)
         }
     }

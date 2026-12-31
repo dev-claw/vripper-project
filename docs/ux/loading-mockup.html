@@ -1,0 +1,1751 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Loading view UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .state-bar {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .state-label {
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            margin-right: 2px;
+        }
+
+        .state-btn {
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .state-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .state-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .state-note {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-2);
+            border-color: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.quiet {
+            background: transparent;
+            border-color: transparent;
+            color: var(--text-2);
+        }
+
+        .btn.quiet:hover {
+            background: var(--hover);
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-pill.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-pill.danger {
+            color: var(--danger);
+            background: var(--danger-soft);
+            border-color: color-mix(in srgb, var(--danger) 26%, transparent);
+        }
+
+        .status-pill.neutral {
+            color: var(--text-2);
+            background: var(--panel-2);
+            border-color: var(--border);
+        }
+
+        .kbd {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 9.5px;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .settings-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 13px 14px 12px;
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-root {
+            flex: 1;
+            min-height: 0;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            background: var(--window);
+            position: relative;
+        }
+
+        .cur-menubar {
+            flex: none;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            padding: 0 4px;
+            background: color-mix(in srgb, var(--sidebar) 70%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-menubar span {
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .cur-center {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+        }
+
+        .cur-spinner {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 4px solid color-mix(in srgb, var(--text) 13%, transparent);
+            border-top-color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .cur-error {
+            color: var(--text);
+            font-size: 13px;
+            line-height: 1.35;
+            text-align: center;
+            white-space: nowrap;
+            padding: 0 12px;
+        }
+
+        .current-frame[data-state="connecting"] .cur-menubar,
+        .current-frame[data-state="connecting"] .cur-error {
+            display: none;
+        }
+
+        .current-frame[data-state="failed"] .cur-spinner,
+        .current-frame[data-state="failed"] .cur-error[data-for="mismatch"],
+        .current-frame[data-state="mismatch"] .cur-spinner,
+        .current-frame[data-state="mismatch"] .cur-error[data-for="failed"] {
+            display: none;
+        }
+
+        /* ============================================================
+           PROPOSED — branded startup view · stateful card
+           ============================================================ */
+        .pro-desk {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(760px 460px at 50% 34%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%),
+            var(--window);
+            overflow: hidden;
+        }
+
+        .pro-topbar {
+            flex: none;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 0 22px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .pro-brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .pro-brand img {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+        }
+
+        .pro-brand strong {
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            white-space: nowrap;
+        }
+
+        .pro-brand span {
+            color: var(--muted);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .pro-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pro-top-actions .btn {
+            cursor: pointer;
+        }
+
+        .pro-top-actions .btn .kbd {
+            margin-left: 2px;
+        }
+
+        .pro-center {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding: 0 24px 22px;
+        }
+
+        .pro-lockup {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .pro-logo {
+            width: 68px;
+            height: 68px;
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .32);
+        }
+
+        .pro-title-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .pro-title-row h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.1;
+            font-weight: 750;
+            letter-spacing: -.02em;
+        }
+
+        .pro-card {
+            width: 540px;
+            max-width: 100%;
+            padding: 18px 20px 16px;
+            border-radius: 10px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, .18);
+        }
+
+        .pro-state {
+            position: relative;
+            display: none;
+        }
+
+        .proposed-frame[data-state="connecting"] .pro-state[data-for="connecting"],
+        .proposed-frame[data-state="failed"] .pro-state[data-for="failed"],
+        .proposed-frame[data-state="mismatch"] .pro-state[data-for="mismatch"] {
+            display: block;
+        }
+
+        .pro-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .step-count {
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: .02em;
+        }
+
+        .pro-headline {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.3;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            overflow-wrap: anywhere;
+        }
+
+        .pro-sub {
+            margin: 5px 0 0;
+            color: var(--text-2);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .steps {
+            list-style: none;
+            margin: 15px 0 0;
+            padding: 0;
+            display: grid;
+            gap: 8px;
+        }
+
+        .steps li {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        .steps li .step-ico {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+        }
+
+        .steps li .step-ico .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.2;
+        }
+
+        .steps li.done {
+            color: var(--text-2);
+        }
+
+        .steps li.done .step-ico {
+            border-color: color-mix(in srgb, var(--success) 35%, transparent);
+            background: var(--success-soft);
+            color: var(--success);
+        }
+
+        .steps li.active {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .steps li.active .step-ico {
+            border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+            background: var(--accent-soft);
+        }
+
+        .steps li.failed {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .steps li.failed .step-ico {
+            border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .steps li .step-detail {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .steps li.failed .step-detail {
+            color: var(--danger);
+        }
+
+        .mini-spinner {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent);
+            border-top-color: var(--accent);
+            animation: spin .9s linear infinite;
+        }
+
+        .step-ico .mini-spinner {
+            width: 9px;
+            height: 9px;
+            border-width: 1.5px;
+        }
+
+        .load-strip {
+            position: relative;
+            height: 3px;
+            margin-top: 16px;
+            border-radius: 99px;
+            background: color-mix(in srgb, var(--text) 8%, transparent);
+            overflow: hidden;
+        }
+
+        .load-strip::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 34%;
+            border-radius: 99px;
+            background: var(--accent);
+            animation: load-slide 1.15s ease-in-out infinite;
+            opacity: .85;
+        }
+
+        @keyframes load-slide {
+            0% {
+                left: -36%;
+            }
+            100% {
+                left: 102%;
+            }
+        }
+
+        .pro-detail {
+            margin-top: 13px;
+            padding: 9px 11px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+        }
+
+        .pro-detail.danger {
+            border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+            background: var(--danger-soft);
+        }
+
+        .pro-detail.warning {
+            border-color: color-mix(in srgb, var(--warning) 32%, var(--border));
+            background: var(--warning-soft);
+        }
+
+        .detail-label {
+            display: block;
+            margin-bottom: 3px;
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+        }
+
+        .pro-detail code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            line-height: 1.5;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .pro-context {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 16px;
+            margin-top: 11px;
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .pro-context b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .pro-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 15px;
+            padding-top: 13px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-actions .spacer {
+            flex: 1;
+        }
+
+        .pro-actions .btn {
+            cursor: pointer;
+        }
+
+        .pro-hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: 10.5px;
+            text-align: center;
+            display: none;
+        }
+
+        .proposed-frame[data-state="connecting"] .pro-hint[data-for="connecting"],
+        .proposed-frame[data-state="failed"] .pro-hint[data-for="failed"],
+        .proposed-frame[data-state="mismatch"] .pro-hint[data-for="mismatch"] {
+            display: block;
+        }
+
+        .pro-hint .kbd {
+            height: 16px;
+            min-width: 16px;
+            padding: 0 4px;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 16px;
+            left: 170px;
+        }
+
+        .c2 {
+            top: 16px;
+            left: 1040px;
+        }
+
+        .c3 {
+            top: -4px;
+            right: -26px;
+        }
+
+        .c4 {
+            top: -7px;
+            right: -28px;
+        }
+
+        .c5 {
+            top: 96px;
+            left: -46px;
+        }
+
+        .pro-state[data-for="failed"] .c5,
+        .pro-state[data-for="mismatch"] .c5 {
+            top: 202px;
+        }
+
+        .c6 {
+            top: 108px;
+            left: -46px;
+        }
+
+        .c7 {
+            top: 292px;
+            left: -46px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+
+            .state-note {
+                margin-left: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.4 1.4"/>
+        <path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3"/>
+        <path d="m9 9 6 6M15 9l-6 6"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-2.6-6.4"/>
+        <path d="M21 3v6h-6"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Loading view</strong>
+        <span>· static HTML/CSS mockup · session data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Loading view</strong> — full-window startup surface shown while the local session starts or the
+            remote session connects and version-checks; same session intent in every state.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="state-bar" role="group" aria-label="Preview startup state (mockup only)">
+        <span class="state-label">Preview state</span>
+        <button type="button" class="state-btn" data-state-for="connecting" aria-pressed="true">Connecting</button>
+        <button type="button" class="state-btn" data-state-for="failed" aria-pressed="false">Connection failed</button>
+        <button type="button" class="state-btn" data-state-for="mismatch" aria-pressed="false">Version mismatch</button>
+        <span class="state-note">Applies to both Current and Proposed frames — remote session · 192.168.1.40:7654</span>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction (LoadingView)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current loading view reconstruction" data-state="connecting">
+            <div class="win-titlebar">
+                <div class="win-title"><span>VRipper</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                        class="close">×</span></div>
+            </div>
+            <div class="cur-root">
+                <div class="cur-menubar" aria-hidden="true"><span>File</span></div>
+                <div class="cur-center">
+                    <div class="cur-spinner" role="progressbar" aria-label="Indeterminate loading"></div>
+                    <div class="cur-error" data-for="failed">Unable to connect to 192.168.1.40:7654: Connection
+                        refused
+                    </div>
+                    <div class="cur-error" data-for="mismatch">Version Mismatch, client must be &gt;= 6.6.0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — branded startup view · stateful status card
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed loading view" data-state="connecting">
+            <div class="win-titlebar">
+                <div class="win-title"><span>VRipper</span></div>
+                <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                        class="close">×</span></div>
+            </div>
+
+            <div class="pro-desk">
+                <header class="pro-topbar">
+                    <div class="pro-brand">
+                        <img src="data:image/png;base64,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"
+                             alt="">
+                        <strong>VRipper</strong>
+                        <span class="status-pill neutral">v7.7.0</span>
+                    </div>
+                    <div class="pro-top-actions">
+                        <button type="button" class="btn small">
+                            <svg class="ico sm">
+                                <use href="#i-link"/>
+                            </svg>
+                            Change session
+                            <span class="kbd">Shift+S</span>
+                        </button>
+                        <button type="button" class="btn small">
+                            <svg class="ico sm">
+                                <use href="#i-exit"/>
+                            </svg>
+                            Exit
+                            <span class="kbd">Ctrl+X</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="pro-center">
+                    <div class="pro-lockup">
+                        <img class="pro-logo"
+                             src="data:image/png;base64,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"
+                             alt="">
+                        <div class="pro-title-row">
+                            <h1>VRipper</h1>
+                            <span class="status-pill accent">v7.7.0</span>
+                        </div>
+                        <span class="callout c3" aria-hidden="true">3</span>
+                    </div>
+
+                    <section class="settings-card pro-card" aria-live="polite" aria-label="Startup status">
+                        <!-- Connecting -->
+                        <div class="pro-state" data-for="connecting">
+                            <div class="pro-card-head">
+                                <span class="status-pill accent">
+                                    <span class="mini-spinner" aria-hidden="true"></span>
+                                    Connecting
+                                </span>
+                                <span class="step-count">Step 2 of 3</span>
+                            </div>
+                            <h2 class="pro-headline">Connecting to 192.168.1.40:7654…</h2>
+                            <p class="pro-sub">Contacting the remote server and checking its version before opening
+                                your workspace.</p>
+                            <ol class="steps" aria-label="Startup progress">
+                                <li class="done">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-check"/>
+                                        </svg>
+                                    </span>
+                                    <span>Previous session stopped</span>
+                                    <span class="step-detail">Done</span>
+                                </li>
+                                <li class="active">
+                                    <span class="step-ico" aria-hidden="true"><span class="mini-spinner"></span></span>
+                                    <span>Connecting to 192.168.1.40:7654</span>
+                                </li>
+                                <li>
+                                    <span class="step-ico" aria-hidden="true"></span>
+                                    <span>Checking server version</span>
+                                </li>
+                            </ol>
+                            <div class="load-strip" role="progressbar" aria-label="Starting up"></div>
+                            <span class="callout c4" aria-hidden="true">4</span>
+                            <span class="callout c5" aria-hidden="true">5</span>
+                        </div>
+
+                        <!-- Connection failed -->
+                        <div class="pro-state" data-for="failed">
+                            <div class="pro-card-head">
+                                <span class="status-pill danger">
+                                    <svg class="ico">
+                                        <use href="#i-alert"/>
+                                    </svg>
+                                    Connection failed
+                                </span>
+                                <span class="step-count">Step 2 of 3</span>
+                            </div>
+                            <h2 class="pro-headline">Unable to connect to 192.168.1.40:7654</h2>
+                            <p class="pro-sub">The remote server did not respond. Check that VRipper is running on that
+                                machine and that the host and port are correct.</p>
+                            <div class="pro-detail danger">
+                                <span class="detail-label">Error message</span>
+                                <code>Unable to connect to 192.168.1.40:7654: Connection refused</code>
+                            </div>
+                            <div class="pro-context">
+                                <span><b>Session</b> Remote · 192.168.1.40:7654</span>
+                                <span><b>Client</b> VRipper 7.7.0</span>
+                            </div>
+                            <ol class="steps" aria-label="Startup progress">
+                                <li class="done">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-check"/>
+                                        </svg>
+                                    </span>
+                                    <span>Previous session stopped</span>
+                                    <span class="step-detail">Done</span>
+                                </li>
+                                <li class="failed">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-alert"/>
+                                        </svg>
+                                    </span>
+                                    <span>Connecting to 192.168.1.40:7654</span>
+                                    <span class="step-detail">Failed</span>
+                                </li>
+                                <li>
+                                    <span class="step-ico" aria-hidden="true"></span>
+                                    <span>Checking server version</span>
+                                </li>
+                            </ol>
+                            <div class="pro-actions">
+                                <button type="button" class="btn">
+                                    <svg class="ico sm">
+                                        <use href="#i-exit"/>
+                                    </svg>
+                                    Exit
+                                </button>
+                                <span class="spacer"></span>
+                                <button type="button" class="btn">
+                                    <svg class="ico sm">
+                                        <use href="#i-link"/>
+                                    </svg>
+                                    Change session
+                                </button>
+                                <button type="button" class="btn primary">
+                                    <svg class="ico sm">
+                                        <use href="#i-refresh"/>
+                                    </svg>
+                                    Retry
+                                </button>
+                            </div>
+                            <span class="callout c4" aria-hidden="true">4</span>
+                            <span class="callout c5" aria-hidden="true">5</span>
+                            <span class="callout c6" aria-hidden="true">6</span>
+                            <span class="callout c7" aria-hidden="true">7</span>
+                        </div>
+
+                        <!-- Version mismatch -->
+                        <div class="pro-state" data-for="mismatch">
+                            <div class="pro-card-head">
+                                <span class="status-pill danger">
+                                    <svg class="ico">
+                                        <use href="#i-alert"/>
+                                    </svg>
+                                    Version mismatch
+                                </span>
+                                <span class="step-count">Step 3 of 3</span>
+                            </div>
+                            <h2 class="pro-headline">Server version is not supported</h2>
+                            <p class="pro-sub">The remote server is older than the minimum supported version. Update
+                                the VRipper server, then retry.</p>
+                            <div class="pro-detail warning">
+                                <span class="detail-label">Version requirement</span>
+                                <code>Client v7.7.0 · requires server v6.6.0 or newer</code>
+                            </div>
+                            <div class="pro-context">
+                                <span><b>Session</b> Remote · 192.168.1.40:7654</span>
+                                <span><b>Client</b> VRipper 7.7.0</span>
+                            </div>
+                            <ol class="steps" aria-label="Startup progress">
+                                <li class="done">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-check"/>
+                                        </svg>
+                                    </span>
+                                    <span>Previous session stopped</span>
+                                    <span class="step-detail">Done</span>
+                                </li>
+                                <li class="done">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-check"/>
+                                        </svg>
+                                    </span>
+                                    <span>Connected to 192.168.1.40:7654</span>
+                                    <span class="step-detail">Done</span>
+                                </li>
+                                <li class="failed">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico">
+                                            <use href="#i-alert"/>
+                                        </svg>
+                                    </span>
+                                    <span>Checking server version</span>
+                                    <span class="step-detail">Failed</span>
+                                </li>
+                            </ol>
+                            <div class="pro-actions">
+                                <button type="button" class="btn">
+                                    <svg class="ico sm">
+                                        <use href="#i-exit"/>
+                                    </svg>
+                                    Exit
+                                </button>
+                                <span class="spacer"></span>
+                                <button type="button" class="btn">
+                                    <svg class="ico sm">
+                                        <use href="#i-link"/>
+                                    </svg>
+                                    Change session
+                                </button>
+                                <button type="button" class="btn primary">
+                                    <svg class="ico sm">
+                                        <use href="#i-refresh"/>
+                                    </svg>
+                                    Retry
+                                </button>
+                            </div>
+                            <span class="callout c4" aria-hidden="true">4</span>
+                            <span class="callout c5" aria-hidden="true">5</span>
+                            <span class="callout c6" aria-hidden="true">6</span>
+                            <span class="callout c7" aria-hidden="true">7</span>
+                        </div>
+                    </section>
+
+                    <p class="pro-hint" data-for="connecting">Startup usually takes a few seconds
+                        · <span class="kbd">Shift+S</span> change session · <span class="kbd">Ctrl+X</span> exit</p>
+                    <p class="pro-hint" data-for="failed">Retry re-runs the startup sequence without restarting
+                        VRipper.</p>
+                    <p class="pro-hint" data-for="mismatch">Update the VRipper server to v6.6.0 or newer, then
+                        retry.</p>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Loading view · startup surface</div>
+    <h3>A startup view,<br>not a blank window</h3>
+    <p class="lede">The loading view is the first thing users see while VRipper stops the previous session, starts the
+        local server or connects to a remote one, and checks the server version. Today it is a bare spinner on an
+        unbranded window that fails into one line of raw text with no way to retry.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Bare spinner + dead-end error text
+    </div>
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Local and remote startup both run off the FX thread; the saved session choice,
+                host, port and passcode from <code>WidgetSettings</code> are honored.
+            </li>
+            <li><span class="b"></span>Previous-session stop, gRPC disconnect and server version guard
+                (<code>MIN_SUPPORTED_VERSION = 6.6.0</code>) are guarded with
+                <code>GuiErrorReporter</code> and preserve the underlying detail message.
+            </li>
+            <li><span class="b"></span>File → Change session (Shift+S) opens the existing <code>SessionFragment</code>
+                modal, and Exit (Ctrl+X) closes through <code>VripperGuiApplication.APP_INSTANCE.stop()</code>.
+            </li>
+            <li><span class="b"></span>After a successful start the workspace replaces the loader, the session event is
+                published, and launch arguments still notify <code>Watcher</code>.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>No identity or status while loading.</b> An indeterminate
+                <code>ProgressIndicator</code> sits alone in a mostly empty 1366 × 768 window — no logo, app name,
+                version, session target or clue whether a slow remote connect is still working.
+            </li>
+            <li><span class="n">2</span><b>No way out of a slow connect.</b> The menu bar is
+                <code>visibleWhen { message.isNotEmpty }</code>, so Shift+S Change session and Ctrl+X Exit are hidden
+                exactly when a hung connection needs them; they only appear after the attempt already failed.
+            </li>
+            <li><span class="n">3</span><b>Failure is one raw line.</b> <code>text(message)</code> renders the raw
+                error string with no icon, tone, headline, context or action. A transient failure means quitting and
+                relaunching the app because there is no Retry.
+            </li>
+            <li><span class="n">4</span><b>Missing context and misleading copy.</b> The error does not say whether the
+                target is local or remote, or which client version is running. Version failure prints “Version
+                Mismatch, client must be &gt;= 6.6.0” even though the check compares the <em>server</em> version against
+                6.6.0.
+            </li>
+            <li><span class="n">5</span><b>Loader bypasses the theme system.</b> The scene never calls
+                <code>AppThemeManager.attach</code>, so typography tokens, <code>controls.css</code> and the user's
+                font-size / accent settings do not apply; root padding is a raw 5 px and a pointless
+                <code>DropShadow</code> is attached to the border pane.
+            </li>
+            <li><span class="n">6</span><b>Unbounded failure text.</b> A single centered <code>Text</code> node does not
+                wrap, while the window can be resized down to 100 × 100 and the font scale can grow — long gRPC details
+                can clip off the window.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Proposed direction (implemented)</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Always-on top bar.</b> Brand mark, version pill and visible Change session
+                (Shift+S) / Exit (Ctrl+X) actions replace the hidden File menu, so the user can switch session or quit
+                at any point during startup or failure.
+            </li>
+            <li><span class="n">2</span><b>Branded lockup.</b> Centered app logo, VRipper title and version pill on the
+                shared <code>.vripper-page</code> surface, with theme, typography, accent and font-size settings
+                attached
+                to the loader scene.
+            </li>
+            <li><span class="n">3</span><b>Stateful status card.</b> A shared <code>StatusPill</code> + plain-language
+                headline + supporting line replace the bare spinner; states are Connecting, Connection failed, Version
+                mismatch and the local equivalents (Starting, Startup failed).
+            </li>
+            <li><span class="n">4</span><b>Three-step progress.</b> The card mirrors the real sequence — stop previous
+                session, connect/start, check version/open workspace — with done, active and failed markers plus a
+                reserved 3 px indeterminate strip that fades in after 300 ms.
+            </li>
+            <li><span class="n">5</span><b>Honest error detail.</b> The headline says what failed in plain language;
+                the original <code>GuiErrorReporter</code> detail stays verbatim in a monospace box; session type,
+                target host:port and client version are shown. Version failure explains the real 6.6.0 server
+                requirement.
+            </li>
+            <li><span class="n">6</span><b>Recovery actions.</b> Retry (primary) re-runs the startup sequence in place
+                without restarting VRipper; Change session opens the existing dialog; Exit closes the app.
+            </li>
+            <li><span class="n">7</span><b>Shared tokens &amp; accessibility.</b> Semantic typography roles and
+                <code>em</code> sizes, shared buttons/pills/cards, icon graphics through <code>iconGraphic(...)</code>,
+                focus on the primary recovery action, wrapping error text, no DropShadow, and all existing startup,
+                settings, session and watcher behavior preserved.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts map to the proposed frame; 6 and 7 appear in the error/version states. The
+            preview bar above the frame switches Connecting / Connection failed / Version mismatch for both Current
+            and Proposed so the same remote session is compared side by side. The shipped LoadingView also covers
+            the initial starting state, local start / opening workspace, stop failure, local start failure and
+            version-check failure (classified under step 3) with the same card structure.</p>
+    </div>
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/views/LoadingView.kt</code><span>Startup sequence, hidden File menu, bare progress indicator / raw error text, root padding and DropShadow.</span>
+            </div>
+            <div><code>.../VripperGuiApplication.kt</code><span>Stage size defaults, title binding, <code>AppThemeManager.prepare</code> vs scene attach, initial <code>LoadingView</code> hosting.</span>
+            </div>
+            <div><code>.../components/views/AppView.kt</code><span>Pattern for <code>AppThemeManager.attach(scene, settings)</code> once the workspace opens.</span>
+            </div>
+            <div><code>.../components/fragments/SessionFragment.kt</code><span>Existing Change session modal and reload path through <code>ApplicationInitialized</code>.</span>
+            </div>
+            <div>
+                <code>.../services/GrpcEndpointService.kt</code><span><code>MIN_SUPPORTED_VERSION = 6.6.0</code> and <code>versionCheck()</code>.</span>
+            </div>
+            <div><code>.../components/StatusPills.kt</code> ·
+                <code>IconGraphic.kt</code><span>Shared <code>StatusPill</code> / tone mapping and <code>iconGraphic(...)</code> for icon buttons.</span>
+            </div>
+            <div><code>.../utils/Typography.kt</code> · <code>typography.css</code><span>Semantic text roles and <code>em</code> scale guarded by <code>TypographyTest</code>.</span>
+            </div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code><span>Reused <code>.vripper-page</code>, <code>.vripper-settings-card</code>, <code>.vripper-status-pill*</code>, <code>.vripper-kbd</code>; new <code>.vripper-loading*</code> classes.</span>
+            </div>
+            <div><code>.../utils/WidgetSettings.kt</code> · <code>AppThemeManager.kt</code><span>Default 1366 × 768 window, session settings persistence, theme/font/accent scaling.</span>
+            </div>
+            <div><code>.../resources/icons/64x64.png</code><span>Existing app logo asset reused in the top bar and lockup.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const stateButtons = Array.from(document.querySelectorAll('.state-btn'));
+        const frames = [document.getElementById('frameCurrent'), document.getElementById('frameProposed')];
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        if (window.ResizeObserver) {
+            new ResizeObserver(() => requestAnimationFrame(fitFrames)).observe(document.querySelector('.stage'));
+        }
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+
+        function setState(state) {
+            stateButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.stateFor === state)));
+            frames.forEach(frame => {
+                if (frame) frame.dataset.state = state;
+            });
+        }
+
+        stateButtons.forEach(btn => btn.addEventListener('click', () => setState(btn.dataset.stateFor)));
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

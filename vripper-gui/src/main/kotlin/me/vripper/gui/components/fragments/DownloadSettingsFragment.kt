@@ -27,8 +27,8 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
         downloadSettingsModel.lowercaseExtensions = downloadSettings.lowercaseExtensions
         with(root) {
             form {
-                fieldset("Storage") {
-                    field("Download Path") {
+                fieldset("Storage", "Where finished downloads are written") {
+                    field("Download Path", "Local sessions choose a folder; remote sessions use the server path.") {
                         textfield(downloadSettingsModel.downloadPathProperty) {
                             editableWhen(widgetsController.currentSettings.localSessionProperty.not())
                         }
@@ -43,8 +43,8 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
                         }
                     }
                 }
-                fieldset("Behavior") {
-                    field("Auto start downloads") {
+                fieldset("Behavior", "Queueing and completion defaults") {
+                    field("Auto start downloads", "Start queued posts without pressing Start.") {
                         checkbox {
                             bind(downloadSettingsModel.autoStartProperty)
                         }
@@ -62,7 +62,7 @@ class DownloadSettingsFragment : Fragment("Download Settings") {
                         }
                     }
                 }
-                fieldset("Organization") {
+                fieldset("Organization", "Folder layout and file naming") {
                     field("Organize by category") {
                         checkbox {
                             bind(downloadSettingsModel.forumSubfolderProperty)
