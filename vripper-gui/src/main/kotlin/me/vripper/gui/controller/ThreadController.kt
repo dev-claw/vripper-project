@@ -4,11 +4,12 @@ import kotlinx.coroutines.flow.map
 import me.vripper.entities.ThreadEntity
 import me.vripper.gui.model.ThreadModel
 import me.vripper.gui.model.ThreadSelectionModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.endpoint.EndpointResult
+import me.vripper.gui.utils.EndpointGateway
+import me.vripper.gui.utils.ErrorReporting
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.StateChange
 import me.vripper.model.StateSnapshot
 import me.vripper.model.StateStreamEvent
@@ -72,20 +73,20 @@ class ThreadController : KoinComponent, Controller() {
     }
 
     suspend fun delete(threadIdList: List<Long>) {
-        GuiErrorReporter.call("threads.delete") { currentAppEndpointService().threadRemove(threadIdList) }
+        EndpointGateway.command("threads.delete") { threadRemove(threadIdList) }
     }
 
     suspend fun clearAll() {
-        GuiErrorReporter.call("threads.clear") { currentAppEndpointService().threadClear() }
+        EndpointGateway.command("threads.clear") { threadClear() }
     }
 
     /**
      * Loads every selectable post of a thread. The result keeps failures
      * distinct from an empty list so the picker can show a retryable error.
      */
-    suspend fun grab(threadId: Long): Result<List<ThreadSelectionModel>> =
-        GuiErrorReporter.call("threads.grab") {
-            currentAppEndpointService().grab(threadId).map { postItem ->
+    suspend fun grab(threadId: Long): EndpointResult<List<ThreadSelectionModel>> =
+        EndpointGateway.call("threads.grab", ErrorReporting.NONE) {
+            grab(threadId).map { postItem ->
                 ThreadSelectionModel(
                     index = postItem.number,
                     title = postItem.title,
@@ -105,9 +106,9 @@ class ThreadController : KoinComponent, Controller() {
             }
         }
 
-    suspend fun download(selectedItems: List<ThreadSelectionModel>): Result<Unit> =
-        GuiErrorReporter.call("threads.download") {
-            currentAppEndpointService().download(selectedItems.map {
+    suspend fun download(selectedItems: List<ThreadSelectionModel>): EndpointResult<Unit> =
+        EndpointGateway.call("threads.download", ErrorReporting.GLOBAL) {
+            download(selectedItems.map {
                 ThreadPostId(
                     it.threadId,
                     it.postId

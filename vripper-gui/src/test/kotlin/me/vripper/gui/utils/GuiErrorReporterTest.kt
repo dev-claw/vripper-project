@@ -1,6 +1,8 @@
 package me.vripper.gui.utils
 
 import io.grpc.Status
+import me.vripper.endpoint.EndpointException
+import me.vripper.endpoint.EndpointFailure
 import me.vripper.gui.event.ErrorKind
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,7 +16,11 @@ class GuiErrorReporterTest {
         assertEquals(ErrorKind.TRANSPORT, GuiErrorReporter.classify(Status.UNAVAILABLE.asException()))
         assertEquals(ErrorKind.TRANSPORT, GuiErrorReporter.classify(Status.DEADLINE_EXCEEDED.asRuntimeException()))
         assertEquals(ErrorKind.DOMAIN, GuiErrorReporter.classify(Status.NOT_FOUND.asException()))
-        assertEquals(ErrorKind.DOMAIN, GuiErrorReporter.classify(NoSuchElementException("gone")))
+        assertEquals(
+            ErrorKind.DOMAIN,
+            GuiErrorReporter.classify(EndpointException(EndpointFailure.NotFound("gone"))),
+        )
+        assertEquals(ErrorKind.UNEXPECTED, GuiErrorReporter.classify(NoSuchElementException("gone")))
         assertEquals(ErrorKind.UNEXPECTED, GuiErrorReporter.classify(Status.UNKNOWN.asException()))
         assertEquals(ErrorKind.UNEXPECTED, GuiErrorReporter.classify(IllegalStateException("boom")))
     }

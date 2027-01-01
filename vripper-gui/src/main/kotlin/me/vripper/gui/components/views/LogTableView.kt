@@ -15,6 +15,7 @@ import javafx.scene.layout.*
 import javafx.scene.text.TextAlignment
 import javafx.util.Callback
 import kotlinx.coroutines.*
+import me.vripper.endpoint.EndpointResult
 import me.vripper.gui.components.*
 import me.vripper.gui.components.cells.LogLevelCell
 import me.vripper.gui.components.cells.LogMessageCell
@@ -641,10 +642,13 @@ class LogTableView : View("Logs") {
         while (currentCoroutineContext().isActive &&
             AppEndpointManager.currentAppState() == session
         ) {
-            val configuredMax = logController.getMaxEventLog()
-            if (configuredMax != null) {
-                maxLogEvent = configuredMax
-                break
+            when (val result = logController.getMaxEventLog()) {
+                is EndpointResult.Success -> {
+                    maxLogEvent = result.value
+                    break
+                }
+
+                is EndpointResult.Failure -> if (!result.error.retryable) return
             }
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(MAX_LOG_RETRY_DELAY_MS)
@@ -654,7 +658,10 @@ class LogTableView : View("Logs") {
         while (currentCoroutineContext().isActive &&
             AppEndpointManager.currentAppState() == session
         ) {
-            if (logController.initLogger()) break
+            when (val result = logController.initLogger()) {
+                is EndpointResult.Success -> break
+                is EndpointResult.Failure -> if (!result.error.retryable) return
+            }
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(MAX_LOG_RETRY_DELAY_MS)
         }

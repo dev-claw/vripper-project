@@ -191,9 +191,11 @@ class PersistenceWriterTest {
         assertEquals(Status.FINISHED, writer.findImage(image.id)!!.status)
         assertNull(writer.findPost(post.id)?.takeIf { it.done != 2 })
 
-        assertThrows(NoSuchElementException::class.java) {
+        val missing = assertThrows(me.vripper.exception.NotFoundException::class.java) {
             writer.finishPost(99_999L) { current, _ -> current }
         }
+        assertEquals("post", missing.resource)
+        assertEquals("99999", missing.id)
 
         assertTrue(writer.finishPosts(emptyList()) { current, _ -> current }.isEmpty())
 

@@ -11,6 +11,8 @@ import javafx.scene.layout.*
 import kotlinx.coroutines.*
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.PostController
+import me.vripper.endpoint.onFailure
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.fx.Fragment
 import me.vripper.gui.fx.addClass
 import me.vripper.gui.fx.runLater

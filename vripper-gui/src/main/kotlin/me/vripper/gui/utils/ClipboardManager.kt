@@ -10,6 +10,7 @@ import me.vripper.utilities.LoggerDelegate
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.fx.runLater
 
 object ClipboardManager : KoinComponent {
@@ -44,8 +45,8 @@ object ClipboardManager : KoinComponent {
                     when (event) {
                         GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> {
                             logger.info("Clipboard manager initialized")
-                            GuiErrorReporter.call("clipboard.settings") {
-                                AppEndpointManager.currentAppEndpointService().getSettings()
+                            EndpointGateway.call("clipboard.settings") {
+                                getSettings()
                             }.onSuccess { update(it) }
                         }
 
@@ -71,9 +72,8 @@ object ClipboardManager : KoinComponent {
                     }
                     if (!value.isNullOrBlank() && value != current) {
                         current = value
-                        GuiErrorReporter.call("clipboard.scan") {
-                            AppEndpointManager.currentAppEndpointService()
-                                .scanLinks(value, IPostCommandEndpoint.ScanOrigin.CLIPBOARD)
+                        EndpointGateway.command("clipboard.scan") {
+                            scanLinks(value, IPostCommandEndpoint.ScanOrigin.CLIPBOARD)
                         }
                     }
                     delay(settings.systemSettings.clipboardPollingRate.toLong())

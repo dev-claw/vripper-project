@@ -18,6 +18,7 @@ import javafx.stage.Stage
 import javafx.util.Duration
 import kotlinx.coroutines.*
 import me.vripper.entities.Status
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.components.withIconColor
 import me.vripper.gui.controller.ImageController
@@ -1066,7 +1067,7 @@ class PostWorkspaceFragment : Fragment("Post window") {
         if (sources.isEmpty()) return null
         val postId = sources.first().postEntityId
         if (postId < 0) return null
-        return runCatching { imageController.findImages(postId) }
+        return imageController.findImages(postId)
             .getOrNull()
             ?.firstOrNull { it.id == imageId }
     }

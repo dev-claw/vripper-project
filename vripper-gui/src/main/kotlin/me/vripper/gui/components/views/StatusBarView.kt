@@ -12,6 +12,7 @@ import javafx.scene.control.Tooltip
 import javafx.scene.layout.HBox
 import javafx.util.Duration
 import kotlinx.coroutines.*
+import me.vripper.endpoint.EndpointResult
 import me.vripper.gui.controller.StatusBarController
 import me.vripper.gui.controller.TaskController
 import me.vripper.gui.controller.WidgetsController
@@ -82,15 +83,9 @@ class StatusBarView : View("Status bar") {
                 when (it) {
                     GuiEventBus.LocalSession, GuiEventBus.RemoteSession -> {
                         serverVersion = ""
-                        val result = runCatching { statusBarController.loggedInUser() }
-                        if (result.isSuccess) {
-                            runLater {
-                                loggedUser.set(result.getOrNull())
-                            }
-                        } else {
-                            runLater {
-                                loggedUser.set(null)
-                            }
+                        when (val result = statusBarController.loggedInUser()) {
+                            is EndpointResult.Success -> runLater { loggedUser.set(result.value) }
+                            is EndpointResult.Failure -> runLater { loggedUser.set(null) }
                         }
                     }
 
@@ -171,8 +166,10 @@ class StatusBarView : View("Status bar") {
                 if (state == "READY" &&
                     (state != lastConnectionState || serverVersion.isEmpty())
                 ) {
-                    runCatching { statusBarController.getVersion() }
-                        .onSuccess { serverVersion = it }
+                    when (val result = statusBarController.getVersion()) {
+                        is EndpointResult.Success -> serverVersion = result.value
+                        is EndpointResult.Failure -> {}
+                    }
                 }
                 lastConnectionState = state
                 val text = when (state) {

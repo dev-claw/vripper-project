@@ -13,11 +13,10 @@ import kotlinx.coroutines.launch
 import me.vripper.entities.TaskEntity
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.TaskModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.gui.utils.EndpointGateway
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.StateChangeType
 import me.vripper.model.StateStreamEvent
 import me.vripper.tasks.TaskStatus
@@ -73,11 +72,11 @@ class TaskController : Controller() {
     }
 
     suspend fun dismiss(taskId: Long) {
-        GuiErrorReporter.call("tasks.dismiss") { currentAppEndpointService().dismissTask(taskId) }
+        EndpointGateway.command("tasks.dismiss") { dismissTask(taskId) }
     }
 
     suspend fun clearAll() {
-        GuiErrorReporter.call("tasks.clear") { currentAppEndpointService().clearTasks() }
+        EndpointGateway.command("tasks.clear") { clearTasks() }
     }
 
     private fun applyStateEvent(event: StateStreamEvent<TaskEntity>) {

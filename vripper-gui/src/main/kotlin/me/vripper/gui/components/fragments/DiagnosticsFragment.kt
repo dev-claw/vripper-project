@@ -13,6 +13,9 @@ import javafx.scene.input.ClipboardContent
 import javafx.scene.layout.*
 import javafx.util.Duration
 import kotlinx.coroutines.*
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.failureOrNull
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.components.*
 import me.vripper.gui.controller.PostController
 import me.vripper.gui.controller.StatusBarController
@@ -464,13 +467,21 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         } else {
             ""
         }
-        val queue = runCatching { postController.getQueueState() }.getOrNull()
-        val user = runCatching { statusBarController.loggedInUser() }.getOrNull().orEmpty()
-        val serverInfo = if (remote) {
-            runCatching { AppEndpointManager.currentAppEndpointService().getServerInfo() }.getOrNull()
+        val queueResult = postController.getQueueState()
+        val queue = queueResult.getOrNull()
+        val queueError = queueResult.failureOrNull()
+        val userResult = statusBarController.loggedInUser()
+        val user = userResult.getOrNull().orEmpty()
+        val userError = userResult.failureOrNull()
+        val serverInfoResult = if (remote) {
+            EndpointGateway.call("diagnostics.serverInfo", ErrorReporting.NONE) {
+                getServerInfo()
+            }
         } else {
             null
         }
+        val serverInfo = serverInfoResult?.getOrNull()
+        val serverInfoError = serverInfoResult?.failureOrNull()
 
         val clientDir = ApplicationProperties.VRIPPER_DIR
         val clientLog = clientDir.resolve("vripper.log")
@@ -512,10 +523,12 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
 
             else -> "Not initialized"
         }
+        val queueErrorText = queueError?.let { GuiErrorReporter.message(it) }
         val queuePrimary = queue?.let { "${it.progress.running} running" } ?: "Unavailable"
-        val queueSub = queue?.let { "${it.progress.remaining} remaining" } ?: "Queue state unavailable"
+        val queueSub = queue?.let { "${it.progress.remaining} remaining" }
+            ?: queueErrorText ?: "Queue state unavailable"
         val queueText = queue?.let { "${it.progress.running} running • ${it.progress.remaining} remaining" }
-            ?: "Unavailable"
+            ?: queueErrorText?.let { "Unavailable: $it" } ?: "Unavailable"
 
         val disk = ImageCacheManager.stats()
         val workspaces = state.workspaces
@@ -541,7 +554,12 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         val healthDetail = if (healthy) {
             if (remote) "Server database and endpoint ready" else "Database and endpoint ready"
         } else {
-            overall.substringAfter("— ", overall).replaceFirstChar { it.uppercase() }
+            val base = overall.substringAfter("— ", overall).replaceFirstChar { it.uppercase() }
+            if (serverInfoError != null && remote) {
+                "$base: ${GuiErrorReporter.message(serverInfoError)}"
+            } else {
+                base
+            }
         }
 
         val values = linkedMapOf<String, FieldValue>()
@@ -557,7 +575,11 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         )
         values["Session"] = FieldValue(copy = session)
         values["Queue"] = FieldValue(copy = queueText, primary = queuePrimary, sub = queueSub)
-        values["User"] = FieldValue(copy = user.ifBlank { "—" })
+        values["User"] = FieldValue(
+            copy = user.ifBlank {
+                userError?.let { "Unavailable: ${GuiErrorReporter.message(it)}" } ?: "—"
+            }
+        )
         values["Open post windows"] = FieldValue(copy = workspaces.windows.toString())
         if (remote) {
             values["Version"] = FieldValue(copy = serverInfo?.version ?: "Unavailable")

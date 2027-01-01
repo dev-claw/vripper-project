@@ -4,6 +4,7 @@ import atlantafx.base.controls.ToggleSwitch
 import javafx.collections.FXCollections
 import javafx.scene.control.Spinner
 import kotlinx.coroutines.runBlocking
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.controller.SettingsController
 import me.vripper.gui.model.settings.ViperSettingsModel
 import me.vripper.model.ViperSettings
@@ -28,7 +29,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
         viperSettingsModel.watchSubscriptions = viperSettings.watchSubscriptions
         viperSettingsModel.watchIntervalMinutes = viperSettings.watchIntervalMinutes
         viperSettingsModel.watchThreads = viperSettings.watchThreads
-        proxies.addAll(runBlocking { settingsController.getProxies() })
+        proxies.addAll(runBlocking { settingsController.getProxies() }.getOrNull().orEmpty())
         with(root) {
             form {
                 fieldset("Connection", "Forum endpoint and request pacing") {

@@ -30,6 +30,10 @@ import me.vripper.gui.components.cells.PostPickerActionsCell
 import me.vripper.gui.components.cells.PostPickerImagesCell
 import me.vripper.gui.components.cells.PostPickerPostCell
 import me.vripper.gui.components.cells.PostPickerTextCell
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.onFailure
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.controller.ThreadController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.*
@@ -636,7 +640,7 @@ internal class ThreadPostPicker(
         }
     }
 
-    private fun applyLoadResult(result: Result<List<ThreadSelectionModel>>) {
+    private fun applyLoadResult(result: EndpointResult<List<ThreadSelectionModel>>) {
         result.onSuccess { loaded ->
             val sorted = sortPostsForPicker(loaded)
             posts.setAll(sorted)
@@ -654,8 +658,8 @@ internal class ThreadPostPicker(
         }
     }
 
-    private fun buildErrorPlaceholder(error: Throwable?): Region {
-        val detail = error?.message?.takeIf { it.isNotBlank() }
+    private fun buildErrorPlaceholder(error: EndpointFailure?): Region {
+        val detail = error?.let { GuiErrorReporter.message(it) }?.takeIf { it.isNotBlank() }
         val box = VBox(9.0).apply {
             alignment = Pos.CENTER
             padding = Insets(24.0)

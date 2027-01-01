@@ -651,13 +651,7 @@ class PostInfoView : View() {
             val previews = if (initialPreviews.isNotEmpty()) {
                 initialPreviews
             } else {
-                try {
-                    postsController.findPreviews(id)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    emptyList()
-                }
+                postsController.findPreviews(id)
             }
             val url = previews.firstOrNull { it.isNotBlank() } ?: return@launch
             val bytes = try {

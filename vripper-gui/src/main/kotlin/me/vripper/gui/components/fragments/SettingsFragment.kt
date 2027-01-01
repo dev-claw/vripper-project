@@ -9,12 +9,14 @@ import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.layout.*
 import kotlinx.coroutines.*
-import me.vripper.exception.ValidationException
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointResult
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.components.tableSearchBox
 import me.vripper.gui.controller.SettingsController
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.fx.*
+import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.gui.utils.ImageCacheManager
 import me.vripper.gui.utils.Typography
 import me.vripper.gui.utils.WidgetSettings
@@ -390,25 +392,31 @@ class SettingsFragment : Fragment("Settings") {
     private fun saveChanges() {
         saveButton?.isDisable = true
         coroutineScope.launch {
-            try {
-                settingsController.saveNewSettings(
-                    downloadSettingsFragment.downloadSettingsModel,
-                    connectionSettingsFragment.connectionSettingsModel,
-                    viperSettingsFragment.viperSettingsModel,
-                    systemSettingsFragment.systemSettingsModel,
-                    automationSettingsFragment.automationSettingsModel,
-                    hostSettingsFragment.hostSettingsModels
-                )
-                completedSuccessfully = true
-                runLater {
-                    commitImageViewerSettings()
-                    commitPostWindowSettings()
-                    close()
+            when (val result = settingsController.saveNewSettings(
+                downloadSettingsFragment.downloadSettingsModel,
+                connectionSettingsFragment.connectionSettingsModel,
+                viperSettingsFragment.viperSettingsModel,
+                systemSettingsFragment.systemSettingsModel,
+                automationSettingsFragment.automationSettingsModel,
+                hostSettingsFragment.hostSettingsModels
+            )) {
+                is EndpointResult.Success -> {
+                    completedSuccessfully = true
+                    runLater {
+                        commitImageViewerSettings()
+                        commitPostWindowSettings()
+                        close()
+                    }
                 }
-            } catch (e: ValidationException) {
-                runLater {
+
+                is EndpointResult.Failure -> runLater {
                     updateDirtyState()
-                    alert(Alert.AlertType.ERROR, "Invalid settings", e.message)
+                    val title = if (result.error is EndpointFailure.Validation) {
+                        "Invalid settings"
+                    } else {
+                        "Unable to save settings"
+                    }
+                    alert(Alert.AlertType.ERROR, title, GuiErrorReporter.message(result.error))
                 }
             }
         }

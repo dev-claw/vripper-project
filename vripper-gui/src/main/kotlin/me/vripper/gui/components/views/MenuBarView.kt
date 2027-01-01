@@ -10,6 +10,7 @@ import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyCodeCombination
 import javafx.scene.input.KeyCombination
 import kotlinx.coroutines.*
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.VripperGuiApplication
 import me.vripper.gui.components.fragments.*
 import me.vripper.gui.controller.*
@@ -73,9 +74,10 @@ class MenuBarView : View() {
                             title = "Clean finished posts"
                         ) { deleteImages ->
                             coroutineScope.launch {
-                                val clearPosts = async { postController.clearPosts(deleteImages) }.await()
-                                runLater {
-                                    postsController.removePostsByIds(clearPosts)
+                                postController.clearPosts(deleteImages).onSuccess { clearPosts ->
+                                    runLater {
+                                        postsController.removePostsByIds(clearPosts)
+                                    }
                                 }
                             }
                         }

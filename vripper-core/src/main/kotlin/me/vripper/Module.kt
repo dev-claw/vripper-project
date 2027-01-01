@@ -99,13 +99,12 @@ val coreModule = module {
         WatcherService(get(), get(), get(), get())
     }
 
-    single<AppEndpointService> {
-        AppEndpointService(get(), get(), get(), get(), get(), get(), get(), get(), get())
+    single<IAppEndpointService>(named("localAppEndpointService")) {
+        EndpointGuardedService(
+            AppEndpointService(get(), get(), get(), get(), get(), get(), get(), get(), get()),
+            ServiceFailureMapper::map,
+        )
     }
-
-    single((named("localAppEndpointService"))) {
-        AppEndpointService(get(), get(), get(), get(), get(), get(), get(), get(), get())
-    } bind IAppEndpointService::class
 
     single<MetadataService> {
         MetadataService(get())

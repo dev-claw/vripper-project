@@ -1,50 +1,18 @@
 package me.vripper.gui.controller
 
-import me.vripper.gui.model.settings.*
-import me.vripper.gui.utils.AppEndpointManager
-import me.vripper.gui.utils.GuiErrorReporter
-import me.vripper.model.*
+import me.vripper.endpoint.EndpointResult
 import me.vripper.gui.fx.Controller
+import me.vripper.gui.model.settings.*
+import me.vripper.gui.utils.EndpointGateway
+import me.vripper.gui.utils.ErrorReporting
+import me.vripper.model.*
 
 class SettingsController : Controller() {
 
-    suspend fun findDownloadSettings(): DownloadSettings {
-        return GuiErrorReporter.call("settings.download") {
-            AppEndpointManager.currentAppEndpointService().getSettings().downloadSettings
-        }.getOrDefault(
-            DownloadSettings()
-        )
-    }
-
-    suspend fun findConnectionSettings(): ConnectionSettings {
-        return GuiErrorReporter.call("settings.connection") {
-            AppEndpointManager.currentAppEndpointService().getSettings().connectionSettings
-        }.getOrDefault(ConnectionSettings())
-    }
-
-    suspend fun findViperGirlsSettings(): ViperSettings {
-        return GuiErrorReporter.call("settings.viper") {
-            AppEndpointManager.currentAppEndpointService().getSettings().viperSettings
-        }.getOrDefault(ViperSettings())
-    }
-
-    suspend fun findSystemSettings(): SystemSettings {
-        return GuiErrorReporter.call("settings.system") {
-            AppEndpointManager.currentAppEndpointService().getSettings().systemSettings
-        }.getOrDefault(SystemSettings())
-    }
-
-    suspend fun findAutomationSettings(): AutomationSettings {
-        return GuiErrorReporter.call("settings.automation") {
-            AppEndpointManager.currentAppEndpointService().getSettings().automationSettings
-        }.getOrDefault(AutomationSettings())
-    }
-
-    suspend fun findHostSettings(): Map<HostName, Map<HostSettingKey, String>> {
-        return GuiErrorReporter.call("settings.host") {
-            AppEndpointManager.currentAppEndpointService().getSettings().hostSettings
-        }.getOrDefault(emptyMap())
-    }
+    suspend fun getSettings(): EndpointResult<Settings> =
+        EndpointGateway.call("settings.load", ErrorReporting.NONE) {
+            getSettings()
+        }
 
     suspend fun saveNewSettings(
         downloadSettingsModel: DownloadSettingsModel,
@@ -53,9 +21,9 @@ class SettingsController : Controller() {
         systemSettingsModel: SystemSettingsModel,
         automationSettingsModel: AutomationSettingsModel,
         hostSettingsModel: List<HostSettingsModel>,
-    ) {
-        GuiErrorReporter.call("settings.save") {
-            AppEndpointManager.currentAppEndpointService().saveSettings(
+    ): EndpointResult<Unit> =
+        EndpointGateway.call("settings.save", ErrorReporting.NONE) {
+            saveSettings(
                 Settings(
                     downloadSettings = DownloadSettings(
                         downloadSettingsModel.downloadPath,
@@ -128,11 +96,9 @@ class SettingsController : Controller() {
                 )
             )
         }
-    }
 
-    suspend fun getProxies(): List<String> {
-        return GuiErrorReporter.call("settings.proxies") {
-            AppEndpointManager.currentAppEndpointService().getProxies()
-        }.getOrDefault(emptyList())
-    }
+    suspend fun getProxies(): EndpointResult<List<String>> =
+        EndpointGateway.call("settings.proxies", ErrorReporting.GLOBAL) {
+            getProxies()
+        }
 }

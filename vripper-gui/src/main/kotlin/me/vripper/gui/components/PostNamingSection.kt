@@ -10,6 +10,8 @@ import javafx.scene.input.KeyEvent
 import javafx.scene.layout.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import me.vripper.endpoint.onFailure
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.controller.PostController
 import me.vripper.gui.fx.addClass
 import me.vripper.gui.fx.runLater

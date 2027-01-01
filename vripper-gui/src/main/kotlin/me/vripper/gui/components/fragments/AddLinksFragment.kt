@@ -14,6 +14,8 @@ import me.vripper.gui.components.StatusPillSpec
 import me.vripper.gui.components.StatusPillTone
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.PostController
+import me.vripper.endpoint.failureOrNull
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.controller.SettingsController
 import me.vripper.gui.fx.*
 import me.vripper.gui.utils.AppThemeManager
@@ -124,7 +126,7 @@ class AddLinksFragment : Fragment("Add links") {
         renderPreview()
         runLater { input.requestFocus() }
         coroutineScope.launch {
-            val loaded = settingsController.getProxies()
+            val loaded = settingsController.getProxies().getOrNull().orEmpty()
             if (loaded.isNotEmpty()) {
                 runLater {
                     if (isDocked) {
@@ -317,7 +319,7 @@ class AddLinksFragment : Fragment("Add links") {
                     close()
                 } else {
                     setScanning(false)
-                    val error = result.exceptionOrNull()
+                    val error = result.failureOrNull()
                     showError("Couldn’t start the scan: ${error?.let { GuiErrorReporter.message(it) } ?: "unknown error"}")
                 }
             }

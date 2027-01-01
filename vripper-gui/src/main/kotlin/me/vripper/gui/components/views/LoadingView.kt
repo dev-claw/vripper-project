@@ -18,6 +18,9 @@ import javafx.scene.layout.*
 import javafx.util.Duration
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filterIsInstance
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.failureOrNull
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.VripperGuiApplication
 import me.vripper.gui.components.StatusPill
 import me.vripper.gui.components.StatusPillSpec
@@ -347,54 +350,48 @@ class LoadingView : View("VRipper") {
         val target = "$host:$port"
 
         postState(runId, stoppingState(localSession, target))
-        val stopped = GuiErrorReporter.call("startup.stop") { AppManager.stop() }
-        if (stopped.isFailure) {
-            val detail = stopped.exceptionOrNull()
-                ?.let { "Unable to stop the previous session: ${GuiErrorReporter.message(it)}" }
-                ?: "Unable to stop the previous session"
+        val stopped = EndpointGateway.attempt("startup.stop", ErrorReporting.NONE) { AppManager.stop() }
+        if (stopped is EndpointResult.Failure) {
+            val detail = "Unable to stop the previous session: ${GuiErrorReporter.message(stopped.error)}"
             postState(runId, stopFailureState(detail, localSession, target))
             return
         }
-        GuiErrorReporter.call("startup.disconnect") { grpcEndpointService.disconnect() }
+        EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
 
         if (localSession) {
             postState(runId, localStartingState())
-            val started = GuiErrorReporter.call("startup.start") { AppManager.start() }
-            if (started.isFailure) {
-                val detail = started.exceptionOrNull()
-                    ?.let { "Unable to start the local session: ${GuiErrorReporter.message(it)}" }
-                    ?: "Unable to start the local session"
+            val started = EndpointGateway.attempt("startup.start", ErrorReporting.NONE) { AppManager.start() }
+            if (started is EndpointResult.Failure) {
+                val detail = "Unable to start the local session: ${GuiErrorReporter.message(started.error)}"
                 postState(runId, localStartFailureState(detail))
                 return
             }
             postState(runId, openingWorkspaceState())
         } else {
             postState(runId, remoteConnectingState(target))
-            val connection = GuiErrorReporter.call("startup.connect") {
+            val connection = EndpointGateway.attempt("startup.connect", ErrorReporting.NONE) {
                 grpcEndpointService.connect(host, port, passcode)
             }
-            if (connection.isFailure) {
-                val detail = connection.exceptionOrNull()
-                    ?.let { ": ${GuiErrorReporter.message(it)}" }
-                    .orEmpty()
+            if (connection is EndpointResult.Failure) {
+                val detail = ": ${GuiErrorReporter.message(connection.error)}"
                 postState(runId, remoteConnectFailureState("Unable to connect to $host:$port$detail", target))
                 return
             }
 
             postState(runId, checkingVersionState(target))
-            val version = GuiErrorReporter.call("startup.version") {
+            val version = EndpointGateway.attempt("startup.version", ErrorReporting.NONE) {
                 grpcEndpointService.versionCheck()
             }
             val check = version.getOrNull()
             if (check == null) {
-                val detail = version.exceptionOrNull()
+                val detail = version.failureOrNull()
                     ?.let { ": ${GuiErrorReporter.message(it)}" }
                     .orEmpty()
-                GuiErrorReporter.call("startup.disconnect") { grpcEndpointService.disconnect() }
+                EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
                 postState(runId, versionCheckFailureState("Unable to connect to $host:$port$detail", target))
                 return
             } else if (!check) {
-                GuiErrorReporter.call("startup.disconnect") { grpcEndpointService.disconnect() }
+                EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
                 postState(runId, versionMismatchState(target))
                 return
             }

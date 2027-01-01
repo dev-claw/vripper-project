@@ -12,7 +12,6 @@ import me.vripper.web.restendpoints.domain.PostActionRequest
 import me.vripper.web.restendpoints.domain.RenameRequest
 import me.vripper.web.restendpoints.domain.ScanRequest
 import me.vripper.web.restendpoints.exceptions.BadRequestException
-import me.vripper.web.restendpoints.exceptions.ServerErrorException
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
@@ -85,17 +84,7 @@ class PostRestEndpoint : KoinComponent {
     @GetMapping("/grab/{threadId}")
     @ResponseStatus(value = HttpStatus.OK)
     fun grab(@PathVariable("threadId") threadId: Long): List<PostSelection> {
-        return try {
-            runBlocking { appEndpointService.grab(threadId) }
-        } catch (e: Exception) {
-            throw ServerErrorException(
-                String.format(
-                    "Failed to get links for threadId = %s, %s",
-                    threadId,
-                    e.message
-                )
-            )
-        }
+        return runBlocking { appEndpointService.grab(threadId) }
     }
 
     @PostMapping("/grab/remove")

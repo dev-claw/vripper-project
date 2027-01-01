@@ -9,8 +9,11 @@ import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.input.MouseButton
+import javafx.scene.layout.Region
+import javafx.scene.layout.VBox
 import javafx.util.Callback
 import kotlinx.coroutines.*
+import me.vripper.endpoint.EndpointResult
 import me.vripper.entities.Status
 import me.vripper.gui.components.cells.PreviewTableCell
 import me.vripper.gui.components.cells.ProgressTableCell
@@ -19,6 +22,7 @@ import me.vripper.gui.components.fragments.PostWorkspaceFragment
 import me.vripper.gui.controller.ImageController
 import me.vripper.gui.fx.*
 import me.vripper.gui.model.ImageModel
+import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.gui.utils.Preview
 import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.Typography
@@ -156,7 +160,18 @@ class ImagesTableView : View("Photos") {
     private fun openViewer(item: ImageModel) {
         preview.cleanup()
         coroutineScope.launch {
-            val imageSources = imageController.getImageSources(item)
+            val result = imageController.getImageSources(item)
+            if (result is EndpointResult.Failure) {
+                runLater {
+                    alert(
+                        Alert.AlertType.ERROR,
+                        "Unable to open photo",
+                        GuiErrorReporter.message(result.error),
+                    )
+                }
+                return@launch
+            }
+            val imageSources = (result as EndpointResult.Success).value
             if (imageSources.none { it.key.id == item.id }) {
                 return@launch
             }
@@ -175,6 +190,19 @@ class ImagesTableView : View("Photos") {
         }
     }
 
+    private fun photosPlaceholder(text: String = "No content in table", retry: (() -> Unit)? = null): Region =
+        VBox(8.0).apply {
+            alignment = Pos.CENTER
+            val label = Label(text).apply {
+                styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
+                isWrapText = true
+            }
+            children.add(label)
+            if (retry != null) {
+                children.add(Button("Retry").apply { action { retry() } })
+            }
+        }
+
     fun setPostId(id: Long?) {
         val token = ++selectionToken
         jobs.forEach { it.cancel() }
@@ -188,13 +216,22 @@ class ImagesTableView : View("Photos") {
             return
         }
         loadJob = coroutineScope.launch {
-            val list = imageController.findImages(id)
+            val result = imageController.findImages(id)
             runLater {
                 if (token != selectionToken) return@runLater
-                items.addAll(list)
-                tableView.sort()
-                tableView.placeholder = Label("No content in table").apply {
-                    styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
+                when (result) {
+                    is EndpointResult.Success -> {
+                        items.addAll(result.value)
+                        tableView.sort()
+                        tableView.placeholder = photosPlaceholder()
+                    }
+
+                    is EndpointResult.Failure -> {
+                        items.clear()
+                        tableView.placeholder = photosPlaceholder(
+                            "Unable to load photos: ${GuiErrorReporter.message(result.error)}",
+                        ) { setPostId(id) }
+                    }
                 }
             }
         }

@@ -4,10 +4,16 @@ import io.grpc.Status
 import io.grpc.StatusException
 import io.grpc.StatusRuntimeException
 import kotlinx.coroutines.CancellationException
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointGrpc
 import me.vripper.gui.event.ErrorKind
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.utilities.LoggerDelegate
 
+/**
+ * Presents canonical [EndpointFailure]s to the GUI. This object no longer classifies
+ * raw transport exceptions; [EndpointGateway] and [ChannelFlowBuilder] normalise them.
+ */
 object GuiErrorReporter {
 
     private val log by LoggerDelegate()
@@ -20,17 +26,30 @@ object GuiErrorReporter {
         throwable: Throwable,
         streamFailure: Boolean = false,
     ) {
-        if (AppEndpointManager.currentAppState() == GuiEventBus.ChangingSession && isExpectedShutdown(throwable)) {
+        if (isExpectedShutdown(throwable)) {
             log.debug("Ignoring expected gRPC shutdown error during session change: $source")
             return
         }
-        val message = describe(throwable)
-        val kind = classify(throwable)
-        log.error("Endpoint error [$source]: $message", throwable)
+        reportFailure(source, EndpointGrpc.fromThrowable(throwable), streamFailure, throwable)
+    }
+
+    fun reportFailure(
+        source: String,
+        failure: EndpointFailure,
+        streamFailure: Boolean = false,
+        cause: Throwable? = null,
+    ) {
+        val message = message(failure)
+        val kind = classify(failure)
+        log.error("Endpoint error [$source]: $message", cause)
         GuiEventBus.tryPublishEvent(GuiEventBus.RemoteError(source, message, kind))
-        if (isConnectionFailure(throwable, streamFailure)) {
+        if (isConnectionFailure(failure, streamFailure)) {
             publishConnectionFailure(source, message)
         }
+    }
+
+    internal fun logSuppressed(source: String, failure: EndpointFailure, cause: Throwable?) {
+        log.debug("Endpoint error (handled locally) [$source]: ${message(failure)}", cause)
     }
 
     @Synchronized
@@ -60,18 +79,30 @@ object GuiErrorReporter {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
+            val failure = EndpointGrpc.fromThrowable(t)
             if (reportErrors) {
-                report(source, t)
+                if (!isExpectedShutdown(t)) {
+                    reportFailure(source, failure, cause = t)
+                }
             } else {
-                log.debug("Endpoint error [$source]: ${describe(t)}", t)
+                logSuppressed(source, failure, t)
             }
             Result.failure(t)
         }
     }
 
-    fun message(throwable: Throwable): String = describe(throwable)
+    fun message(failure: EndpointFailure): String = when (failure) {
+        is EndpointFailure.Internal -> failure.correlationId
+            ?.let { "${failure.message} (ref: $it)" }
+            ?: failure.message
 
-    private fun isExpectedShutdown(throwable: Throwable): Boolean {
+        else -> failure.message
+    }
+
+    fun message(throwable: Throwable): String = message(EndpointGrpc.fromThrowable(throwable))
+
+    internal fun isExpectedShutdown(throwable: Throwable): Boolean {
+        if (AppEndpointManager.currentAppState() != GuiEventBus.ChangingSession) return false
         return generateSequence(throwable) { it.cause }.any { cause ->
             val status = when (cause) {
                 is StatusRuntimeException -> cause.status
@@ -82,59 +113,24 @@ object GuiErrorReporter {
         }
     }
 
-    private fun describe(throwable: Throwable): String {
-        val statusDescription = when (throwable) {
-            is StatusRuntimeException -> throwable.status.let { status ->
-                status.description?.takeIf { it.isNotBlank() }?.let { "${status.code.name}: $it" }
-                    ?: status.code.name
-            }
-
-            is StatusException -> throwable.status.let { status ->
-                status.description?.takeIf { it.isNotBlank() }?.let { "${status.code.name}: $it" }
-                    ?: status.code.name
-            }
-
-            else -> null
-        }
-        return statusDescription
-            ?.takeIf { it.isNotBlank() }
-            ?: throwable.message?.takeIf { it.isNotBlank() }
-            ?: throwable::class.simpleName
-            ?: "Unknown error"
-    }
-
     internal fun isConnectionFailure(throwable: Throwable, streamFailure: Boolean): Boolean =
         streamFailure && classify(throwable) == ErrorKind.TRANSPORT
 
-    internal fun classify(throwable: Throwable): ErrorKind {
-        val status = generateSequence(throwable) { it.cause }
-            .mapNotNull { cause ->
-                when (cause) {
-                    is StatusException -> cause.status
-                    is StatusRuntimeException -> cause.status
-                    else -> null
-                }
-            }
-            .firstOrNull()
-        return when (status?.code) {
-            Status.Code.UNAVAILABLE,
-            Status.Code.DEADLINE_EXCEEDED -> ErrorKind.TRANSPORT
+    internal fun isConnectionFailure(failure: EndpointFailure, streamFailure: Boolean): Boolean =
+        streamFailure && classify(failure) == ErrorKind.TRANSPORT
 
-            Status.Code.NOT_FOUND,
-            Status.Code.ALREADY_EXISTS,
-            Status.Code.INVALID_ARGUMENT,
-            Status.Code.FAILED_PRECONDITION,
-            Status.Code.OUT_OF_RANGE,
-            Status.Code.PERMISSION_DENIED,
-            Status.Code.UNAUTHENTICATED,
-            Status.Code.UNIMPLEMENTED -> ErrorKind.DOMAIN
+    internal fun classify(throwable: Throwable): ErrorKind =
+        classify(EndpointGrpc.fromThrowable(throwable))
 
-            else -> {
-                val domainCause = generateSequence(throwable) { it.cause }.any { cause ->
-                    cause is NoSuchElementException || cause is IllegalArgumentException
-                }
-                if (domainCause) ErrorKind.DOMAIN else ErrorKind.UNEXPECTED
-            }
-        }
+    internal fun classify(failure: EndpointFailure): ErrorKind = when (failure) {
+        is EndpointFailure.Unavailable -> ErrorKind.TRANSPORT
+        is EndpointFailure.Validation,
+        is EndpointFailure.NotFound,
+        is EndpointFailure.Conflict,
+        is EndpointFailure.Precondition,
+        is EndpointFailure.PermissionDenied,
+        is EndpointFailure.Unsupported -> ErrorKind.DOMAIN
+
+        is EndpointFailure.Internal -> ErrorKind.UNEXPECTED
     }
 }

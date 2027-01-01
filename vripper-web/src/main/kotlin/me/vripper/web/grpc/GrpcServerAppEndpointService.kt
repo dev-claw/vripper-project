@@ -3,6 +3,8 @@ package me.vripper.web.grpc
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import me.vripper.endpoint.EndpointException
+import me.vripper.endpoint.EndpointFailure
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostActionEntity
 import me.vripper.entities.SubscriptionEntity
@@ -31,7 +33,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     private val appEndpointService: IAppEndpointService by inject(named("localAppEndpointService"))
 
     override suspend fun scanLinks(request: EndpointServiceOuterClass.Links): EndpointServiceOuterClass.EmptyResponse {
-        appEndpointService.scanLinks(request.links, ScanOrigin.valueOf(request.origin))
+        appEndpointService.scanLinks(request.links, decodeEnum<ScanOrigin>(request.origin, "origin"))
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
     }
 
@@ -153,7 +155,13 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
 
     override suspend fun findPostAction(request: EndpointServiceOuterClass.Id): EndpointServiceOuterClass.PostAction {
         val action = appEndpointService.findPostAction(request.id)
-            ?: return EndpointServiceOuterClass.PostAction.getDefaultInstance()
+            ?: throw EndpointException(
+                EndpointFailure.NotFound(
+                    "Post action for post id = ${request.id} does not exist",
+                    resource = "post_action",
+                    id = request.id.toString(),
+                )
+            )
         return mapper(action)
     }
 
@@ -269,9 +277,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     maxGlobalConcurrent = request.connectionSettings.maxGlobalConcurrent,
                     timeout = request.connectionSettings.timeout,
                     maxAttempts = request.connectionSettings.maxAttempts,
-                    proxyType = runCatching {
-                        ProxyType.valueOf(request.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
-                    }.getOrDefault(ProxyType.NONE),
+                    proxyType = decodeEnum(request.connectionSettings.proxyType, "proxyType", ProxyType.NONE),
                     proxyHost = request.connectionSettings.proxyHost,
                     proxyPort = request.connectionSettings.proxyPort,
                 ), downloadSettings = DownloadSettings(
@@ -301,30 +307,25 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     enableClipboardMonitoring = request.systemSettings.enableClipboardMonitoring,
                     clipboardPollingRate = request.systemSettings.clipboardPollingRate,
                     maxEventLog = request.systemSettings.maxEventLog,
-                    logLevel = runCatching {
-                        LogLevel.valueOf(request.systemSettings.logLevel)
-                    }.getOrDefault(LogLevel.INFO),
+                    logLevel = decodeEnum(request.systemSettings.logLevel, "logLevel", LogLevel.INFO),
                 ), automationSettings = AutomationSettings(
                     enabled = request.automationSettings.enabled,
-                    mode = AutomationMode.valueOf(request.automationSettings.mode.ifBlank { AutomationMode.REVIEW.name }),
+                    mode = decodeEnum(request.automationSettings.mode, "mode", AutomationMode.REVIEW),
                     compress = request.automationSettings.compress,
-                    action = runCatching {
-                        TriggerAction.valueOf(request.automationSettings.action.ifBlank { TriggerAction.NONE.name })
-                    }.getOrDefault(TriggerAction.NONE),
+                    action = decodeEnum(request.automationSettings.action, "action", TriggerAction.NONE),
                     moveDestination = request.automationSettings.moveDestination,
                     moveOverride = request.automationSettings.moveOverride,
                     webhookUrl = request.automationSettings.webhookUrl,
-                    webhookMethod = WebhookMethod.valueOf(request.automationSettings.webhookMethod.ifBlank { WebhookMethod.POST.name }),
+                    webhookMethod = decodeEnum(request.automationSettings.webhookMethod, "webhookMethod", WebhookMethod.POST),
                     webhookPayload = request.automationSettings.webhookPayload,
                     scriptPath = request.automationSettings.scriptPath,
                     scriptArguments = request.automationSettings.scriptArguments,
                     requiredCustomFields = request.automationSettings.requiredCustomFieldsList,
                 ), hostSettings = request.hostSettingsMap.entries.associate { hostSettings ->
-                    HostName.valueOf(hostSettings.key) to hostSettings.value.settingsMap.entries.associate {
-                        HostSettingKey.valueOf(
-                            it.key
-                        ) to it.value
-                    }
+                    decodeEnum<HostName>(hostSettings.key, "hostSettings.host") to
+                        hostSettings.value.settingsMap.entries.associate {
+                            decodeEnum<HostSettingKey>(it.key, "hostSettings.key") to it.value
+                        }
                 })
         )
         return EndpointServiceOuterClass.EmptyResponse.getDefaultInstance()
@@ -355,6 +356,22 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
         }
     }
 
+
+    private inline fun <reified T : Enum<T>> decodeEnum(raw: String, label: String, default: T? = null): T {
+        val value = raw.ifBlank {
+            default?.name ?: throw EndpointException(
+                EndpointFailure.Validation("Missing $label", field = label)
+            )
+        }
+        return try {
+            enumValueOf<T>(value)
+        } catch (e: IllegalArgumentException) {
+            throw EndpointException(
+                EndpointFailure.Validation("Invalid $label: '$raw'", field = label),
+                e,
+            )
+        }
+    }
 
     private fun mapper(info: ServerInfo): EndpointServiceOuterClass.ServerInfoResponse {
         return with(EndpointServiceOuterClass.ServerInfoResponse.newBuilder()) {

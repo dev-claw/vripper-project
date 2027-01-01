@@ -12,12 +12,19 @@ import me.vripper.gui.components.fragments.ImageSource
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.Controller
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointGrpc
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.map
+import me.vripper.endpoint.onSuccess
+import me.vripper.gui.utils.AppEndpointManager
+import me.vripper.gui.utils.GuiErrorReporter
+import me.vripper.gui.utils.EndpointGateway
+import me.vripper.gui.utils.ErrorReporting
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.sessionUpdates
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.DownloadRequest
 import me.vripper.model.Post
 import me.vripper.model.QueueRanks
@@ -77,100 +84,95 @@ class PostController : Controller() {
         }
     }
 
-    suspend fun scan(postLinks: String): Result<Unit> {
-        return GuiErrorReporter.call("posts.scan") {
-            currentAppEndpointService().scanLinks(
-                postLinks,
-                IPostCommandEndpoint.ScanOrigin.PASTED
-            )
+    suspend fun scan(postLinks: String): EndpointResult<Unit> {
+        return EndpointGateway.call("posts.scan", ErrorReporting.NONE) {
+            scanLinks(postLinks, IPostCommandEndpoint.ScanOrigin.PASTED)
         }
     }
 
     suspend fun start(postEntityIdList: List<Long>) {
-        GuiErrorReporter.call("posts.start") { currentAppEndpointService().restartAll(postEntityIdList) }
+        EndpointGateway.command("posts.start") { restartAll(postEntityIdList) }
     }
 
     suspend fun startAll() {
-        GuiErrorReporter.call("posts.startAll") { currentAppEndpointService().restartAll() }
+        EndpointGateway.command("posts.startAll") { restartAll() }
     }
 
     suspend fun delete(postEntityIdList: List<Long>, deleteImages: Boolean = false) {
-        GuiErrorReporter.call("posts.delete") {
-            currentAppEndpointService().remove(postEntityIdList, deleteImages)
-        }
+        EndpointGateway.command("posts.delete") { remove(postEntityIdList, deleteImages) }
     }
 
     suspend fun stop(postEntityIdList: List<Long>) {
-        GuiErrorReporter.call("posts.stop") { currentAppEndpointService().stopAll(postEntityIdList) }
+        EndpointGateway.command("posts.stop") { stopAll(postEntityIdList) }
     }
 
-    suspend fun clearPosts(deleteImages: Boolean = false): List<Long> {
-        return GuiErrorReporter.call("posts.clearCompleted") {
-            currentAppEndpointService().clearCompleted(deleteImages)
-        }.getOrDefault(emptyList())
+    suspend fun clearPosts(deleteImages: Boolean = false): EndpointResult<List<Long>> {
+        return EndpointGateway.call("posts.clearCompleted") {
+            clearCompleted(deleteImages)
+        }
     }
 
     suspend fun stopAll() {
-        GuiErrorReporter.call("posts.stopAll") { currentAppEndpointService().stopAll() }
+        EndpointGateway.command("posts.stopAll") { stopAll() }
     }
 
     suspend fun find(postEntityId: Long): PostModel? {
-        return try {
-            mapper(currentAppEndpointService().findPost(postEntityId))
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            if (!isMissingPostError(t)) {
-                GuiErrorReporter.report("posts.find", t)
+        val result = EndpointGateway.call("posts.find", ErrorReporting.NONE) {
+            findPost(postEntityId)
+        }
+        return when (result) {
+            is EndpointResult.Success -> mapper(result.value)
+            is EndpointResult.Failure -> {
+                if (result.error !is EndpointFailure.NotFound) {
+                    GuiErrorReporter.reportFailure("posts.find", result.error)
+                }
+                null
             }
-            null
         }
     }
 
-    suspend fun findPreviews(postEntityId: Long): List<String> {
-        return GuiErrorReporter.call("posts.previews") {
-            currentAppEndpointService().findPreviewsByPostEntityId(postEntityId)
-        }.getOrDefault(emptyList())
-    }
-
-    suspend fun getQueueState(): QueueState {
-        return GuiErrorReporter.call("queue.state") {
-            currentAppEndpointService().getQueueState()
-        }.onSuccess { _queueRanks.value = it.ranks }.getOrDefault(QueueState())
-    }
-
-    suspend fun rename(postEntityId: Long, value: String): Result<Unit> {
-        return GuiErrorReporter.call("posts.rename", reportErrors = false) {
-            currentAppEndpointService().rename(postEntityId, value)
+    suspend fun findPreviews(postEntityId: Long): EndpointResult<List<String>> {
+        return EndpointGateway.call("posts.previews", ErrorReporting.NONE) {
+            findPreviewsByPostEntityId(postEntityId)
         }
     }
 
-    suspend fun renameToFirst(postEntityIds: List<Long>): Result<Unit> {
-        return GuiErrorReporter.call("posts.renameToFirst", reportErrors = false) {
-            currentAppEndpointService().renameToFirst(postEntityIds)
+    suspend fun getQueueState(): EndpointResult<QueueState> {
+        return EndpointGateway.call("queue.state", ErrorReporting.NONE) {
+            getQueueState()
+        }.onSuccess { _queueRanks.value = it.ranks }
+    }
+
+    suspend fun rename(postEntityId: Long, value: String): EndpointResult<Unit> {
+        return EndpointGateway.call("posts.rename", ErrorReporting.NONE) {
+            rename(postEntityId, value)
+        }
+    }
+
+    suspend fun renameToFirst(postEntityIds: List<Long>): EndpointResult<Unit> {
+        return EndpointGateway.call("posts.renameToFirst", ErrorReporting.NONE) {
+            renameToFirst(postEntityIds)
         }
     }
 
     suspend fun runAction(postEntityId: Long) {
-        GuiErrorReporter.call("posts.action.run") { currentAppEndpointService().runPostAction(postEntityId) }
+        EndpointGateway.command("posts.action.run") { runPostAction(postEntityId) }
     }
 
     suspend fun retryAction(postEntityId: Long) {
-        GuiErrorReporter.call("posts.action.retry") { currentAppEndpointService().retryPostAction(postEntityId) }
+        EndpointGateway.command("posts.action.retry") { retryPostAction(postEntityId) }
     }
 
     suspend fun skipAction(postEntityId: Long) {
-        GuiErrorReporter.call("posts.action.skip") { currentAppEndpointService().skipPostAction(postEntityId) }
+        EndpointGateway.command("posts.action.skip") { skipPostAction(postEntityId) }
     }
 
     suspend fun updateCustomFields(postEntityId: Long, customFields: List<CustomField>) {
-        GuiErrorReporter.call("posts.customFields") {
-            currentAppEndpointService().updateCustomFields(postEntityId, customFields)
-        }
+        EndpointGateway.command("posts.customFields") { updateCustomFields(postEntityId, customFields) }
     }
 
     suspend fun moveTo(postEntityId: Long, position: MovePosition) {
-        GuiErrorReporter.call("posts.move") { currentAppEndpointService().move(postEntityId, position) }
+        EndpointGateway.command("posts.move") { move(postEntityId, position) }
     }
 
     fun toModel(post: Post): PostModel = mapper(post)
@@ -213,27 +215,24 @@ class PostController : Controller() {
         return if (done == 0 && total == 0) 0.0 else (done.toDouble() / total)
     }
 
-    suspend fun getImageSources(item: PostModel): List<ImageSource> {
-        val imageEntities = GuiErrorReporter.call("images.findAll") {
-            currentAppEndpointService().findImagesByPostEntityId(item.id)
-        }.getOrDefault(emptyList())
-        return imageEntities.map { imageEntity ->
-            BytesImageSource(
-                imageEntity.id,
-                imageEntity.filename,
-                imageEntity.thumbUrl,
-                imageEntity.postEntityId,
-                imageEntity.status == Status.FINISHED
-            ) {
-                currentAppEndpointService().downloadImage(DownloadRequest(imageEntity.id))
+    suspend fun getImageSources(item: PostModel): EndpointResult<List<ImageSource>> {
+        return EndpointGateway.call("images.findAll", ErrorReporting.NONE) {
+            findImagesByPostEntityId(item.id)
+        }.map { imageEntities ->
+            imageEntities.map { imageEntity ->
+                BytesImageSource(
+                    imageEntity.id,
+                    imageEntity.filename,
+                    imageEntity.thumbUrl,
+                    imageEntity.postEntityId,
+                    imageEntity.status == Status.FINISHED
+                ) {
+                    AppEndpointManager.currentAppEndpointService().downloadImage(DownloadRequest(imageEntity.id))
+                }
             }
         }
     }
 }
 
 internal fun isMissingPostError(throwable: Throwable): Boolean =
-    generateSequence(throwable) { it.cause }.any { cause ->
-        cause is NoSuchElementException ||
-            (cause is io.grpc.StatusException && cause.status.code == io.grpc.Status.Code.NOT_FOUND) ||
-            (cause is io.grpc.StatusRuntimeException && cause.status.code == io.grpc.Status.Code.NOT_FOUND)
-    }
+    EndpointGrpc.fromThrowable(throwable) is EndpointFailure.NotFound

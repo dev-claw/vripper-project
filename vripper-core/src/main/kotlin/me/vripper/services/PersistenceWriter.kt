@@ -1,5 +1,6 @@
 package me.vripper.services
 
+import me.vripper.exception.NotFoundException
 import me.vripper.data.repositories.ImageRepository
 import me.vripper.data.repositories.MetadataRepository
 import me.vripper.data.repositories.PostActionRepository
@@ -760,7 +761,7 @@ internal class PersistenceWriter(
     fun finishPost(id: Long, resolve: (PostEntity, Int) -> PostEntity): PostEntity = call {
         val post = dirtyPosts[id]?.copy()
             ?: DatabaseManager.readTransaction { postRepository.findById(id) }
-            ?: throw NoSuchElementException("Post with id = $id does not exist")
+            ?: throw NotFoundException("Post with id = $id does not exist", resource = "post", id = id.toString())
         val errorCount = countErrorsForPost(id)
         val resolved = resolve(post, errorCount)
         val images = dirtyImages.values.filter { it.postEntityId == id }.map { it.copy() }

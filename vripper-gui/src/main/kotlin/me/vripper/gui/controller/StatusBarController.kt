@@ -1,26 +1,24 @@
 package me.vripper.gui.controller
 
+import me.vripper.endpoint.EndpointResult
 import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.gui.utils.EndpointGateway
+import me.vripper.gui.utils.ErrorReporting
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.gui.fx.Controller
 
 class StatusBarController : Controller() {
-    suspend fun loggedInUser(): String {
-        return GuiErrorReporter.call("status.user") { currentAppEndpointService().loggedInUser() }
-            .getOrDefault("")
-    }
+    suspend fun loggedInUser(): EndpointResult<String> =
+        EndpointGateway.call("status.user", ErrorReporting.NONE) { loggedInUser() }
 
     fun connectionState(): String {
         return runCatching { currentAppEndpointService().connectionState() }.getOrElse { "" }
     }
 
-    suspend fun getVersion(): String {
-        return GuiErrorReporter.call("status.version") { currentAppEndpointService().getVersion() }
-            .getOrDefault("")
-    }
+    suspend fun getVersion(): EndpointResult<String> =
+        EndpointGateway.call("status.version", ErrorReporting.NONE) { getVersion() }
 
     val vgUserUpdate = ChannelFlowBuilder.build(
         localAppEndpointService::onVGUserUpdate,

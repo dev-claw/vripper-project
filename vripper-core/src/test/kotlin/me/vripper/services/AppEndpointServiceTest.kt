@@ -121,6 +121,27 @@ class AppEndpointServiceTest {
     }
 
     @Test
+    fun `missing post queries and rename validation use typed endpoint failures`() = runBlocking {
+        val missingPost = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.findPost(404) }
+        }
+        val notFound = missingPost.failure as me.vripper.endpoint.EndpointFailure.NotFound
+        assertEquals("post", notFound.resource)
+        assertEquals("404", notFound.id)
+
+        val blankName = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.rename(1, "   ") }
+        }
+        val validation = blankName.failure as me.vripper.endpoint.EndpointFailure.Validation
+        assertEquals("name", validation.field)
+
+        val missingRename = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.rename(404, "valid") }
+        }
+        assertTrue(missingRename.failure is me.vripper.endpoint.EndpointFailure.NotFound)
+    }
+
+    @Test
     fun `post action commands delegate to the service`() = runBlocking {
         val post = app.base.savePost(vgPostId = 6, status = Status.FINISHED)
         app.endpoint.updateCustomFields(post.id, listOf(CustomField("cf", "value")))
@@ -359,9 +380,10 @@ class AppEndpointServiceTest {
         val invalid = Settings(
             downloadSettings = me.vripper.model.DownloadSettings(downloadPath = "/definitely/missing/path")
         )
-        assertThrows(me.vripper.exception.ValidationException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.saveSettings(invalid) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Validation)
         Unit
     }
 
@@ -518,26 +540,29 @@ class AppEndpointServiceTest {
     @Test
     fun `grab surfaces parser errors and empty results`() = runBlocking {
         startFeed(EMPTY_THREAD_XML)
-        val error = assertThrows(me.vripper.exception.PostParseException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.grab(77) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Precondition)
         assertTrue(error.message!!.contains("77"))
     }
 
     @Test
     fun `grab throws when result has error element`() = runBlocking {
         startFeed(ERROR_XML)
-        val error = assertThrows(me.vripper.exception.PostParseException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.grab(88) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Precondition)
         assertTrue(error.message!!.contains("rate limited"))
     }
 
     @Test
     fun `downloadImage reports missing and empty files and streams chunks`() = runBlocking {
-        val missingError = assertThrows(NoSuchElementException::class.java) {
+        val missingError = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.downloadImage(DownloadRequest(999)).toList() }
         }
+        assertTrue(missingError.failure is me.vripper.endpoint.EndpointFailure.NotFound)
         assertTrue(missingError.message!!.contains("999"))
 
         val post = app.base.savePost(vgPostId = 50, folderName = "folder")

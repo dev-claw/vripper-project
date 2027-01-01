@@ -7,6 +7,7 @@ import javafx.collections.FXCollections
 import javafx.collections.ObservableList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filter
+import me.vripper.endpoint.EndpointResult
 import me.vripper.entities.Status
 import me.vripper.gui.controller.ImageController
 import me.vripper.gui.controller.PostController
@@ -69,7 +70,9 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            val list = runCatching { imageController.findImages(postEntityId) }.getOrDefault(emptyList())
+            val result = imageController.findImages(postEntityId)
+            if (result is EndpointResult.Failure) return@launch
+            val list = (result as EndpointResult.Success).value
             runLater {
                 imagesById.clear()
                 list.forEach { imagesById[it.id] = it }

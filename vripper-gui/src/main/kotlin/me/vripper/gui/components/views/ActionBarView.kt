@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.ActionBarController
 import me.vripper.gui.controller.PostController
@@ -107,9 +108,10 @@ class ActionBarView : View() {
                     title = "Clean finished posts"
                 ) { deleteImages ->
                     coroutineScope.launch {
-                        val clearPosts = async { postController.clearPosts(deleteImages) }.await()
-                        runLater {
-                            postsController.removePostsByIds(clearPosts)
+                        postController.clearPosts(deleteImages).onSuccess { clearPosts ->
+                            runLater {
+                                postsController.removePostsByIds(clearPosts)
+                            }
                         }
                     }
                 }

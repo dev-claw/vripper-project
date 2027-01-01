@@ -10,6 +10,8 @@ import javafx.scene.control.MenuItem
 import javafx.scene.control.SeparatorMenuItem
 import kotlinx.coroutines.*
 import me.vripper.entities.Status
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.components.PostsPlaceholderState
 import me.vripper.gui.components.Shared
 import me.vripper.gui.components.fragments.BulkRenameReviewFragment
@@ -375,7 +377,7 @@ class PostsTabController : Controller() {
         previewRequests[postEntityId]?.takeIf { it.isActive }?.let { return it.await() }
         val generation = previewGeneration.get()
         val deferred = coroutineScope.async {
-            val previews = postController.findPreviews(postEntityId)
+            val previews = postController.findPreviews(postEntityId).getOrNull().orEmpty()
             if (previews.isNotEmpty() && previewGeneration.get() == generation) {
                 previewCache[postEntityId] = previews
             }
@@ -402,7 +404,18 @@ class PostsTabController : Controller() {
     private fun openPostWindowInternal(post: PostModel, previewIndex: Int, startInPhotos: Boolean) {
         coroutineScope.launch {
             val imageSources = postController.getImageSources(post)
-            if (imageSources.isEmpty()) return@launch
+            if (imageSources is EndpointResult.Failure) {
+                runLater {
+                    me.vripper.gui.fx.alert(
+                        javafx.scene.control.Alert.AlertType.ERROR,
+                        "Unable to open post",
+                        me.vripper.gui.utils.GuiErrorReporter.message(imageSources.error),
+                    )
+                }
+                return@launch
+            }
+            val list = (imageSources as EndpointResult.Success).value
+            if (list.isEmpty()) return@launch
             val targetIndex = if (startInPhotos) {
                 0
             } else {
@@ -410,9 +423,9 @@ class PostsTabController : Controller() {
                 val matched = if (previewUrl == null) {
                     -1
                 } else {
-                    imageSources.indexOfFirst { it.thumbUrl == previewUrl }
+                    list.indexOfFirst { it.thumbUrl == previewUrl }
                 }
-                if (matched >= 0) matched else previewIndex.coerceIn(0, imageSources.lastIndex)
+                if (matched >= 0) matched else previewIndex.coerceIn(0, list.lastIndex)
             }
             runLater {
                 PostWorkspaceFragment.openForPost(
@@ -422,7 +435,7 @@ class PostsTabController : Controller() {
                 ) {
                     find<PostWorkspaceFragment>(
                         mapOf(
-                            PostWorkspaceFragment::sources to imageSources,
+                            PostWorkspaceFragment::sources to list,
                             PostWorkspaceFragment::initialIndex to targetIndex,
                             PostWorkspaceFragment::startInPhotos to startInPhotos,
                         )

@@ -9,7 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import me.vripper.entities.*
 import me.vripper.event.*
-import me.vripper.exception.PostParseException
+import me.vripper.endpoint.EndpointException
+import me.vripper.endpoint.EndpointFailure
 import me.vripper.model.*
 import me.vripper.services.download.DownloadService
 import me.vripper.services.download.MovePosition
@@ -137,7 +138,11 @@ internal class AppEndpointService(
                     ?: settingsService.settings.viperSettings.host
                 val threadLookupResult = threadCacheService.loadThenCache(threadId, siteProxy)
                 if (threadLookupResult.error.isNotBlank()) {
-                    throw PostParseException("Error occurred for threadId = $threadId, ${threadLookupResult.error}")
+                    throw EndpointException(
+                        EndpointFailure.Precondition(
+                            "Error occurred for threadId = $threadId, ${threadLookupResult.error}"
+                        )
+                    )
                 }
                 threadLookupResult.postItemList.map { postItem ->
                     PostSelection(
@@ -157,10 +162,15 @@ internal class AppEndpointService(
                         postItem.edited,
                     )
                 }.ifEmpty {
-                    throw PostParseException(
-                        "Nothing found for threadId = $threadId"
+                    throw EndpointException(
+                        EndpointFailure.Precondition(
+                            "Nothing found for threadId = $threadId"
+                        )
                     )
                 }
+            } catch (e: EndpointException) {
+                log.error(e.message)
+                throw e
             } catch (e: Exception) {
                 log.error(e.message)
                 throw e
@@ -191,20 +201,28 @@ internal class AppEndpointService(
 
     override suspend fun rename(postEntityId: Long, newName: String) {
         if (newName.isBlank()) {
-            throw IllegalArgumentException("Folder name cannot be empty")
+            throw EndpointException(
+                EndpointFailure.Validation("Folder name cannot be empty", field = "name")
+            )
         }
         if (!dataAccessService.exists(postEntityId)) {
-            throw NoSuchElementException("Post with id = $postEntityId does not exist")
+            throw postNotFound(postEntityId)
         }
         val result = taskService.submitForResult(taskFactory.rename(postEntityId, newName)).await()
         when (result.status) {
             TaskStatus.SUCCESS -> Unit
-            TaskStatus.WARNING -> throw NoSuchElementException(
-                result.result.ifBlank { "Post with id = $postEntityId does not exist" }
+            TaskStatus.WARNING -> throw EndpointException(
+                EndpointFailure.NotFound(
+                    result.result.ifBlank { "Post with id = $postEntityId does not exist" },
+                    resource = "post",
+                    id = postEntityId.toString(),
+                )
             )
 
-            TaskStatus.FAILURE -> throw IllegalStateException(
-                result.result.ifBlank { "Failed to rename post #$postEntityId" }
+            TaskStatus.FAILURE -> throw EndpointException(
+                EndpointFailure.Precondition(
+                    result.result.ifBlank { "Failed to rename post #$postEntityId" }
+                )
             )
 
             else -> Unit
@@ -474,7 +492,15 @@ internal class AppEndpointService(
 
     override fun downloadImage(downloadRequest: DownloadRequest): Flow<ImageChunk> = flow {
         val imageEntity = dataAccessService.findImageByIdAsync(downloadRequest.imageId)
-            .orElseThrow { NoSuchElementException("Image with id = ${downloadRequest.imageId} does not exist") }
+            .orElseThrow {
+                EndpointException(
+                    EndpointFailure.NotFound(
+                        "Image with id = ${downloadRequest.imageId} does not exist",
+                        resource = "image",
+                        id = downloadRequest.imageId.toString(),
+                    )
+                )
+            }
         val postEntity = dataAccessService.findPostByEntityIdAsync(imageEntity.postEntityId)
         val filePath = Path(postEntity.downloadDirectory)
             .resolve(postEntity.folderName)
@@ -537,4 +563,12 @@ internal class AppEndpointService(
     override fun connectionState(): String {
         return ""
     }
+
+    private fun postNotFound(postEntityId: Long): EndpointException = EndpointException(
+        EndpointFailure.NotFound(
+            "Post with id = $postEntityId does not exist",
+            resource = "post",
+            id = postEntityId.toString(),
+        )
+    )
 }
