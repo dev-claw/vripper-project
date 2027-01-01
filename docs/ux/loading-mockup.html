@@ -1250,7 +1250,7 @@
 <main class="stage">
     <div class="caption">
         <div><strong>Loading view</strong> — full-window startup surface shown while the local session starts or the
-            remote session connects and version-checks; same session intent in every state.
+            remote session connects and checks protocol compatibility; same session intent in every state.
         </div>
         <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
     </div>
@@ -1259,7 +1259,7 @@
         <span class="state-label">Preview state</span>
         <button type="button" class="state-btn" data-state-for="connecting" aria-pressed="true">Connecting</button>
         <button type="button" class="state-btn" data-state-for="failed" aria-pressed="false">Connection failed</button>
-        <button type="button" class="state-btn" data-state-for="mismatch" aria-pressed="false">Version mismatch</button>
+        <button type="button" class="state-btn" data-state-for="mismatch" aria-pressed="false">Version / protocol mismatch</button>
         <span class="state-note">Applies to both Current and Proposed frames — remote session · 192.168.1.40:7654</span>
     </div>
 
@@ -1445,22 +1445,22 @@
                             <span class="callout c7" aria-hidden="true">7</span>
                         </div>
 
-                        <!-- Version mismatch -->
+                        <!-- Protocol mismatch -->
                         <div class="pro-state" data-for="mismatch">
                             <div class="pro-card-head">
                                 <span class="status-pill danger">
                                     <svg class="ico">
                                         <use href="#i-alert"/>
                                     </svg>
-                                    Version mismatch
+                                    Protocol mismatch
                                 </span>
                                 <span class="step-count">Step 3 of 3</span>
                             </div>
-                            <h2 class="pro-headline">Server version mismatch</h2>
-                            <p class="pro-sub">The remote server is running v7.6.0, but this client requires v7.7.0.</p>
+                            <h2 class="pro-headline">Server protocol mismatch</h2>
+                            <p class="pro-sub">The remote server speaks protocol 1, but this client requires protocol 2.</p>
                             <div class="pro-detail warning">
-                                <span class="detail-label">Version comparison</span>
-                                <code>Client v7.7.0 · Server v7.6.0 · Required server v7.7.0</code>
+                                <span class="detail-label">Protocol comparison</span>
+                                <code>Client v7.7.0 · Client protocol v2 · Server v7.6.0 · Server protocol v1</code>
                             </div>
                             <div class="pro-context">
                                 <span><b>Session</b> Remote · 192.168.1.40:7654</span>
@@ -1527,8 +1527,8 @@
                         · <span class="kbd">Shift+S</span> change session · <span class="kbd">Ctrl+X</span> exit</p>
                     <p class="pro-hint" data-for="failed">Retry re-runs the startup sequence without restarting
                         VRipper.</p>
-                    <p class="pro-hint" data-for="mismatch">Update VRipper on the remote server to v7.7.0, then
-                        retry.</p>
+                    <p class="pro-hint" data-for="mismatch">Update VRipper on the remote server to support protocol 2,
+                        then retry.</p>
                 </div>
 
                 <span class="callout c1" aria-hidden="true">1</span>
@@ -1612,8 +1612,8 @@
                 to the loader scene.
             </li>
             <li><span class="n">3</span><b>Stateful status card.</b> A shared <code>StatusPill</code> + plain-language
-                headline + supporting line replace the bare spinner; states are Connecting, Connection failed, Version
-                mismatch and the local equivalents (Starting, Startup failed).
+                headline + supporting line replace the bare spinner; states are Connecting, Connection failed,
+                Protocol mismatch and the local equivalents (Starting, Startup failed).
             </li>
             <li><span class="n">4</span><b>Three-step progress.</b> The card mirrors the real sequence — stop previous
                 session, connect/start, check version/open workspace — with done, active and failed markers plus a
@@ -1621,8 +1621,8 @@
             </li>
             <li><span class="n">5</span><b>Honest error detail.</b> The headline says what failed in plain language;
                 the original <code>GuiErrorReporter</code> detail stays verbatim in a monospace box; session type,
-                target host:port and client version are shown. Version failure explains the real 6.6.0 server
-                requirement.
+                target host:port and client version are shown. Protocol failure explains the incompatible protocol
+                revisions and shows both app versions.
             </li>
             <li><span class="n">6</span><b>Recovery actions.</b> Retry (primary) re-runs the startup sequence in place
                 without restarting VRipper; Change session opens the existing dialog; Exit closes the app.
@@ -1634,8 +1634,8 @@
             </li>
         </ul>
         <p class="note-callout">Callouts map to the proposed frame; 6 and 7 appear in the error/version states. The
-            preview bar above the frame switches Connecting / Connection failed / Version mismatch for both Current
-            and Proposed so the same remote session is compared side by side. The shipped LoadingView also covers
+            preview bar above the frame switches Connecting / Connection failed / Version / protocol mismatch for both
+            Current and Proposed so the same remote session is compared side by side. The shipped LoadingView also covers
             the initial starting state, local start / opening workspace, stop failure, local start failure,
             authentication failure (step 2, same connection-failed card with passcode copy), TLS certificate
             failures (step 2 typed state with <b>View certificate</b>; see
@@ -1655,7 +1655,7 @@
             </div>
             <div>
                 <code>.../components/views/LoadingView.kt</code> ·
-                <code>.../services/GrpcEndpointService.kt</code><span><code>LoadingViewUtils.versionCheck()</code> compares the remote version to <code>ApplicationProperties.VERSION</code>.</span>
+                <code>.../services/GrpcEndpointService.kt</code><span><code>LoadingViewUtils.versionCheck()</code> requires the server protocol revision to match <code>ProtocolVersion.CURRENT</code>.</span>
             </div>
             <div><code>.../components/StatusPills.kt</code> ·
                 <code>IconGraphic.kt</code><span>Shared <code>StatusPill</code> / tone mapping and <code>iconGraphic(...)</code> for icon buttons.</span>

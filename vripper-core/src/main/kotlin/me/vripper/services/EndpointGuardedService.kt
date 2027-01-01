@@ -175,7 +175,7 @@ class EndpointGuardedService(
     override suspend fun loggedInUser(): String =
         guarded { delegate.loggedInUser() }
 
-    override suspend fun getVersion(): String =
+    override suspend fun getVersion(): VersionInfo =
         guarded { delegate.getVersion() }
 
     override suspend fun download(posts: List<ThreadPostId>) =

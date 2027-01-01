@@ -147,7 +147,10 @@ message LoggedInUser {
   string user = 1;
 }
 message Version {
+  // Application release version, informational only.
   string version = 1;
+  // Wire-contract revision. Bump only for breaking proto changes.
+  int32 protocolVersion = 2;
 }
 message DBMigrationResponse {
   string message = 1;

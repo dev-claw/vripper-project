@@ -18,7 +18,7 @@ class StatusBarController : Controller() {
     }
 
     suspend fun getVersion(): EndpointResult<String> =
-        EndpointGateway.call("status.version", ErrorReporting.NONE) { getVersion() }
+        EndpointGateway.call("status.version", ErrorReporting.NONE) { getVersion().version }
 
     val vgUserUpdate = ChannelFlowBuilder.build(
         localAppEndpointService::onVGUserUpdate,

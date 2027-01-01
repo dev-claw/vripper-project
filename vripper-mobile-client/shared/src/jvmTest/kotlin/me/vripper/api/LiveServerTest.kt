@@ -21,7 +21,7 @@ class LiveServerTest {
         val api = createEndpointApi("127.0.0.1", port, "test")
 
         try {
-            val version = withTimeout(15_000) { api.getVersion() }
+            val version = withTimeout(15_000) { api.getVersion() }.version
             val user = withTimeout(15_000) { api.loggedInUser() }
             val posts = withTimeout(15_000) { api.getPostState().posts }
             val queue = withTimeout(15_000) { api.getQueueState() }

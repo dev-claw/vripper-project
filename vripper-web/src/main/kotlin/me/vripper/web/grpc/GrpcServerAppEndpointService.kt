@@ -338,8 +338,13 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
     override suspend fun loggedInUser(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.LoggedInUser =
         EndpointServiceOuterClass.LoggedInUser.newBuilder().setUser(appEndpointService.loggedInUser()).build()
 
-    override suspend fun getVersion(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.Version =
-        EndpointServiceOuterClass.Version.newBuilder().setVersion(appEndpointService.getVersion()).build()
+    override suspend fun getVersion(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.Version {
+        val info = appEndpointService.getVersion()
+        return EndpointServiceOuterClass.Version.newBuilder()
+            .setVersion(info.version)
+            .setProtocolVersion(info.protocolVersion)
+            .build()
+    }
 
     override suspend fun getServerInfo(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.ServerInfoResponse =
         mapper(appEndpointService.getServerInfo())

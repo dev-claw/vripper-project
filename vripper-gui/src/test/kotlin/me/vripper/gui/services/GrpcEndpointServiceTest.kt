@@ -24,6 +24,7 @@ import me.vripper.tls.CertificateParseResult
 import me.vripper.gui.tls.TrustSource
 import me.vripper.gui.tls.TrustedAuthoritiesStore
 import me.vripper.utilities.AesUtils
+import me.vripper.utilities.ProtocolVersion
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -61,6 +62,23 @@ class GrpcEndpointServiceTest {
             assertEquals("READY", subject.connectionState())
             subject.disconnect()
             assertEquals("SHUTDOWN", subject.connectionState())
+        } finally {
+            server.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `getVersion maps app version and protocol revision`() = runBlocking {
+        val server = startServer("passphrase")
+        try {
+            val subject = GrpcEndpointService(connectTimeoutMillis = 2_000)
+            subject.connect("127.0.0.1", server.port, "passphrase", RemoteTransport.PLAIN)
+
+            val version = subject.getVersion()
+
+            assertEquals("7.7.0", version.version)
+            assertEquals(ProtocolVersion.CURRENT, version.protocolVersion)
+            subject.disconnect()
         } finally {
             server.shutdownNow()
         }
@@ -239,7 +257,10 @@ class GrpcEndpointServiceTest {
 
     private class TestVersionService : EndpointServiceGrpcKt.EndpointServiceCoroutineImplBase() {
         override suspend fun getVersion(request: EndpointServiceOuterClass.EmptyRequest): EndpointServiceOuterClass.Version =
-            EndpointServiceOuterClass.Version.newBuilder().setVersion("7.7.0").build()
+            EndpointServiceOuterClass.Version.newBuilder()
+                .setVersion("7.7.0")
+                .setProtocolVersion(ProtocolVersion.CURRENT)
+                .build()
     }
 
     private class TestAuthInterceptor(private val passPhrase: String) : ServerInterceptor {

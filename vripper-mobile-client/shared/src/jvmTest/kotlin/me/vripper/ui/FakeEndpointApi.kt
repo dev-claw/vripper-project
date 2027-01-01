@@ -20,10 +20,11 @@ import me.vripper.data.StateSnapshot
 import me.vripper.data.StateStreamEvent
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
+import me.vripper.data.VersionInfo
 
 /** Minimal [EndpointApi] for controller tests; unused members fail loudly. */
 open class FakeEndpointApi : EndpointApi {
-    override suspend fun getVersion(): String = throw NotImplementedError()
+    override suspend fun getVersion(): VersionInfo = throw NotImplementedError()
     override suspend fun loggedInUser(): String = throw NotImplementedError()
     override suspend fun getPostState(): PostState = throw NotImplementedError()
     override suspend fun findPost(postId: Long): Post = throw NotImplementedError()

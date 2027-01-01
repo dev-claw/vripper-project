@@ -1,30 +1,71 @@
 package me.vripper.gui.components.views
 
-import org.junit.jupiter.api.Assertions.assertFalse
+import me.vripper.model.VersionInfo
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LoadingViewUtilsTest {
 
     @Test
-    fun `matching versions are accepted`() {
-        assertTrue(LoadingViewUtils.versionCheck("7.7.0", "7.7.0"))
-        assertTrue(LoadingViewUtils.versionCheck("7.7.0-SNAPSHOT", "7.7.0-SNAPSHOT"))
-        assertTrue(LoadingViewUtils.versionCheck("7.7", "7.7.0"))
+    fun `matching protocols are accepted regardless of app version`() {
+        assertCompatible(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("7.8.0", protocolVersion = 1),
+            )
+        )
+        assertCompatible(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("7.7.0-SNAPSHOT", protocolVersion = 1),
+            )
+        )
+        assertCompatible(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("", protocolVersion = 1),
+            )
+        )
     }
 
     @Test
-    fun `newer, older and suffix-mismatched versions are rejected`() {
-        assertFalse(LoadingViewUtils.versionCheck("7.8.0", "7.7.0"))
-        assertFalse(LoadingViewUtils.versionCheck("7.7.0", "7.8.0"))
-        assertFalse(LoadingViewUtils.versionCheck("7.7.0", "7.7.0-SNAPSHOT"))
-        assertFalse(LoadingViewUtils.versionCheck("7.7.0-SNAPSHOT", "7.7.0"))
-        assertFalse(LoadingViewUtils.versionCheck("7.7.0-alpha", "7.7.0-beta"))
+    fun `client newer than server protocol is rejected as server too old`() {
+        val mismatch = assertMismatch(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("7.8.0", protocolVersion = 1),
+                clientProtocolVersion = 2,
+            )
+        )
+        assertEquals(VersionMismatchReason.SERVER_TOO_OLD, mismatch.reason)
     }
 
     @Test
-    fun `invalid versions are rejected`() {
-        assertFalse(LoadingViewUtils.versionCheck("", "7.7.0"))
-        assertFalse(LoadingViewUtils.versionCheck("7.7.x", "7.7.0"))
+    fun `client older than server protocol is rejected as client too old`() {
+        val mismatch = assertMismatch(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("7.8.0", protocolVersion = 2),
+                clientProtocolVersion = 1,
+            )
+        )
+        assertEquals(VersionMismatchReason.CLIENT_TOO_OLD, mismatch.reason)
+    }
+
+    @Test
+    fun `servers without a protocol version are rejected`() {
+        val mismatch = assertMismatch(
+            LoadingViewUtils.versionCheck(
+                server = VersionInfo("7.7.0", protocolVersion = 0),
+                clientProtocolVersion = 1,
+            )
+        )
+        assertEquals(VersionMismatchReason.SERVER_TOO_OLD, mismatch.reason)
+    }
+
+    private fun assertCompatible(result: VersionCheckResult) {
+        assertTrue(result is VersionCheckResult.Compatible)
+    }
+
+    private fun assertMismatch(result: VersionCheckResult): VersionCheckResult.Mismatch {
+        val mismatch = assertInstanceOf(VersionCheckResult.Mismatch::class.java, result)
+        return mismatch
     }
 }

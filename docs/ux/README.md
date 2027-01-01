@@ -55,8 +55,8 @@ Single-file, open-format mockups cover the main surfaces:
   surface): **Current · v7.6** reconstruction vs. **Proposed** branded startup
   surface (implemented), switchable with `#current` / `#proposed`, Light /
   Dark and Notes drawer with callouts and source references; a shared preview
-  bar switches Connecting / Connection failed / Version mismatch in both
-  frames.
+  bar switches Connecting / Connection failed / Version / protocol mismatch
+  in both frames.
 - **[`tls-certificates-mockup.html`](tls-certificates-mockup.html)** — Remote
   session TLS: historical **Current · v7.7** Change session reconstruction vs.
   **Proposed** Certificates & trust manager, transport selector and Loading
@@ -1679,8 +1679,8 @@ banner and primary action update.
 Open **[`loading-mockup.html`](loading-mockup.html)** in any browser. Both
 frames show the full-window startup surface for the same remote session (`192.168.1.40:7654`); the preview bar above the
 frame switches Connecting,
-Connection failed and Version mismatch in both Current and Proposed so the
-states can be compared side by side. Current is the v7.6 reconstruction; the
+Connection failed and Version / protocol mismatch in both Current and Proposed
+so the states can be compared side by side. Current is the v7.6 reconstruction; the
 proposed frame is the implemented Loading view (shipped).
 
 ### Current — v7.6 reconstruction
@@ -1736,7 +1736,7 @@ proposed frame is the implemented Loading view (shipped).
   pill centered on `.vripper-page`, with the scene attached through
   `AppThemeManager.attach` (remove the root `DropShadow` and 5 px padding).
 - **Stateful status card** — shared `StatusPill` + plain-language headline +
-  supporting line for Connecting / Connection failed / Version mismatch plus
+  supporting line for Connecting / Connection failed / Protocol mismatch plus
   the local Starting / Startup failed equivalents, replacing the bare spinner
   and raw text.
 - **Three-step progress** — step checklist mirroring the real sequence (stop
@@ -1745,8 +1745,8 @@ proposed frame is the implemented Loading view (shipped).
   fades in after 300 ms.
 - **Honest error detail** — preserve the `GuiErrorReporter` message verbatim in
   a monospace detail box, show session type, host:port and client version, and
-  explain the exact version requirement for version mismatch, including the
-  version reported by the server.
+  explain the incompatible protocol revisions for protocol mismatch, including
+  both app versions.
 - **Recovery actions** — **Retry** (primary) re-runs the startup sequence in
   place without restarting VRipper; **Change session** opens the existing
   `SessionFragment`; **Exit** closes through `VripperGuiApplication.APP_INSTANCE.stop()`.
@@ -1769,12 +1769,12 @@ proposed frame is the implemented Loading view (shipped).
 - States cover the initial starting state, stopping the previous session,
   local start + opening workspace, remote connect + version check, stop
   failure, local start failure, remote connection failure, remote
-  authentication failure, version-check failure and version mismatch. Remote
+  authentication failure, version-check failure and protocol mismatch. Remote
   connect waits for the gRPC channel and an authenticated probe before moving
   to step 3, so unreachable servers and wrong passcodes fail on step 2
-  (`Connection failed` / `Authentication failed`). Version mismatch copy
-  requires the remote server to match `ApplicationProperties.VERSION` and
-  reports both the server and client versions;
+  (`Connection failed` / `Authentication failed`). Protocol mismatch copy
+  requires the server's `protocolVersion` to match `ProtocolVersion.CURRENT`
+  and shows both app versions and protocol revisions;
   `LoadingViewUtils.versionCheck` performs the comparison, and version-check
   exceptions are classified under step 3 rather than mislabeled as connect
   failures.
@@ -1805,7 +1805,7 @@ proposed frame is the implemented Loading view (shipped).
 | Stage / startup hosting        | `.../VripperGuiApplication.kt` (`AppThemeManager.prepare`, window size/title, initial view)                                      |
 | Theme attach pattern           | `.../components/views/AppView.kt` (`AppThemeManager.attach(scene, settings)`)                                                    |
 | Change session dialog / reload | `.../components/fragments/SessionFragment.kt`                                                                                    |
-| Version check / compatibility  | `.../components/views/LoadingView.kt` (`LoadingViewUtils.versionCheck()`)                                                        |
+| Protocol check / compatibility | `.../components/views/LoadingView.kt` (`LoadingViewUtils.versionCheck()`)                                                        |
 | Status pills / icons           | `.../components/StatusPills.kt`, `.../components/IconGraphic.kt`                                                                 |
 | Typography / theme scaling     | `.../utils/Typography.kt`, `.../resources/me/vripper/gui/typography.css`, `.../utils/AppThemeManager.kt`                         |
 | Shared CSS                     | `.../resources/me/vripper/gui/controls.css` (`.vripper-page`, `.vripper-settings-card`, `.vripper-status-pill*`, `.vripper-kbd`) |

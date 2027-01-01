@@ -20,6 +20,7 @@ import me.vripper.tls.ServerTlsRuntime
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.ProtocolVersion
 import me.vripper.utilities.extractBaseUrl
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
@@ -445,7 +446,11 @@ internal class AppEndpointService(
 
     override suspend fun loggedInUser(): String = vgAuthService.loggedUser
 
-    override suspend fun getVersion(): String = ApplicationProperties.VERSION
+    override suspend fun getVersion(): VersionInfo =
+        VersionInfo(
+            version = ApplicationProperties.VERSION,
+            protocolVersion = ProtocolVersion.CURRENT,
+        )
 
     override suspend fun getServerInfo(): ServerInfo {
         val appDir = VRIPPER_DIR

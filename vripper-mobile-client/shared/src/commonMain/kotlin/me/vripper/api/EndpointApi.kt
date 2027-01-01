@@ -19,6 +19,7 @@ import me.vripper.data.StateSnapshot
 import me.vripper.data.StateStreamEvent
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
+import me.vripper.data.VersionInfo
 
 /**
  * Remote VRipper endpoint used by the mobile client.
@@ -27,7 +28,7 @@ import me.vripper.data.ThreadSelection
  * operations required to render the mobile screens and trigger user actions.
  */
 interface EndpointApi {
-    suspend fun getVersion(): String
+    suspend fun getVersion(): VersionInfo
     suspend fun loggedInUser(): String
 
     suspend fun getPostState(): PostState

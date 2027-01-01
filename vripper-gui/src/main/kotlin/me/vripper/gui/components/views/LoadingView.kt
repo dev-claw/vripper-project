@@ -36,9 +36,11 @@ import me.vripper.gui.fx.*
 import me.vripper.gui.utils.*
 import me.vripper.listeners.AppManager
 import me.vripper.model.RemoteTransport
+import me.vripper.model.VersionInfo
 import me.vripper.services.IAppEndpointService
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.DatabaseManager
+import me.vripper.utilities.ProtocolVersion
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import java.util.concurrent.atomic.AtomicInteger
@@ -407,7 +409,10 @@ class LoadingView : View("VRipper") {
             postState(runId, checkingVersionState(target))
             val version = EndpointGateway.attempt("startup.version", ErrorReporting.NONE) {
                 val serverVersion = grpcEndpointService.getVersion()
-                serverVersion to LoadingViewUtils.versionCheck(serverVersion, ApplicationProperties.VERSION)
+                serverVersion to LoadingViewUtils.versionCheck(
+                    server = serverVersion,
+                    clientProtocolVersion = ProtocolVersion.CURRENT,
+                )
             }
             val check = version.getOrNull()
             if (check == null) {
@@ -417,9 +422,11 @@ class LoadingView : View("VRipper") {
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
                 postState(runId, versionCheckFailureState("Server version check failed$detail", target))
                 return
-            } else if (!check.second) {
+            }
+            val mismatch = check.second as? VersionCheckResult.Mismatch
+            if (mismatch != null) {
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
-                postState(runId, versionMismatchState(check.first, target))
+                postState(runId, versionMismatchState(mismatch, target))
                 return
             }
         }
@@ -860,27 +867,52 @@ class LoadingView : View("VRipper") {
             detailText = detail,
         )
 
-    private fun versionMismatchState(serverVersion: String, target: String): LoadingState = LoadingState(
-        pill = StatusPillSpec("Version mismatch", StatusPillTone.DANGER, icon = Feather.ALERT_TRIANGLE),
-        stepCount = "Step 3 of 3",
-        headline = "Server version mismatch",
-        subtitle = "The remote server is running v$serverVersion, but this client requires v${ApplicationProperties.VERSION}.",
-        steps = listOf(
-            StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
-            StartupStep("Connected to $target", StepStatus.DONE, "Done"),
-            StartupStep("Checking server version", StepStatus.FAILED, "Failed"),
-        ),
-        detail = ErrorDetail(
-            label = "Version comparison",
-            text = "Client v${ApplicationProperties.VERSION} · Server v$serverVersion · Required server v${ApplicationProperties.VERSION}",
-            tone = DetailTone.WARNING,
-        ),
-        context = sessionContext(false, target),
-        showActions = true,
-        loading = false,
-        hint = "Update VRipper on the remote server to v${ApplicationProperties.VERSION}, then retry.",
-        showShortcutHint = false,
-    )
+    private fun versionMismatchState(mismatch: VersionCheckResult.Mismatch, target: String): LoadingState {
+        val server = mismatch.server
+        val clientVersion = ApplicationProperties.VERSION
+        val clientProtocol = mismatch.clientProtocolVersion
+        val serverProtocol = if (server.protocolVersion > 0) "v${server.protocolVersion}" else "not reported"
+        val subtitle = when (mismatch.reason) {
+            VersionMismatchReason.SERVER_TOO_OLD ->
+                if (server.protocolVersion <= 0) {
+                    "The remote server does not report a protocol version, but this client requires protocol $clientProtocol."
+                } else {
+                    "The remote server speaks protocol ${server.protocolVersion}, but this client requires protocol $clientProtocol."
+                }
+
+            VersionMismatchReason.CLIENT_TOO_OLD ->
+                "The remote server speaks protocol ${server.protocolVersion}, but this client uses protocol $clientProtocol."
+        }
+        val hint = when (mismatch.reason) {
+            VersionMismatchReason.SERVER_TOO_OLD ->
+                "Update VRipper on the remote server to support protocol $clientProtocol, then retry."
+
+            VersionMismatchReason.CLIENT_TOO_OLD ->
+                "Update VRipper on this client to support protocol ${server.protocolVersion}, then retry."
+        }
+        return LoadingState(
+            pill = StatusPillSpec("Protocol mismatch", StatusPillTone.DANGER, icon = Feather.ALERT_TRIANGLE),
+            stepCount = "Step 3 of 3",
+            headline = "Server protocol mismatch",
+            subtitle = subtitle,
+            steps = listOf(
+                StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
+                StartupStep("Connected to $target", StepStatus.DONE, "Done"),
+                StartupStep("Checking server version", StepStatus.FAILED, "Failed"),
+            ),
+            detail = ErrorDetail(
+                label = "Protocol comparison",
+                text = "Client v$clientVersion · Client protocol v$clientProtocol · " +
+                    "Server v${server.version} · Server protocol $serverProtocol",
+                tone = DetailTone.WARNING,
+            ),
+            context = sessionContext(false, target),
+            showActions = true,
+            loading = false,
+            hint = hint,
+            showShortcutHint = false,
+        )
+    }
 
     private fun failureState(
         local: Boolean,
@@ -969,28 +1001,40 @@ class LoadingView : View("VRipper") {
     }
 }
 
+sealed interface VersionCheckResult {
+    data object Compatible : VersionCheckResult
+
+    data class Mismatch(
+        val reason: VersionMismatchReason,
+        val server: VersionInfo,
+        val clientProtocolVersion: Int,
+    ) : VersionCheckResult
+}
+
+enum class VersionMismatchReason {
+    SERVER_TOO_OLD,
+    CLIENT_TOO_OLD,
+}
+
 object LoadingViewUtils {
 
-    fun versionCheck(remoteVersion: String, clientVersion: String) =
-        isMatchingVersion(remoteVersion, clientVersion)
-
-    private fun isMatchingVersion(actual: String, expected: String): Boolean {
-        val (actualCore, actualSuffix) = parseVersion(actual) ?: return false
-        val (expectedCore, expectedSuffix) = parseVersion(expected) ?: return false
-
-        val maxLen = maxOf(actualCore.size, expectedCore.size)
-        for (i in 0 until maxLen) {
-            if (actualCore.getOrElse(i) { 0 } != expectedCore.getOrElse(i) { 0 }) return false
+    fun versionCheck(
+        server: VersionInfo,
+        clientProtocolVersion: Int = ProtocolVersion.CURRENT,
+    ): VersionCheckResult {
+        val reason = when {
+            clientProtocolVersion > server.protocolVersion -> VersionMismatchReason.SERVER_TOO_OLD
+            clientProtocolVersion < server.protocolVersion -> VersionMismatchReason.CLIENT_TOO_OLD
+            else -> null
         }
-
-        return actualSuffix == expectedSuffix
-    }
-
-    private fun parseVersion(version: String): Pair<List<Int>, String?>? {
-        val core = version.substringBefore('-').trim()
-        if (core.isEmpty()) return null
-        val parts = core.split('.').map { it.toIntOrNull() ?: return null }
-        val suffix = version.substringAfter('-', "").trim().ifEmpty { null }
-        return parts to suffix
+        return if (reason == null) {
+            VersionCheckResult.Compatible
+        } else {
+            VersionCheckResult.Mismatch(
+                reason = reason,
+                server = server,
+                clientProtocolVersion = clientProtocolVersion,
+            )
+        }
     }
 }

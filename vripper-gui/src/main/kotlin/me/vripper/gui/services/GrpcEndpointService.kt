@@ -321,8 +321,13 @@ internal class GrpcEndpointService(
     override suspend fun loggedInUser(): String =
         stub.loggedInUser(EmptyRequest.getDefaultInstance()).user
 
-    override suspend fun getVersion(): String =
-        stub.getVersion(EmptyRequest.getDefaultInstance()).version
+    override suspend fun getVersion(): VersionInfo =
+        stub.getVersion(EmptyRequest.getDefaultInstance()).let {
+            VersionInfo(
+                version = it.version,
+                protocolVersion = it.protocolVersion,
+            )
+        }
 
     override suspend fun getServerInfo(): ServerInfo =
         mapper(stub.getServerInfo(EmptyRequest.getDefaultInstance()))

@@ -10,6 +10,7 @@ import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskStatus
 import me.vripper.utilities.ApplicationProperties
+import me.vripper.utilities.ProtocolVersion
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.koin.core.context.startKoin
@@ -360,7 +361,9 @@ class AppEndpointServiceTest {
         app.settingsService.settings = settings
         assertEquals(settings, app.endpoint.getSettings())
         assertEquals(app.vgAuthService.loggedUser, app.endpoint.loggedInUser())
-        assertEquals(ApplicationProperties.VERSION, app.endpoint.getVersion())
+        val version = app.endpoint.getVersion()
+        assertEquals(ApplicationProperties.VERSION, version.version)
+        assertEquals(ProtocolVersion.CURRENT, version.protocolVersion)
         app.addProxy("https://custom.proxy")
         assertTrue(app.endpoint.getProxies().contains("https://custom.proxy"))
         assertEquals("", app.endpoint.connectionState())
