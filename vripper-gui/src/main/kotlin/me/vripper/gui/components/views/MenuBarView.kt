@@ -97,6 +97,12 @@ class MenuBarView : View() {
                         find<SessionFragment>().openModal()
                     }
                 }
+                item("Certificates & trust…") {
+                    graphic = FontIcon.of(Feather.SHIELD)
+                    action {
+                        find<CertificatesFragment>().openModal(resizable = true)
+                    }
+                }
                 separator()
                 item("Exit", KeyCodeCombination(KeyCode.X, KeyCombination.CONTROL_DOWN)).apply {
                     graphic = FontIcon.of(Feather.X_SQUARE)

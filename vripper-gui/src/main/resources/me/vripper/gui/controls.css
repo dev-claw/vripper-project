@@ -2379,3 +2379,102 @@
     -fx-background-radius: 99px;
     -fx-padding: 1.5px;
 }
+
+/* Certificates & trust dialog ------------------------------------------- */
+
+.vripper-ca-row {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 8px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+    -fx-padding: 9 11 9 11;
+}
+
+.vripper-ca-icon {
+    -fx-min-width: 28px;
+    -fx-pref-width: 28px;
+    -fx-max-width: 28px;
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 7px;
+    -fx-border-width: 1px;
+}
+
+.vripper-ca-icon .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-cert-info-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-fill: -color-fg-muted;
+}
+
+.vripper-cert-message-error,
+.vripper-cert-message-success {
+    -fx-padding: 8 10 8 10;
+    -fx-background-radius: 7px;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+}
+
+.vripper-cert-message-error {
+    -fx-background-color: -color-danger-subtle;
+    -fx-border-color: -color-danger-muted;
+}
+
+.vripper-cert-message-error .label {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.vripper-cert-message-error .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+    -fx-fill: -color-danger-fg;
+}
+
+.vripper-cert-message-success {
+    -fx-background-color: -color-success-subtle;
+    -fx-border-color: -color-success-muted;
+}
+
+.vripper-cert-message-success .label {
+    -fx-text-fill: -color-success-fg;
+}
+
+.vripper-cert-message-success .ikonli-font-icon {
+    -fx-icon-color: -color-success-fg;
+    -fx-fill: -color-success-fg;
+}
+
+.vripper-transport-note {
+    -fx-padding: 8 10 8 10;
+    -fx-background-color: -color-warning-subtle;
+    -fx-background-radius: 7px;
+    -fx-border-color: -color-warning-muted;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+}
+
+.vripper-transport-note .label {
+    -fx-text-fill: -color-warning-fg;
+}
+
+.vripper-transport-note .ikonli-font-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-fill: -color-warning-fg;
+}
+
+.vripper-transport-card-plain .vripper-session-source-icon .ikonli-font-icon {
+    -fx-icon-color: -color-warning-emphasis;
+    -fx-fill: -color-warning-emphasis;
+}
+
+.vripper-transport-card-plain:selected .vripper-session-source-icon .ikonli-font-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-fill: -color-warning-fg;
+}

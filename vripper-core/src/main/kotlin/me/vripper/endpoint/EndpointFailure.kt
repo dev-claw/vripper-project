@@ -87,6 +87,28 @@ sealed interface EndpointFailure {
             const val CODE = "INTERNAL"
         }
     }
+
+    data class Tls(
+        override val message: String,
+        val reason: TlsFailureReason,
+    ) : EndpointFailure {
+        override val code: String get() = reason.code
+    }
+}
+
+/** Specific TLS handshake failures surfaced at the remote connection boundary. */
+enum class TlsFailureReason(val code: String) {
+    EXPIRED("TLS_CERTIFICATE_EXPIRED"),
+    NOT_YET_VALID("TLS_CERTIFICATE_NOT_YET_VALID"),
+    UNTRUSTED("TLS_CERTIFICATE_UNTRUSTED"),
+    HOSTNAME_MISMATCH("TLS_HOSTNAME_MISMATCH"),
+    NOT_TLS_SERVER("TLS_NOT_A_TLS_SERVER"),
+    HANDSHAKE_FAILED("TLS_HANDSHAKE_FAILED");
+
+    companion object {
+        fun fromCode(code: String?): TlsFailureReason? =
+            entries.firstOrNull { it.code == code }
+    }
 }
 
 /**

@@ -27,6 +27,7 @@ object EndpointGrpc {
         is EndpointFailure.Unsupported -> Status.UNIMPLEMENTED
         is EndpointFailure.Unavailable -> Status.UNAVAILABLE
         is EndpointFailure.Internal -> Status.INTERNAL
+        is EndpointFailure.Tls -> Status.UNAVAILABLE
     }.withDescription(failure.message)
 
     fun toMetadata(failure: EndpointFailure): Metadata = Metadata().apply {
@@ -87,7 +88,9 @@ object EndpointGrpc {
                     correlationId = trailers.get(ERROR_CORRELATION_KEY),
                 )
 
-                else -> inferFromStatus(status, message, trailers)
+                else -> TlsFailureReason.fromCode(explicitCode)?.let { reason ->
+                    EndpointFailure.Tls(message, reason)
+                } ?: inferFromStatus(status, message, trailers)
             }
         }
         return inferFromStatus(status, message, trailers)

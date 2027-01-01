@@ -1636,8 +1636,11 @@
         <p class="note-callout">Callouts map to the proposed frame; 6 and 7 appear in the error/version states. The
             preview bar above the frame switches Connecting / Connection failed / Version mismatch for both Current
             and Proposed so the same remote session is compared side by side. The shipped LoadingView also covers
-            the initial starting state, local start / opening workspace, stop failure, local start failure and
-            version-check failure (classified under step 3) with the same card structure.</p>
+            the initial starting state, local start / opening workspace, stop failure, local start failure,
+            authentication failure (step 2, same connection-failed card with passcode copy), TLS certificate
+            failures (step 2 typed state with <b>View certificate</b>; see
+            <code>tls-certificates-mockup.html</code>) and version-check failure (step 3) with the same card
+            structure.</p>
     </div>
     <div class="note-block">
         <h4>Source references</h4>

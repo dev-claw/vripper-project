@@ -98,6 +98,9 @@ class WidgetsController : Controller() {
         currentSettings.remoteSessionModel.passcodeProperty.onChange {
             WidgetSettings.update(currentSettings)
         }
+        currentSettings.remoteSessionModel.transportProperty.onChange {
+            WidgetSettings.update(currentSettings)
+        }
         currentSettings.cachePathProperty.onChange {
             WidgetSettings.update(currentSettings)
         }

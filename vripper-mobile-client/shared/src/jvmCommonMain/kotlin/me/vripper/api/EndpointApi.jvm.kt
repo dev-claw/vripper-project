@@ -53,6 +53,7 @@ actual fun createEndpointApi(host: String, port: Int, passPhrase: String): Endpo
         .dispatcher(dispatcher)
         .protocols(listOf(Protocol.H2_PRIOR_KNOWLEDGE))
         .readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor(EndpointAuthInterceptor(passPhrase))
         .addInterceptor(E2eEncryptionInterceptor(passPhrase, createAesGcm()))
         .build()
 

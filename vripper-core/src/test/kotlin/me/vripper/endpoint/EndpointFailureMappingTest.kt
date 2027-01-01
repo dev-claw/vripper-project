@@ -54,6 +54,22 @@ class EndpointFailureMappingTest {
     }
 
     @Test
+    fun `TLS failures round-trip with their specific reason code`() {
+        val failure = EndpointFailure.Tls(
+            "Server certificate not valid after Mar 1, 2026",
+            TlsFailureReason.EXPIRED,
+        )
+        val exception = StatusException(
+            EndpointGrpc.toStatus(failure),
+            EndpointGrpc.toMetadata(failure),
+        )
+        assertEquals(Status.Code.UNAVAILABLE, EndpointGrpc.toStatus(failure).code)
+        assertEquals(failure, EndpointGrpc.fromThrowable(exception))
+        assertEquals("TLS_CERTIFICATE_EXPIRED", failure.code)
+        assertEquals(TlsFailureReason.HOSTNAME_MISMATCH, TlsFailureReason.fromCode("TLS_HOSTNAME_MISMATCH"))
+    }
+
+    @Test
     fun `status trailer details are preserved for transport exceptions`() {
         val failure = EndpointFailure.Validation("Path is missing", field = "downloadPath")
         val transport = StatusException(

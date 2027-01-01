@@ -13,7 +13,6 @@ import javafx.scene.input.ClipboardContent
 import javafx.scene.layout.*
 import javafx.util.Duration
 import kotlinx.coroutines.*
-import me.vripper.endpoint.EndpointResult
 import me.vripper.endpoint.failureOrNull
 import me.vripper.endpoint.getOrNull
 import me.vripper.gui.components.*
@@ -25,7 +24,9 @@ import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.Fragment
 import me.vripper.gui.fx.addClass
 import me.vripper.gui.fx.runLater
+import me.vripper.gui.tls.TlsSessionRegistry
 import me.vripper.gui.utils.*
+import me.vripper.model.RemoteTransport
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.formatSI
 import org.kordamp.ikonli.feather.Feather
@@ -33,8 +34,11 @@ import org.kordamp.ikonli.javafx.FontIcon
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.*
 import kotlin.io.path.pathString
 
 /**
@@ -456,6 +460,7 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
             session = AppEndpointManager.currentAppState(),
             remoteHost = remote.host,
             remotePort = remote.port,
+            transport = remote.transport,
             workspaces = PostWorkspaceFragment.cacheStats(),
         )
     }
@@ -582,6 +587,31 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         )
         values["Open post windows"] = FieldValue(copy = workspaces.windows.toString())
         if (remote) {
+            val tls = TlsSessionRegistry.current
+            val configuredTransport = state.transport
+            values["Transport security"] = FieldValue(
+                copy = when {
+                    tls != null -> "${tls.tlsVersion} · ${tls.trustDisplay} · ${tls.leaf.displayName} valid until ${tls.leaf.validUntilText()}"
+                    configuredTransport == RemoteTransport.TLS -> "TLS configured; no verified session certificate available"
+                    else -> "Plain (not encrypted in transit)"
+                },
+                pill = if (tls != null) {
+                    StatusPillSpec("TLS", StatusPillTone.SUCCESS, Feather.LOCK)
+                } else if (configuredTransport == RemoteTransport.TLS) {
+                    StatusPillSpec("TLS", StatusPillTone.WARNING, Feather.ALERT_TRIANGLE)
+                } else {
+                    StatusPillSpec("Plain", StatusPillTone.WARNING, Feather.UNLOCK)
+                },
+            )
+            values["Server TLS listener"] = FieldValue(
+                copy = serverInfo?.let {
+                    if (it.tlsEnabled) {
+                        "Direct PEM files · ${it.tlsCertificateSubject} valid until ${formatEpochDate(it.tlsCertificateNotAfter)}"
+                    } else {
+                        "Plaintext listener (reverse proxy or plaintext deployment)"
+                    }
+                } ?: "Unavailable",
+            )
             values["Version"] = FieldValue(copy = serverInfo?.version ?: "Unavailable")
             values["Application folder"] = configuredPathField(serverInfo?.applicationFolder)
             values["Database"] = serverFileField(
@@ -999,6 +1029,7 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         val session: GUIEvent,
         val remoteHost: String,
         val remotePort: Int,
+        val transport: RemoteTransport,
         val workspaces: WorkspaceCacheStats,
     )
 
@@ -1016,7 +1047,13 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
         val cacheFraction: Double,
     )
 
+    private fun formatEpochDate(epochMillis: Long): String {
+        if (epochMillis <= 0L) return "unknown"
+        return DATE_FORMAT.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+    }
+
     private companion object {
+        private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
         private const val ALL_FILTER = ""
         private const val REFRESH_INTERVAL_MS = 2_000L
         private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
@@ -1064,6 +1101,8 @@ class DiagnosticsFragment : Fragment("Diagnostics") {
                 "Open post windows",
             ),
             "Server" to listOf(
+                "Transport security",
+                "Server TLS listener",
                 "Version",
                 "Application folder",
                 "Database",

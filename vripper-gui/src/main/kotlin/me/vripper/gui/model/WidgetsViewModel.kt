@@ -106,6 +106,7 @@ class WidgetsViewModel(
         remoteSession.host,
         remoteSession.port,
         remoteSession.passPhrase,
+        me.vripper.model.RemoteTransport.fromSetting(remoteSession.transport),
     )
 
     val imageViewerSettingsModel = ImageViewerSettingsModel().apply {

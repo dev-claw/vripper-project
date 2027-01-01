@@ -25,6 +25,7 @@ class EndpointExceptionHandler {
             is EndpointFailure.PermissionDenied -> HttpStatus.FORBIDDEN
             is EndpointFailure.Unsupported -> HttpStatus.NOT_IMPLEMENTED
             is EndpointFailure.Unavailable -> HttpStatus.SERVICE_UNAVAILABLE
+            is EndpointFailure.Tls -> HttpStatus.SERVICE_UNAVAILABLE
             is EndpointFailure.Internal -> HttpStatus.INTERNAL_SERVER_ERROR
         }
         return ResponseEntity.status(status).body(

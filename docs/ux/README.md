@@ -57,6 +57,12 @@ Single-file, open-format mockups cover the main surfaces:
   Dark and Notes drawer with callouts and source references; a shared preview
   bar switches Connecting / Connection failed / Version mismatch in both
   frames.
+- **[`tls-certificates-mockup.html`](tls-certificates-mockup.html)** — Remote
+  session TLS: historical **Current · v7.7** Change session reconstruction vs.
+  **Proposed** Certificates & trust manager, transport selector and Loading
+  certificate-failure state (implemented), switchable with `#current` /
+  `#proposed`, Light / Dark and Notes drawer with callouts and source
+  references.
 
 ## Download tab
 
@@ -1761,11 +1767,15 @@ proposed frame is the implemented Loading view (shipped).
   danger/warning detail box, session/client context and the **Exit** / **Change session** / **Retry** action row.
 - States cover the initial starting state, stopping the previous session,
   local start + opening workspace, remote connect + version check, stop
-  failure, local start failure, remote connection failure, version-check
-  failure and version mismatch. Version mismatch copy requires the remote
-  server to match `ApplicationProperties.VERSION`; `LoadingViewUtils.versionCheck`
-  performs the comparison, and version-check exceptions are classified under
-  step 3 rather than mislabeled as connect failures.
+  failure, local start failure, remote connection failure, remote
+  authentication failure, version-check failure and version mismatch. Remote
+  connect waits for the gRPC channel and an authenticated probe before moving
+  to step 3, so unreachable servers and wrong passcodes fail on step 2
+  (`Connection failed` / `Authentication failed`). Version mismatch copy
+  requires the remote server to match `ApplicationProperties.VERSION`;
+  `LoadingViewUtils.versionCheck` performs the comparison, and version-check
+  exceptions are classified under step 3 rather than mislabeled as connect
+  failures.
 - **Retry** re-runs the startup sequence in place without restarting VRipper,
   cancels/guards overlapping runs, remembers the initial
   `ApplicationInitialized.args` for `Watcher.notify`, and focuses the primary
@@ -1799,3 +1809,196 @@ proposed frame is the implemented Loading view (shipped).
 | Shared CSS                     | `.../resources/me/vripper/gui/controls.css` (`.vripper-page`, `.vripper-settings-card`, `.vripper-status-pill*`, `.vripper-kbd`) |
 | Session settings / defaults    | `.../utils/WidgetSettings.kt`, `.../model/WidgetsViewModel.kt`, `.../model/RemoteSessionModel.kt`                                |
 | App logo asset                 | `vripper-gui/src/main/resources/icons/64x64.png`                                                                                 |
+
+## Certificates &amp; trust (TLS) — implemented
+
+Mockup: [`docs/ux/tls-certificates-mockup.html`](tls-certificates-mockup.html)
+(current Change session reconstruction vs. proposed Certificate manager,
+Change session transport selector, and Loading certificate-failure state).
+Status: **implemented in 7.7.1** (CA-based TLS, no leaf pinning). The
+historical “Current · v7.7” reconstruction shows the pre-TLS plaintext
+transport. Proposed mockup frames are kept as the implemented visual/behavioral
+reference.
+
+### Quick verdict
+
+Remote gRPC transport is plaintext today (`.usePlaintext()`): the AES-GCM
+message encryption protects payloads, and the per-RPC HMAC proof guards the
+passcode, but gRPC method paths, metadata, statuses, timing and message sizes
+stay visible on the network. There is also no certificate path on either side
+and no way to manage trust. The proposal adds CA-based TLS that works with
+renewed certificates (no leaf pinning), a local trust manager, and typed error
+states in the Loading view. TLS can terminate at a reverse proxy such as
+Traefik (recommended; the VRipper server needs no TLS setup) or directly on
+the server from PEM files with hot reload. Generated/managed server
+certificates are deferred to a later step.
+
+### Friction findings
+
+1. **Transport is plaintext** — `GrpcServer` binds plaintext and
+   `GrpcEndpointService` builds the channel with `usePlaintext()`. The new
+   `vripper-auth` metadata and message framing are readable on the wire even
+   though payloads are AES-GCM encrypted.
+2. **No certificate setup or trust UI** — no server properties, no client
+   trust store handling beyond the JVM default, no place to inspect the
+   presented certificate, import a CA, or remove trust.
+3. **No TLS failure taxonomy** — Loading step 2 only distinguishes unreachable
+   vs. bad passcode; expired, untrusted, hostname-mismatch and non-TLS servers
+   would all surface as a generic connect failure.
+4. **Pinning would break renewal** — pinning a self-signed leaf fails on every
+   renewal/expiry, requires manual re-trust, and has no clean unpin/replace
+   path.
+5. **Server setup is manual in v1** — there is no TLS configuration at all
+   today; the first version loads operator-provided PEM certificate/key files
+   and reloads them on change when TLS terminates directly at VRipper. A
+   reverse proxy (Traefik, nginx) can terminate TLS instead with no server
+   changes; generated/managed certificates are deferred.
+
+### Proposed direction
+
+- **Certificates & trust dialog** (`880 × 780`, min `720 × 600`, resizable,
+  shared hero/cards/footer chrome) opened from **File → Certificates &
+  trust…**, from **Change session**, and from TLS failure states.
+  - *Current remote connection* card: host/port, TLS version, subject, issuer,
+    SANs, validity with days left, trust source, SHA-256 fingerprint, and the
+    connection's verified state (`StatusPillSpec`).
+  - *Trusted authorities* card: imported CA certificates (name, import date,
+    expiry, host using it) with **Remove** per row, an always-on system trust
+    store note, and **Import CA certificate…** (PEM/CRT file picker under
+    `${VRIPPER_DIR}/trust/ca/`).
+  - *TLS endpoint* card covering both topologies: **Behind proxy** (TLS
+    terminates at Traefik/nginx, server listener stays plaintext, proxy handles
+    renewals) and **Direct · PEM files** (leaf validity, issuing CA, chain
+    trust, replaced files reloaded automatically). No in-app renew/export
+    actions yet.
+- **Change session · Transport security** — **Encrypted (TLS)** / **Plain**
+  selector in `SessionFragment`, persisted per connection in
+  `WidgetSettings.RemoteSession`; TLS shows the current trust pill and a
+  **Manage certificates…** link; Plain shows an inline warning that traffic is
+  not encrypted in transit.
+- **Loading · certificate failure** — step 2 gets a typed TLS failure state
+  (expired, not yet valid, untrusted issuer, hostname mismatch, not a TLS
+  server) with the concrete error detail and **View certificate** alongside
+  Exit / Change session / Retry.
+
+### Technical design (proposal)
+
+- **Direct server TLS (optional)** — `application.properties`:
+  `grpc.tls.enabled`, `grpc.tls.certificate` (PEM, chain allowed),
+  `grpc.tls.private-key` (PEM). Files only for now; the server validates the
+  pair at startup and fails clearly when TLS is enabled but the files are
+  missing or invalid. A file watcher rebuilds the `SslContext` on replacement
+  without a restart. Accepts CA-signed certificates (Let’s Encrypt, corporate
+  CA) or a self-signed certificate.
+- **Reverse proxy (first-class, recommended)** — Traefik/nginx terminates TLS
+  on its own entry point (e.g. `:443`) and forwards HTTP/2 (h2c) to the VRipper
+  gRPC port on the internal network. The VRipper server stays plaintext and
+  needs **no TLS configuration**; keep its gRPC port unpublished externally.
+  Clients connect to the proxy (`vripper.example.com:443`) with **Encrypted
+  (TLS)**; trust, hostname verification, typed failures and automatic
+  certificate rotation at the proxy all work unchanged. The server reports its
+  own listener as plaintext, so a TLS client connection to a plaintext server
+  listener marks termination as upstream (the **Behind proxy** state in the TLS
+  endpoint card). A Traefik HTTP router needs an h2c backend transport:
+
+  ```yaml
+  http:
+    routers:
+      vripper:
+        rule: Host(`vripper.example.com`)
+        entryPoints: [websecure]
+        service: vripper
+        tls:
+          certResolver: letsencrypt
+    services:
+      vripper:
+        loadBalancer:
+          serversTransport: vripper-h2c
+          servers:
+            - url: "http://vripper:30000"
+    serversTransports:
+      vripper-h2c:
+        scheme: h2c
+  ```
+
+  For TCP passthrough (TLS ends at VRipper), use the direct PEM files setup
+  instead.
+- **Files mode (direct)** — the operator renews externally and replaces the PEM
+  files; clients need no changes when the new leaf chains to the same trusted
+  CA; a self-signed replacement needs a new import.
+- **SANs come from the endpoint certificate** — whatever terminates TLS
+  (Traefik ACME certificate or the server PEM file) must include SANs for every
+  hostname/IP clients use: DNS names match DNS SANs, IP addresses match IP SANs
+  (Subject CN is ignored). SANs are not generated by VRipper in this increment.
+- **Deferred — managed mode** — generated local CA and auto-renewing leaf,
+  in-app **Renew leaf now** / **Export CA certificate…**. Not part of this
+  increment.
+- **Client trust** — JVM default trust store (covers Let’s Encrypt / public
+  CAs served by the proxy) + imported CAs stored under
+  `${VRIPPER_DIR}/trust/ca/*.pem` (internal/private CAs); hostname verification
+  always on; no leaf pinning and no TOFU bypass.
+- **Import / Remove CA certificate…** — file picker for PEM/CRT files, parses
+  the X.509 certificate(s), rejects private keys or unreadable data, and shows
+  a confirmation with subject, issuer, validity, SHA-256 fingerprint and
+  whether the certificate is a CA or a single self-signed cert (warning that
+  single-cert trust requires re-import after renewal). On confirm, only the
+  public certificate is copied to `${VRIPPER_DIR}/trust/ca/<cn>-<fp8>.pem`;
+  Remove deletes that file. At connect time, a composite trust manager accepts
+  a chain if either the JVM default trust store or an imported anchor validates
+  it; hostname/IP verification stays on. Changes take effect on the next
+  connection; nothing is written to the OS trust store.
+- **Renewal vs. pinning** — trust anchors at the CA; a renewed leaf signed by
+  the same CA validates automatically (Traefik ACME renewal, Let’s Encrypt,
+  corporate CA). **Self-signed / pinning:** import the self-signed cert as a
+  trust anchor; “unpin” is simply removing it in Trusted authorities. When it
+  expires (or its key rotates) verification fails until a new anchor is
+  imported — CA-signed certificates (or proxy ACME) avoid this by keeping the
+  CA stable while the leaf is replaced. CA expiry/rotation always requires an
+  explicit re-import, never silently.
+- **Failure mapping** — classify TLS handshake errors in `connect` into typed
+  `EndpointFailure.Tls` values (`TlsFailureReason`: expired, not yet valid,
+  untrusted issuer, hostname mismatch, not a TLS server, handshake failed),
+  round-trip them as gRPC `UNAVAILABLE` + `vripper-error-code` trailers, and
+  route them to the Loading step-2 state with **View certificate**; passcode
+  failures stay `PermissionDenied` at step 2.
+- **Implemented details / deviations from the proposal**
+  - Import rejects expired and not-yet-valid certificates before confirmation;
+    duplicate certificates are a no-op by SHA-256 fingerprint. Files are written
+    atomically to `${VRIPPER_DIR}/trust/ca/<sanitized-cn>-<fp8>.pem`; import
+    date is derived from the file timestamp and metadata is re-derived by
+    parsing the folder.
+  - Remove asks for confirmation (calling out when the current connection uses
+    that authority) and deletes only the stored public PEM file; trust changes
+    apply on the next connection and the OS trust store is never modified.
+  - The Certificates dialog derives the endpoint topology from the server's
+    reported listener (`ServerInfo.tlsEnabled`) plus the live TLS session
+    record; direct server PEM files are watched every 2 seconds and swapped via
+    `ReloadingServerSslContext` without restarting the process (previous context
+    stays active if replacement files are invalid). `grpc-netty-shaded` in
+    `vripper-web` is compile scope so the server can build the `SslContext`.
+  - Loading `View certificate` opens the same Certificates & trust dialog
+    (resizable); SessionFragment sizes to 640 × 780 (min 560 × 680) to fit the
+    transport card.
+  - Diagnostics adds **Transport security** and **Server TLS listener** rows in
+    the Server scope (live TLS version/trust/leaf or plaintext warning).
+- **Dependencies** — both sides already ship `grpc-netty-shaded`; use
+  `NettyServerBuilder.sslContext` / `NettyChannelBuilder.sslContext` with
+  `GrpcSslContexts`, so no new artifacts are required.
+
+### Code anchors
+
+| Area | File |
+|------|------|
+| Change session dialog | `vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/SessionFragment.kt` |
+| Remote session settings | `vripper-gui/src/main/kotlin/me/vripper/gui/model/RemoteSessionModel.kt`, `.../utils/WidgetSettings.kt` |
+| Client channel / connect | `vripper-gui/src/main/kotlin/me/vripper/gui/services/GrpcEndpointService.kt` |
+| Loading states | `vripper-gui/src/main/kotlin/me/vripper/gui/components/views/LoadingView.kt` |
+| Menu entry point | `vripper-gui/src/main/kotlin/me/vripper/gui/components/views/MenuBarView.kt` |
+| gRPC server / config | `vripper-web/src/main/kotlin/me/vripper/web/grpc/GrpcServer.kt`, `vripper-web/src/main/resources/application.properties` (cert/key PEM + reload) |
+| Failure mapping | `vripper-core/src/main/kotlin/me/vripper/endpoint/EndpointGrpc.kt`, `EndpointFailure.kt` |
+| Certificates & trust dialog | `vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/CertificatesFragment.kt` |
+| TLS client support / trust store | `vripper-gui/src/main/kotlin/me/vripper/gui/tls/TlsClientSupport.kt`, `TrustedAuthoritiesStore.kt` |
+| TLS model / server metadata | `vripper-core/src/main/kotlin/me/vripper/tls/` (`CertificateInspector`, `TlsNameMatcher`, `ServerTlsRuntime`), `me/vripper/endpoint/EndpointFailure.kt`, `EndpointGrpc.kt` |
+| Direct server TLS reload | `vripper-web/src/main/kotlin/me/vripper/web/grpc/ReloadingServerSslContext.kt` |
+| Diagnostics server scope | `vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/DiagnosticsFragment.kt` |
+| Shared chrome / pills | `vripper-gui/src/main/resources/me/vripper/gui/controls.css`, `.../components/StatusPills.kt` |

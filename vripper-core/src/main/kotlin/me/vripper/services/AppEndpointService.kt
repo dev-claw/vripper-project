@@ -16,6 +16,7 @@ import me.vripper.services.download.DownloadService
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskFactory
 import me.vripper.tasks.TaskStatus
+import me.vripper.tls.ServerTlsRuntime
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
@@ -480,6 +481,12 @@ internal class AppEndpointService(
             processors = runtime.availableProcessors(),
             gcCount = gcBeans.sumOf { it.collectionCount.coerceAtLeast(0) },
             gcTimeMillis = gcBeans.sumOf { it.collectionTime.coerceAtLeast(0) },
+            tlsEnabled = ServerTlsRuntime.certificate != null,
+            tlsCertificateSubject = ServerTlsRuntime.certificate?.subject.orEmpty(),
+            tlsCertificateIssuer = ServerTlsRuntime.certificate?.issuer.orEmpty(),
+            tlsCertificateNotAfter = ServerTlsRuntime.certificate?.notAfter?.toEpochMilli() ?: 0L,
+            tlsCertificateFingerprint = ServerTlsRuntime.certificate?.fingerprintSha256.orEmpty(),
+            tlsCertificateSans = ServerTlsRuntime.certificate?.subjectAltNames.orEmpty(),
         )
     }
 
@@ -572,7 +579,7 @@ internal class AppEndpointService(
         )
     )
 
-    override suspend fun connect(host: String, port: Int, passPhrase: String) {
+    override suspend fun connect(host: String, port: Int, passPhrase: String, transport: RemoteTransport) {
     }
 
     override suspend fun disconnect() {

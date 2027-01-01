@@ -2,16 +2,19 @@ package me.vripper.gui.services
 
 import io.grpc.ConnectivityState
 import io.grpc.ManagedChannel
-import io.grpc.ManagedChannelBuilder
+import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import me.vripper.endpoint.EndpointException
 import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointFailure.Tls
 import me.vripper.endpoint.EndpointGrpc
 import me.vripper.entities.*
 import me.vripper.event.ThreadNewPostsEvent
+import me.vripper.gui.tls.*
 import me.vripper.model.*
 import me.vripper.model.DownloadRequest
 import me.vripper.model.DownloadSpeed
@@ -31,10 +34,15 @@ import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
+import me.vripper.tls.CertificateInspector
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 
-internal class GrpcEndpointService : IAppEndpointService {
+internal class GrpcEndpointService(
+    private val connectTimeoutMillis: Long = DEFAULT_CONNECT_TIMEOUT_MS,
+    private val trustStoreProvider: () -> TrustedAuthoritiesStore = { TrustedAuthoritiesStore.default() },
+) : IAppEndpointService {
 
     @Volatile
     private var channel: ManagedChannel? = null
@@ -48,6 +56,8 @@ internal class GrpcEndpointService : IAppEndpointService {
 
     internal companion object {
         private const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
+        private const val DEFAULT_CONNECT_TIMEOUT_MS = 5_000L
+        private const val CONNECT_POLL_MILLIS = 25L
     }
 
     override suspend fun scanLinks(postLinks: String, origin: IPostCommandEndpoint.ScanOrigin) {
@@ -351,6 +361,12 @@ internal class GrpcEndpointService : IAppEndpointService {
             processors = info.processors,
             gcCount = info.gcCount,
             gcTimeMillis = info.gcTimeMillis,
+            tlsEnabled = info.tlsEnabled,
+            tlsCertificateSubject = info.tlsCertificateSubject,
+            tlsCertificateIssuer = info.tlsCertificateIssuer,
+            tlsCertificateNotAfter = info.tlsCertificateNotAfter,
+            tlsCertificateFingerprint = info.tlsCertificateFingerprint,
+            tlsCertificateSans = info.tlsCertificateSansList,
         )
 
     private fun mapper(notification: EndpointServiceOuterClass.ThreadNewPosts): ThreadNewPostsEvent =
@@ -787,17 +803,118 @@ internal class GrpcEndpointService : IAppEndpointService {
         )
     }
 
-    override suspend fun connect(host: String, port: Int, passPhrase: String) {
-        synchronized(this) {
+    override suspend fun connect(
+        host: String,
+        port: Int,
+        passPhrase: String,
+        transport: RemoteTransport,
+    ) {
+        val targetHost = host.trim().removeSurrounding("[", "]")
+        var tlsContext: TlsClientContext? = null
+        val newChannel = synchronized(this) {
             disconnectLocked()
-            val newChannel = ManagedChannelBuilder.forAddress(host, port)
+            val builder = NettyChannelBuilder.forAddress(targetHost, port)
                 .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
-                .usePlaintext()
+            if (transport == RemoteTransport.TLS) {
+                val context = TlsClientSupport.prepare(trustStoreProvider())
+                tlsContext = context
+                builder.sslContext(context.sslContext)
+            } else {
+                builder.usePlaintext()
+            }
+            val created = builder
+                .intercept(ClientAuthInterceptor(passPhrase))
                 .intercept(ClientE2eEncryptingInterceptor(passPhrase))
                 .build()
-            channel = newChannel
-            endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(newChannel)
+            channel = created
+            endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(created)
+            created
         }
+        val context = tlsContext
+        try {
+            awaitReady(newChannel, targetHost, context)
+            authenticate(newChannel)
+            if (transport == RemoteTransport.TLS && context != null) {
+                TlsClientSupport.recordConnection(targetHost, port, context)
+                    ?.let(TlsSessionRegistry::set)
+            }
+        } catch (failure: Throwable) {
+            synchronized(this) {
+                if (channel === newChannel) disconnectLocked()
+            }
+            if (context != null) recordTlsFailure(targetHost, port, context, failure)
+            throw failure
+        }
+    }
+
+    private fun recordTlsFailure(host: String, port: Int, context: TlsClientContext, failure: Throwable) {
+        val endpointFailure = when (failure) {
+            is EndpointException -> failure.failure
+            else -> EndpointGrpc.fromThrowable(failure)
+        }
+        val reason = (endpointFailure as? Tls)?.reason ?: return
+        val chain = context.diagnostics.chain.map { CertificateInspector.info(it) }
+        TlsSessionRegistry.recordFailure(
+            TlsFailedAttempt(
+                host = host,
+                port = port,
+                reason = reason,
+                message = endpointFailure.message,
+                chain = chain,
+                attemptedAt = java.time.Instant.now(),
+            )
+        )
+    }
+
+    private suspend fun awaitReady(target: ManagedChannel, host: String, tlsContext: TlsClientContext?) {
+        val deadline = System.nanoTime() + connectTimeoutMillis * 1_000_000
+        while (true) {
+            when (target.getState(true)) {
+                ConnectivityState.READY -> return
+                ConnectivityState.TRANSIENT_FAILURE -> {
+                    if (tlsContext != null) {
+                        val probeFailure = probeFailure(target)
+                        if (probeFailure == null) {
+                            // The channel recovered while probing; re-check its state instead of
+                            // classifying a null failure against the populated certificate chain.
+                            if (target.getState(false) == ConnectivityState.READY) return
+                        } else {
+                            val classified = TlsFailureClassifier.classify(host, tlsContext, probeFailure)
+                            throw EndpointException(classified, probeFailure)
+                        }
+                    } else {
+                        throw EndpointException(EndpointFailure.Unavailable("Connection failed"))
+                    }
+                }
+
+                ConnectivityState.SHUTDOWN ->
+                    throw EndpointException(EndpointFailure.Unavailable("Connection closed"))
+
+                ConnectivityState.IDLE, ConnectivityState.CONNECTING -> Unit
+            }
+            val remainingNanos = deadline - System.nanoTime()
+            if (remainingNanos <= 0) {
+                throw EndpointException(EndpointFailure.Unavailable("Connection timed out"))
+            }
+            delay(minOf(CONNECT_POLL_MILLIS, (remainingNanos / 1_000_000).coerceAtLeast(1)))
+        }
+    }
+
+    private suspend fun probeFailure(target: ManagedChannel): Throwable? = try {
+        EndpointServiceGrpcKt.EndpointServiceCoroutineStub(target)
+            .withDeadlineAfter(connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .getVersion(EmptyRequest.getDefaultInstance())
+        null
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (throwable: Throwable) {
+        throwable
+    }
+
+    private suspend fun authenticate(target: ManagedChannel) {
+        EndpointServiceGrpcKt.EndpointServiceCoroutineStub(target)
+            .withDeadlineAfter(connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .getVersion(EmptyRequest.getDefaultInstance())
     }
 
     override suspend fun disconnect() {
@@ -810,6 +927,7 @@ internal class GrpcEndpointService : IAppEndpointService {
         val currentChannel = channel
         channel = null
         endpointServiceCoroutineStub = null
+        TlsSessionRegistry.clear()
         try {
             currentChannel?.shutdownNow()
         } catch (_: Exception) {

@@ -123,7 +123,8 @@ object GuiErrorReporter {
         classify(EndpointGrpc.fromThrowable(throwable))
 
     internal fun classify(failure: EndpointFailure): ErrorKind = when (failure) {
-        is EndpointFailure.Unavailable -> ErrorKind.TRANSPORT
+        is EndpointFailure.Unavailable,
+        is EndpointFailure.Tls -> ErrorKind.TRANSPORT
         is EndpointFailure.Validation,
         is EndpointFailure.NotFound,
         is EndpointFailure.Conflict,

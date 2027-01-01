@@ -177,6 +177,12 @@ message ServerInfoResponse {
   int32 processors = 22;
   int64 gcCount = 23;
   int64 gcTimeMillis = 24;
+  bool tlsEnabled = 25;
+  string tlsCertificateSubject = 26;
+  string tlsCertificateIssuer = 27;
+  int64 tlsCertificateNotAfter = 28;
+  string tlsCertificateFingerprint = 29;
+  repeated string tlsCertificateSans = 30;
 }
 enum MovePositionEnum {
   UP = 0;

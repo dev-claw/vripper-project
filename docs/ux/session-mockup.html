@@ -627,7 +627,7 @@
            ============================================================ */
         .pro-session {
             width: 640px;
-            height: 620px;
+            height: 780px;
         }
 
         .pro-hero {
@@ -800,6 +800,79 @@
             line-height: 1.42;
         }
 
+        .target-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .transport-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .transport-card[data-transport="plain"] .source-icon {
+            color: var(--warning);
+        }
+
+        .transport-card[data-transport="plain"][aria-checked="true"] {
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+        }
+
+        .transport-card[data-transport="plain"][aria-checked="true"] .source-icon {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 32%, transparent);
+        }
+
+        .transport-card[data-transport="plain"][aria-checked="true"] .source-title {
+            color: var(--warning);
+        }
+
+        .trust-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .trust-row a {
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 650;
+            text-decoration: none;
+        }
+
+        .trust-row a:hover {
+            text-decoration: underline;
+        }
+
+        .transport-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 7px;
+            background: var(--warning-soft);
+            border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+            color: var(--warning);
+            font-size: 10.5px;
+            line-height: 1.42;
+        }
+
+        .transport-note[hidden] {
+            display: none;
+        }
+
+        .transport-note .ico {
+            width: 13px;
+            height: 13px;
+            flex: none;
+            margin-top: 1px;
+        }
+
         .info-row {
             display: flex;
             align-items: flex-start;
@@ -945,28 +1018,28 @@
         }
 
         .c1 {
-            top: 162px;
+            top: 82px;
             left: 1002px;
         }
 
         .c2 {
-            top: 286px;
+            top: 262px;
             left: 1006px;
         }
 
         .c3 {
-            top: 478px;
+            top: 470px;
             left: 1006px;
         }
 
         .c4 {
-            top: 692px;
-            left: 354px;
+            top: 640px;
+            left: 1006px;
         }
 
         .c5 {
-            top: 692px;
-            left: 1002px;
+            top: 786px;
+            left: 354px;
         }
 
         /* Notes drawer */
@@ -1208,6 +1281,14 @@
         <line x1="6" y1="6" x2="6.01" y2="6"/>
         <line x1="6" y1="18" x2="6.01" y2="18"/>
     </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2"/>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6l-7-3Z"/>
+        <path d="m9 12 2 2 4-4"/>
+    </symbol>
     <symbol id="i-globe" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="10"/>
         <line x1="2" y1="12" x2="22" y2="12"/>
@@ -1351,7 +1432,7 @@
                     <strong>Proposed · Change session</strong>
                     <span class="pill">interactive in mockup — click Local / Remote, edit host or port</span>
                 </div>
-                <div class="board-note right"><span class="pill">640 × 620 · min 540 × 540</span></div>
+                <div class="board-note right"><span class="pill">640 × 780 · min 560 × 680</span></div>
 
                 <div class="os-window pro-session" role="dialog" aria-label="Change session">
                     <div class="win-titlebar">
@@ -1428,41 +1509,84 @@
                             </div>
                         </section>
 
-                        <section class="session-card target-panel" id="remotePanel"
-                                 aria-label="Remote server details">
-                            <div class="card-head">
-                                <h2 class="card-title">Connection details</h2>
-                                <p class="card-sub">Enter the address and passcode configured on the VRipper
-                                    server.</p>
-                            </div>
-                            <div class="field-grid">
+                        <div class="target-panel target-stack" id="remotePanel"
+                             aria-label="Remote server details">
+                            <section class="session-card" aria-label="Connection details">
+                                <div class="card-head">
+                                    <h2 class="card-title">Connection details</h2>
+                                    <p class="card-sub">Enter the address and passcode configured on the VRipper
+                                        server.</p>
+                                </div>
+                                <div class="field-grid">
+                                    <label class="field-col">
+                                        <span class="field-label">Host</span>
+                                        <input class="text-input" id="hostInput" type="text" value="vripper.example.com"
+                                               placeholder="server.example.com or 192.168.1.20" autocomplete="off"
+                                               spellcheck="false"
+                                               aria-label="Host">
+                                    </label>
+                                    <label class="field-col">
+                                        <span class="field-label">Port</span>
+                                        <input class="text-input" id="portInput" type="text" value="30000"
+                                               placeholder="30000" inputmode="numeric" autocomplete="off"
+                                               aria-label="Port">
+                                    </label>
+                                </div>
                                 <label class="field-col">
-                                    <span class="field-label">Host</span>
-                                    <input class="text-input" id="hostInput" type="text" value="vripper.example.com"
-                                           placeholder="server.example.com or 192.168.1.20" autocomplete="off"
-                                           spellcheck="false"
-                                           aria-label="Host">
+                                    <span class="field-label">Passcode</span>
+                                    <input class="text-input" id="passcodeInput" type="password" value="123"
+                                           placeholder="Server passcode" autocomplete="off" aria-label="Passcode">
+                                    <span class="field-hint">Must match the passcode configured on the server.</span>
                                 </label>
-                                <label class="field-col">
-                                    <span class="field-label">Port</span>
-                                    <input class="text-input" id="portInput" type="text" value="30000"
-                                           placeholder="30000" inputmode="numeric" autocomplete="off"
-                                           aria-label="Port">
-                                </label>
-                            </div>
-                            <label class="field-col">
-                                <span class="field-label">Passcode</span>
-                                <input class="text-input" id="passcodeInput" type="password" value="123"
-                                       placeholder="Server passcode" autocomplete="off" aria-label="Passcode">
-                                <span class="field-hint">Must match the passcode configured on the server.</span>
-                            </label>
-                            <div class="validation" id="validationBanner" role="alert">
-                                <svg class="ico" aria-hidden="true">
-                                    <use href="#i-alert"/>
-                                </svg>
-                                <span id="validationText"></span>
-                            </div>
-                        </section>
+                                <div class="validation" id="validationBanner" role="alert">
+                                    <svg class="ico" aria-hidden="true">
+                                        <use href="#i-alert"/>
+                                    </svg>
+                                    <span id="validationText"></span>
+                                </div>
+                            </section>
+                            <section class="session-card" aria-label="Transport security">
+                                <div class="card-head">
+                                    <h2 class="card-title">Transport security</h2>
+                                    <p class="card-sub">TLS encrypts the connection in transit and verifies the server
+                                        certificate. Plain leaves metadata and status visible on the network.</p>
+                                </div>
+                                <div class="transport-grid" role="radiogroup" aria-label="Transport security">
+                                    <button type="button" class="source-card transport-card" id="tlsCard" role="radio"
+                                            aria-checked="true" data-transport="tls" tabindex="0">
+                                        <span class="source-icon" aria-hidden="true">
+                                            <svg class="ico"><use href="#i-lock"/></svg>
+                                        </span>
+                                        <span class="source-copy">
+                                            <span class="source-title">Encrypted (TLS)</span>
+                                            <span class="source-desc">Recommended. Verifies the server certificate and encrypts all traffic.</span>
+                                        </span>
+                                    </button>
+                                    <button type="button" class="source-card transport-card" id="plainCard" role="radio"
+                                            aria-checked="false" data-transport="plain" tabindex="-1">
+                                        <span class="source-icon" aria-hidden="true">
+                                            <svg class="ico"><use href="#i-alert"/></svg>
+                                        </span>
+                                        <span class="source-copy">
+                                            <span class="source-title">Plain</span>
+                                            <span class="source-desc">Not encrypted in transit. Only for a trusted local network.</span>
+                                        </span>
+                                    </button>
+                                </div>
+                                <div class="trust-row" id="trustRow">
+                                    <span class="status-pill success">
+                                        <svg class="ico"><use href="#i-shield"/></svg>
+                                        Trusted via system trust store
+                                    </span>
+                                    <a href="#proposed" aria-label="Manage certificates in Certificates and trust">Manage certificates…</a>
+                                </div>
+                                <div class="transport-note" id="plainNote" role="alert" hidden>
+                                    <svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>
+                                    <span>Traffic will not be encrypted in transit. The passcode and payloads are only
+                                        protected by the legacy message encryption on this connection.</span>
+                                </div>
+                            </section>
+                        </div>
                     </div>
 
                     <footer class="pro-footer">
@@ -1513,8 +1637,9 @@
                 starts <code>AppManager.start()</code>; confirming Remote saves host, port and passcode so
                 <code>LoadingView</code> connects the gRPC endpoint and runs the version check.
             </li>
-            <li><span class="b"></span>Host, port and passcode persist through <code>WidgetSettings.RemoteSession</code>
-                (<code>host</code>, <code>port</code>, <code>passPhrase</code>) and survive restarts.
+            <li><span class="b"></span>Host, port, passcode and transport persist through
+                <code>WidgetSettings.RemoteSession</code> (<code>host</code>, <code>port</code>,
+                <code>passPhrase</code>, <code>transport</code>) and survive restarts; legacy settings default to TLS.
             </li>
             <li><span class="b"></span>The modal closes on Esc, and the current session is stopped and disconnected
                 before the new one starts.
@@ -1548,7 +1673,7 @@
     <div class="note-block">
         <h4>Proposed direction (implemented)</h4>
         <ul class="note-list">
-            <li><span class="n">1</span><b>Shared single-surface dialog.</b> 640 × 620 default, 540 × 540 minimum,
+            <li><span class="n">1</span><b>Shared single-surface dialog.</b> 640 × 780 default, 560 × 680 minimum,
                 resizable; hero with <code>LINK_2</code> icon tile, <b>Change session</b> title, one-line consequence
                 copy and a <b>Current · Local / Remote</b> status pill.
             </li>
@@ -1561,11 +1686,16 @@
                 labels, prompt text and passcode hint. Edits are staged until confirm, so Cancel/Esc never persists
                 half-typed values.
             </li>
-            <li><span class="n">4</span><b>Inline validation.</b> Blank host and ports outside 1–65535 show a danger
+            <li><span class="n">4</span><b>Transport security card.</b> Remote adds <b>Encrypted (TLS)</b> /
+                <b>Plain</b> selector cards, a trust status pill (verified session, last failed attempt, or the system
+                store plus imported CA count) with a <b>Manage certificates…</b> link, and an inline warning when Plain
+                is selected. The choice is persisted with the connection.
+            </li>
+            <li><span class="n">5</span><b>Inline validation.</b> Blank host and ports outside 1–65535 show a danger
                 banner and disable the primary action. The old 0–65535 Spinner is replaced by a validated text field;
                 valid edits are still trimmed before saving.
             </li>
-            <li><span class="n">5</span><b>Contextual footer.</b> Hint reads <code>Esc cancels · Enter confirms</code>;
+            <li><span class="n">6</span><b>Contextual footer.</b> Hint reads <code>Esc cancels · Enter confirms</code>;
                 <b>Cancel</b> closes without changes; the accent default action reflects the choice (<b>Start local
                     session</b> with play icon, or <b>Connect to server</b> with log-in icon). The switching flow,
                 saving
@@ -1573,19 +1703,21 @@
             </li>
         </ul>
         <p class="note-callout">Shipped in <code>SessionFragment</code> with shared hero/card/footer chrome and
-            <code>.vripper-session-*</code> source-card and validation styles. Each open reloads the staged draft and
-            current-session pill from saved settings, and both entry points no longer override the stage minimum. The
-            proposed dialog in this mockup is interactive: click the local or remote card to swap panels and the
-            primary label, or edit Host / Port to see validation disable the primary action. All values are
+            <code>.vripper-session-*</code> source-card and validation styles, plus the transport security card from the
+            TLS design. Each open reloads the staged draft, transport and current-session pill from saved settings, and
+            both entry points no longer override the stage minimum. The proposed dialog in this mockup is interactive:
+            click the local or remote card to swap panels and the primary label, click Encrypted (TLS) / Plain to swap
+            the trust row and warning, or edit Host / Port to see validation disable the primary action. All values are
             illustrative; no session is actually switched.</p>
     </div>
     <div class="note-block">
         <h4>Source references</h4>
         <div class="anchor-list">
             <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/SessionFragment.kt</code>
-                <span>Implemented dialog: 640 × 620 default (540 × 540 minimum), hero + current pill, source cards,
-                    local/remote target panels, staged remote draft, validation, contextual primary button, Cancel and
-                    Esc discard, existing switch flow preserved.</span>
+                <span>Implemented dialog: 640 × 780 default (560 × 680 minimum), hero + current pill, source cards,
+                    local/remote target panels, transport security cards + trust row, staged remote draft,
+                    validation, contextual primary button, Cancel and Esc discard, existing switch flow
+                    preserved.</span>
             </div>
             <div><code>.../components/views/MenuBarView.kt</code> · <code>LoadingView.kt</code><span>Entry points:
                 File → Change session (Shift+S) and the File menu on the loading / retry screen; both open
@@ -1597,8 +1729,12 @@
             </div>
             <div><code>.../utils/WidgetSettings.kt</code> · <code>WidgetsViewModel.kt</code> ·
                 <code>WidgetsController.kt</code><span>Persisted <code>localSession</code> and
-                    <code>RemoteSession(host, port, passPhrase)</code>; staged remote values are written only on
-                    confirmation.</span>
+                    <code>RemoteSession(host, port, passPhrase, transport)</code>; staged remote values are written only
+                    on confirmation.</span>
+            </div>
+            <div><code>vripper-gui/.../components/fragments/CertificatesFragment.kt</code> ·
+                <code>.../tls/TlsClientSupport.kt</code><span><b>Manage certificates…</b> link target and the trust
+                    state source for the transport card (verified session or last failed attempt).</span>
             </div>
             <div><code>.../components/fragments/AboutFragment.kt</code> · <code>AddLinksFragment.kt</code><span>Shared
                 single-surface hero/card/footer chrome, sizing and default-button patterns.</span>
@@ -1735,7 +1871,26 @@
         });
         [hostInput, portInput].forEach(input => input.addEventListener('input', renderProposed));
 
+        const tlsCard = document.getElementById('tlsCard');
+        const plainCard = document.getElementById('plainCard');
+        const trustRow = document.getElementById('trustRow');
+        const plainNote = document.getElementById('plainNote');
+
+        function renderTransport(tls) {
+            tlsCard.setAttribute('aria-checked', String(tls));
+            plainCard.setAttribute('aria-checked', String(!tls));
+            tlsCard.tabIndex = tls ? 0 : -1;
+            plainCard.tabIndex = tls ? -1 : 0;
+            trustRow.hidden = !tls;
+            trustRow.style.display = tls ? '' : 'none';
+            plainNote.hidden = tls;
+        }
+
+        tlsCard.addEventListener('click', () => renderTransport(true));
+        plainCard.addEventListener('click', () => renderTransport(false));
+
         renderProposed();
+        renderTransport(true);
     })();
 </script>
 </body>

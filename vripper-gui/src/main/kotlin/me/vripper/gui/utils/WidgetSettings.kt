@@ -50,6 +50,7 @@ object WidgetSettings {
         val host: String = "",
         val port: Int = 30000,
         val passPhrase: String = "",
+        val transport: String = "TLS",
     )
 
     @Serializable
@@ -162,6 +163,7 @@ object WidgetSettings {
                     host = currentSettings.remoteSessionModel.host,
                     port = currentSettings.remoteSessionModel.port,
                     passPhrase = currentSettings.remoteSessionModel.passcode,
+                    transport = currentSettings.remoteSessionModel.transport.setting,
                 ),
                 imageViewerSettings = ImageViewerSettings(
                     decodedCacheMb = currentSettings.imageViewerSettingsModel.decodedCacheMb,

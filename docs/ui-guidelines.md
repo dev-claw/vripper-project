@@ -41,6 +41,10 @@ Companion references:
 - [`docs/ux/loading-mockup.html`](ux/loading-mockup.html) — historical v7.6
   reconstruction vs. implemented branded Loading view startup surface with
   Connecting / Connection failed / Version mismatch state preview.
+- [`docs/ux/tls-certificates-mockup.html`](ux/tls-certificates-mockup.html) —
+  implemented design for signed-certificate TLS on the remote gRPC transport:
+  Certificates & trust manager, Change session transport selector, and Loading
+  certificate-failure state.
 - [`vripper-gui/docs/fx-framework.md`](../vripper-gui/docs/fx-framework.md) —
   the small JavaFX DSL/lifecycle layer used by the GUI.
 - `vripper-gui/src/test/kotlin/me/vripper/gui/utils/TypographyTest.kt` —

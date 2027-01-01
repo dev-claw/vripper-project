@@ -1,0 +1,2855 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Certificates &amp; trust (TLS) UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button, input {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .mono {
+            font-family: var(--mono);
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .state-bar {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        body[data-view="current"] .state-bar {
+            display: none;
+        }
+
+        .state-label {
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            margin-right: 2px;
+        }
+
+        .state-btn {
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .state-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .state-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .state-note {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        .desk-board {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        /* Proposed boards toggle */
+        .pro-board {
+            display: none;
+        }
+
+        body[data-mode="manager"] .pro-board[data-board="manager"],
+        body[data-mode="session"] .pro-board[data-board="session"],
+        body[data-mode="loading"] .pro-board[data-board="loading"] {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 3;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .pro-board[data-board="loading"] .board-note {
+            top: 72px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: .32;
+            pointer-events: none;
+        }
+
+        .fake-app-bar {
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .fake-pill {
+            height: 9px;
+            width: 92px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+
+        .fake-pill.short {
+            width: 52px;
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 210px;
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+            align-content: start;
+            border-right: 1px solid var(--border-soft);
+            background: var(--sidebar);
+        }
+
+        .fake-side i {
+            display: block;
+            height: 26px;
+            border-radius: 6px;
+            background: var(--border-soft);
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .fake-main .row {
+            height: 58px;
+            border-radius: 8px;
+            background: var(--border-soft);
+            margin-bottom: 10px;
+        }
+
+        .fake-main .row.short {
+            width: 42%;
+        }
+
+        .os-window {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 2;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-2);
+            border-color: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.primary[disabled] {
+            background: var(--panel-2);
+            border-color: var(--border);
+            color: var(--muted);
+            cursor: default;
+        }
+
+        .link-btn {
+            border: 0;
+            background: transparent;
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+            white-space: nowrap;
+        }
+
+        .link-btn:hover {
+            text-decoration: underline;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-pill.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-pill.danger {
+            color: var(--danger);
+            background: var(--danger-soft);
+            border-color: color-mix(in srgb, var(--danger) 26%, transparent);
+        }
+
+        .status-pill.warning {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 24%, transparent);
+        }
+
+        .status-pill.neutral {
+            color: var(--text-2);
+            background: var(--panel-2);
+            border-color: var(--border);
+        }
+
+        .kbd {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 9.5px;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        /* ============================================================
+           Shared single-surface dialog chrome + Change session dialog
+           ============================================================ */
+        .pro-session,
+        .cur-session {
+            width: 640px;
+            height: 620px;
+        }
+
+        .pro-session-tls {
+            width: 640px;
+            height: 780px;
+        }
+
+        .pro-hero {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 18px 22px 16px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .hero-icon {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        .hero-icon .ico {
+            width: 20px;
+            height: 20px;
+        }
+
+        .hero-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .hero-copy h1 {
+            margin: 0;
+            font-size: 17px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .hero-copy p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.4;
+        }
+
+        .pro-body {
+            flex: 1;
+            min-height: 0;
+            padding: 14px 20px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--window);
+            overflow: hidden;
+        }
+
+        .session-card,
+        .cert-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 13px 14px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-head {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .card-head-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -.005em;
+        }
+
+        .card-sub {
+            margin: 0;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .source-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .source-card {
+            appearance: none;
+            width: 100%;
+            min-width: 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 10px 11px;
+            text-align: left;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            cursor: pointer;
+            transition: border-color .14s ease, background .14s ease;
+        }
+
+        .source-card:hover {
+            border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+        }
+
+        .source-card[aria-checked="true"] {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+        }
+
+        .source-card:focus-visible,
+        .transport-card:focus-visible {
+            outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+            outline-offset: 1px;
+        }
+
+        .source-icon {
+            width: 32px;
+            height: 32px;
+            flex: none;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            background: var(--panel);
+            border: 1px solid var(--border);
+        }
+
+        .source-icon .ico {
+            width: 15px;
+            height: 15px;
+        }
+
+        .source-card[aria-checked="true"] .source-icon,
+        .transport-card[aria-checked="true"] .source-icon {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+        }
+
+        .source-copy {
+            min-width: 0;
+        }
+
+        .source-title {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .source-card[aria-checked="true"] .source-title,
+        .transport-card[aria-checked="true"] .source-title {
+            color: var(--accent);
+        }
+
+        .source-desc {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 10.8px;
+            line-height: 1.42;
+        }
+
+        .field-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 124px;
+            gap: 10px;
+            align-items: start;
+        }
+
+        .field-col {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .field-label {
+            font-size: 11px;
+            font-weight: 650;
+            color: var(--text);
+        }
+
+        .field-hint {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.4;
+        }
+
+        .text-input {
+            width: 100%;
+            height: 31px;
+            padding: 0 9px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            color: var(--text);
+            font-size: 12px;
+            outline: none;
+        }
+
+        .text-input::placeholder {
+            color: var(--muted);
+            opacity: .8;
+        }
+
+        .text-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        .pro-footer {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px 11px;
+            background: var(--panel);
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-footer .hint {
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .pro-footer .spacer {
+            flex: 1;
+        }
+
+        .footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Transport security (Change session addition) */
+        .transport-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .transport-card {
+            appearance: none;
+            width: 100%;
+            min-width: 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 9px 10px;
+            text-align: left;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            cursor: pointer;
+            transition: border-color .14s ease, background .14s ease;
+        }
+
+        .transport-card:hover {
+            border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+        }
+
+        .transport-card[aria-checked="true"] {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+        }
+
+        .transport-card.plain[aria-checked="true"] {
+            background: var(--warning-soft);
+            border-color: var(--warning);
+        }
+
+        .transport-card.plain[aria-checked="true"] .source-icon {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+        }
+
+        .transport-card.plain[aria-checked="true"] .source-title {
+            color: var(--warning);
+        }
+
+        .trust-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .transport-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            padding: 7px 9px;
+            border-radius: 7px;
+            background: var(--warning-soft);
+            border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+            color: var(--warning);
+            font-size: 10.5px;
+            line-height: 1.4;
+        }
+
+        .transport-note[hidden] {
+            display: none;
+        }
+
+        .transport-note .ico {
+            width: 12px;
+            height: 12px;
+            margin-top: 1px;
+        }
+
+        /* ============================================================
+           PROPOSED — Certificates & trust dialog
+           ============================================================ */
+        .pro-certs {
+            width: 880px;
+            height: 780px;
+        }
+
+        .pro-certs .pro-hero {
+            padding: 12px 22px 11px;
+        }
+
+        .pro-certs .pro-footer {
+            padding: 8px 22px 9px;
+        }
+
+        .cert-body {
+            padding: 8px 20px 6px;
+            gap: 8px;
+            overflow-y: auto;
+        }
+
+        .cert-card {
+            padding: 8px 13px;
+            gap: 6px;
+            flex: none;
+        }
+
+        .conn-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text);
+            font-size: 11.5px;
+        }
+
+        .conn-line .ico {
+            color: var(--muted);
+        }
+
+        .cert-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px 14px;
+        }
+
+        .kv {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            min-width: 0;
+        }
+
+        .kv .k {
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+        }
+
+        .kv .v {
+            font-size: 11px;
+            color: var(--text);
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+
+        .kv .v.mono {
+            font-size: 10px;
+        }
+
+        .kv.span2 {
+            grid-column: span 2;
+        }
+
+        .kv .v-meta {
+            color: var(--muted);
+        }
+
+        .ca-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .ca-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 7px;
+            background: var(--window);
+        }
+
+        .ca-icon {
+            width: 28px;
+            height: 28px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border-radius: 7px;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .ca-copy {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .ca-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .ca-meta {
+            font-size: 10px;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+
+        .info-line {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.4;
+        }
+
+        .info-line .ico {
+            width: 12px;
+            height: 12px;
+            color: var(--success);
+        }
+
+        .card-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .seg {
+            display: inline-flex;
+            flex: none;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--window);
+        }
+
+        .seg-btn {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 5px;
+            padding: 3px 7px;
+            font-size: 10px;
+            font-weight: 650;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .seg-btn:hover {
+            color: var(--text);
+        }
+
+        .seg-btn[aria-pressed="true"] {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .action-hint {
+            color: var(--muted);
+            font-size: 10px;
+            line-height: 1.35;
+            margin-left: auto;
+        }
+
+        .renew-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .renew-tile {
+            border: 1px solid var(--border-soft);
+            border-radius: 7px;
+            background: var(--window);
+            padding: 7px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .renew-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .renew-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .renew-value {
+            font-size: 10.5px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .renew-meta {
+            font-size: 10px;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+
+        /* ============================================================
+           PROPOSED — Loading view certificate failure
+           ============================================================ */
+        .pro-board[data-board="loading"] {
+            padding: 0;
+        }
+
+        .pro-desk {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(760px 460px at 50% 34%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%),
+            var(--window);
+            overflow: hidden;
+        }
+
+        .pro-topbar {
+            flex: none;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 0 22px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .pro-brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .pro-brand img {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+        }
+
+        .pro-brand strong {
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            white-space: nowrap;
+        }
+
+        .pro-brand span {
+            color: var(--muted);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .pro-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pro-top-actions .btn .kbd {
+            margin-left: 2px;
+        }
+
+        .pro-center {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding: 0 24px 22px;
+        }
+
+        .pro-lockup {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .pro-logo {
+            width: 68px;
+            height: 68px;
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .32);
+        }
+
+        .pro-title-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .pro-title-row h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.1;
+            font-weight: 750;
+            letter-spacing: -.02em;
+        }
+
+        .loading-card {
+            width: 580px;
+            max-width: 100%;
+            padding: 18px 20px 16px;
+            border-radius: 10px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, .18);
+        }
+
+        .pro-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .step-count {
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: .02em;
+        }
+
+        .pro-headline {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.3;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            overflow-wrap: anywhere;
+        }
+
+        .pro-sub {
+            margin: 5px 0 0;
+            color: var(--text-2);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .pro-detail {
+            margin-top: 13px;
+            padding: 9px 11px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+        }
+
+        .pro-detail.danger {
+            border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+            background: var(--danger-soft);
+        }
+
+        .detail-label {
+            display: block;
+            margin-bottom: 3px;
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+        }
+
+        .pro-detail code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            line-height: 1.5;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .pro-context {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 16px;
+            margin-top: 11px;
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .pro-context b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .steps {
+            list-style: none;
+            margin: 15px 0 0;
+            padding: 0;
+            display: grid;
+            gap: 8px;
+        }
+
+        .steps li {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        .steps li .step-ico {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--muted);
+        }
+
+        .steps li .step-ico .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.2;
+        }
+
+        .steps li.done {
+            color: var(--text-2);
+        }
+
+        .steps li.done .step-ico {
+            border-color: color-mix(in srgb, var(--success) 35%, transparent);
+            background: var(--success-soft);
+            color: var(--success);
+        }
+
+        .steps li.failed {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .steps li.failed .step-ico {
+            border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .steps li .step-detail {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .steps li.failed .step-detail {
+            color: var(--danger);
+        }
+
+        .pro-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 15px;
+            padding-top: 13px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-actions .spacer {
+            flex: 1;
+        }
+
+        .pro-hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: 10.5px;
+            text-align: center;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 100px;
+            left: 1120px;
+        }
+
+        .c2 {
+            top: 224px;
+            left: 1120px;
+        }
+
+        .c3 {
+            top: 346px;
+            left: 1120px;
+        }
+
+        .c4 {
+            top: 428px;
+            left: 1120px;
+        }
+
+        .c5 {
+            top: 596px;
+            left: 1120px;
+        }
+
+        .c6 {
+            top: 786px;
+            left: 1120px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 380px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 380px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(364px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code, .anchor-list code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            background: none;
+            border: 0;
+            padding: 0;
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed" data-mode="manager">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.4 1.4"/>
+        <path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-hard-drive" viewBox="0 0 24 24">
+        <line x1="22" y1="12" x2="2" y2="12"/>
+        <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+        <line x1="6" y1="16" x2="6.01" y2="16"/>
+        <line x1="10" y1="16" x2="10.01" y2="16"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24">
+        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+        <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+        <line x1="6" y1="6" x2="6.01" y2="6"/>
+        <line x1="6" y1="18" x2="6.01" y2="18"/>
+    </symbol>
+    <symbol id="i-login" viewBox="0 0 24 24">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+        <polyline points="10 17 15 12 10 7"/>
+        <line x1="15" y1="12" x2="3" y2="12"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="m9 12 2 2 4-4"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+        <path d="M10 11v6M14 11v6"/>
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-2.6-6.4"/>
+        <path d="M21 3v6h-6"/>
+    </symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3"/>
+        <path d="m9 9 6 6M15 9l-6 6"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Certificates &amp; trust (TLS)</strong>
+        <span>· static HTML/CSS mockup · proposed design implemented in 7.7.1 · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.7
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed"
+                aria-selected="true"
+                aria-controls="frameProposed">Proposed · implemented
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Remote session security</strong> — signed-certificate TLS over gRPC, CA-based (non-pinned)
+            trust, reverse-proxy or PEM-file termination.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="state-bar" role="group" aria-label="Preview proposed surface (mockup only)">
+        <span class="state-label">Proposed surface</span>
+        <button type="button" class="state-btn" data-mode-for="manager" aria-pressed="true">Certificates &amp; trust</button>
+        <button type="button" class="state-btn" data-mode-for="session" aria-pressed="false">Change session · TLS</button>
+        <button type="button" class="state-btn" data-mode-for="loading" aria-pressed="false">Loading · certificate error</button>
+        <span class="state-note">Remote TLS endpoint vripper.example.com:443 · certificate data is illustrative</span>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.7 reconstruction (Change session dialog)
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Change session dialog reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.7 reconstruction</strong><span class="pill">File → Change session (Shift+S)</span>
+                </div>
+                <div class="board-note right"><span class="pill">no transport security option · gRPC channel built with usePlaintext()</span>
+                </div>
+
+                <div class="os-window cur-session" role="dialog" aria-label="Change session">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Change session</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <div class="hero-icon" aria-hidden="true">
+                            <svg class="ico">
+                                <use href="#i-link"/>
+                            </svg>
+                        </div>
+                        <div class="hero-copy">
+                            <h1>Change session</h1>
+                            <p>Choose where VRipper runs. Switching stops the current session and reloads the
+                                workspace.</p>
+                        </div>
+                        <span class="status-pill accent">
+                            <svg class="ico"><use href="#i-server"/></svg>
+                            Current · Remote
+                        </span>
+                    </header>
+
+                    <div class="pro-body">
+                        <section class="session-card" aria-label="Session location">
+                            <div class="card-head">
+                                <h2 class="card-title">Where should VRipper run?</h2>
+                                <p class="card-sub">Local uses this computer. Remote connects the desktop app to a
+                                    VRipper server.</p>
+                            </div>
+                            <div class="source-grid" role="radiogroup" aria-label="Session source">
+                                <button type="button" class="source-card" role="radio" aria-checked="false"
+                                        tabindex="-1">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-hard-drive"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Local session</span>
+                                        <span class="source-desc">Run VRipper and download on this computer, with no server connection.</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="source-card" role="radio" aria-checked="true">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-server"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Remote server</span>
+                                        <span class="source-desc">Connect to a VRipper server using its host, port and passcode.</span>
+                                    </span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="session-card" aria-label="Remote server details">
+                            <div class="card-head">
+                                <h2 class="card-title">Connection details</h2>
+                                <p class="card-sub">Enter the address and passcode configured on the VRipper
+                                    server.</p>
+                            </div>
+                            <div class="field-grid">
+                                <label class="field-col">
+                                    <span class="field-label">Host</span>
+                                    <input class="text-input" type="text" value="vripper.example.com"
+                                           placeholder="server.example.com or 192.168.1.20" autocomplete="off"
+                                           spellcheck="false" aria-label="Host">
+                                </label>
+                                <label class="field-col">
+                                    <span class="field-label">Port</span>
+                                    <input class="text-input" type="text" value="30000" placeholder="30000"
+                                           inputmode="numeric" autocomplete="off" aria-label="Port">
+                                </label>
+                            </div>
+                            <label class="field-col">
+                                <span class="field-label">Passcode</span>
+                                <input class="text-input" type="password" value="123"
+                                       placeholder="Server passcode" autocomplete="off" aria-label="Passcode">
+                                <span class="field-hint">Must match the passcode configured on the server.</span>
+                            </label>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint">Esc cancels · Enter confirms</span>
+                        <span class="spacer"></span>
+                        <div class="footer-actions">
+                            <button type="button" class="btn">Cancel</button>
+                            <button type="button" class="btn primary">
+                                <svg class="ico sm" aria-hidden="true">
+                                    <use href="#i-login"/>
+                                </svg>
+                                Connect to server
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — three surfaces: manager / Change session / Loading
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed TLS certificate management">
+
+            <!-- ============ A. Certificates & trust dialog ============ -->
+            <div class="desk-board pro-board" data-board="manager">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note">
+                    <strong>Implemented · Certificates &amp; trust</strong>
+                    <span class="pill">File → Certificates &amp; trust… · also linked from Change session and TLS errors</span>
+                </div>
+                <div class="board-note right"><span class="pill">880 × 780 · min 720 × 600 · resizable</span></div>
+
+                <div class="os-window pro-certs" role="dialog" aria-label="Certificates and trust">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Certificates &amp; trust</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <div class="hero-icon" aria-hidden="true">
+                            <svg class="ico">
+                                <use href="#i-shield-check"/>
+                            </svg>
+                        </div>
+                        <div class="hero-copy">
+                            <h1>Certificates &amp; trust</h1>
+                            <p>TLS encrypts remote sessions in transit. VRipper verifies server certificates against
+                                trusted authorities on every connection — renewed certificates keep working.</p>
+                        </div>
+                        <span class="status-pill success">
+                            <svg class="ico"><use href="#i-lock"/></svg>
+                            TLS · Verified
+                        </span>
+                    </header>
+
+                    <div class="pro-body cert-body">
+                        <section class="cert-card" aria-label="Current remote connection">
+                            <div class="card-head-row">
+                                <div class="card-head">
+                                    <h2 class="card-title">Current remote connection</h2>
+                                    <p class="card-sub">Certificate presented by the TLS endpoint during the last
+                                        successful connection.</p>
+                                </div>
+                                <span class="status-pill success">
+                                    <svg class="ico"><use href="#i-check"/></svg>
+                                    Verified
+                                </span>
+                            </div>
+                            <div class="conn-line">
+                                <svg class="ico sm" aria-hidden="true"><use href="#i-server"/></svg>
+                                <span class="mono" id="connTarget">vripper.example.com:443</span>
+                                <span class="status-pill neutral">TLS 1.3</span>
+                            </div>
+                            <div class="cert-grid">
+                                <div class="kv">
+                                    <span class="k">Subject</span>
+                                    <span class="v mono">CN=vripper.example.com</span>
+                                </div>
+                                <div class="kv">
+                                    <span class="k">Issuer</span>
+                                    <span class="v mono" id="connIssuer">CN=Let’s Encrypt R11</span>
+                                </div>
+                                <div class="kv">
+                                    <span class="k">Valid until</span>
+                                    <span class="v">Mar 1, 2027 <span class="v-meta">· 59 days left</span></span>
+                                </div>
+                                <div class="kv">
+                                    <span class="k">SANs</span>
+                                    <span class="v mono" id="connSans">vripper.example.com</span>
+                                </div>
+                                <div class="kv">
+                                    <span class="k">Trust source</span>
+                                    <span class="v" id="connTrust">System trust store · ISRG Root X1</span>
+                                </div>
+                                <div class="kv span2">
+                                    <span class="k">SHA-256 fingerprint</span>
+                                    <span class="v mono">9F:2C:7A:41:D8:1B:6E:90:4C:A2:33:EF:11:88:05:C7</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="cert-card" aria-label="Trusted authorities">
+                            <div class="card-head">
+                                <h2 class="card-title">Trusted authorities</h2>
+                                <p class="card-sub">Trust is granted to a certificate authority, not pinned to a single
+                                    leaf certificate — so server renewals keep working without re-importing anything.</p>
+                            </div>
+                            <div class="ca-list">
+                                <div class="ca-row">
+                                    <span class="ca-icon" aria-hidden="true">
+                                        <svg class="ico sm"><use href="#i-shield"/></svg>
+                                    </span>
+                                    <span class="ca-copy">
+                                        <span class="ca-name">VRipper Local CA</span>
+                                        <span class="ca-meta" id="caUsage">Imported Dec 12, 2026 · expires Dec 2036 · not used by current connection</span>
+                                    </span>
+                                    <button type="button" class="btn small">
+                                        <svg class="ico sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                        Remove
+                                    </button>
+                                </div>
+                                <div class="ca-row">
+                                    <span class="ca-icon" aria-hidden="true">
+                                        <svg class="ico sm"><use href="#i-shield"/></svg>
+                                    </span>
+                                    <span class="ca-copy">
+                                        <span class="ca-name">Studio LAN CA</span>
+                                        <span class="ca-meta">Imported Oct 2, 2026 · expires Mar 2031 · used by 192.168.1.40</span>
+                                    </span>
+                                    <button type="button" class="btn small">
+                                        <svg class="ico sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="info-line">
+                                <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
+                                <span>System trust store is always used for public CAs (Let’s Encrypt, DigiCert, …).</span>
+                            </div>
+                            <div class="card-actions">
+                                <button type="button" class="btn">
+                                    <svg class="ico sm" aria-hidden="true"><use href="#i-upload"/></svg>
+                                    Import CA certificate…
+                                </button>
+                                <span class="action-hint">PEM or CRT · replacing a CA replaces trust for every connection using it</span>
+                            </div>
+                        </section>
+
+                        <section class="cert-card" aria-label="TLS endpoint">
+                            <div class="card-head-row">
+                                <div class="card-head">
+                                    <h2 class="card-title">TLS endpoint</h2>
+                                    <p class="card-sub" id="endpointSub">TLS terminates at the reverse proxy in front of
+                                        the VRipper server (Traefik). The server itself stays plaintext on the internal
+                                        network.</p>
+                                </div>
+                                <div class="seg" role="group" aria-label="TLS termination preview">
+                                    <button type="button" class="seg-btn" data-endpoint-mode="direct"
+                                            aria-pressed="false">Direct · PEM files
+                                    </button>
+                                    <button type="button" class="seg-btn" data-endpoint-mode="proxy"
+                                            aria-pressed="true">Behind proxy
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="renew-grid" data-endpoint-panel="direct" hidden>
+                                <div class="renew-tile">
+                                    <div class="renew-head">
+                                        <span class="renew-title">Leaf certificate</span>
+                                        <span class="status-pill success">Valid</span>
+                                    </div>
+                                    <div class="renew-value mono">vripper.example.com</div>
+                                    <div class="renew-meta">Valid until Mar 1, 2027 · 59 days left · served from the
+                                        server’s PEM files
+                                    </div>
+                                </div>
+                                <div class="renew-tile">
+                                    <div class="renew-head">
+                                        <span class="renew-title">Issuing CA</span>
+                                        <span class="status-pill neutral">Chain</span>
+                                    </div>
+                                    <div class="renew-value mono">VRipper Local CA</div>
+                                    <div class="renew-meta">Valid until Dec 2036 · matches an imported trust anchor
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="renew-grid" data-endpoint-panel="proxy">
+                                <div class="renew-tile">
+                                    <div class="renew-head">
+                                        <span class="renew-title">Leaf certificate</span>
+                                        <span class="status-pill success">Valid</span>
+                                    </div>
+                                    <div class="renew-value mono">vripper.example.com</div>
+                                    <div class="renew-meta">Valid until Mar 1, 2027 · 59 days left · terminated at the
+                                        reverse proxy
+                                    </div>
+                                </div>
+                                <div class="renew-tile">
+                                    <div class="renew-head">
+                                        <span class="renew-title">Issuing CA</span>
+                                        <span class="status-pill success">System</span>
+                                    </div>
+                                    <div class="renew-value mono">Let’s Encrypt R11</div>
+                                    <div class="renew-meta">Renewed automatically by the proxy · chain in the system
+                                        trust store
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="info-line" data-endpoint-panel="direct" hidden>
+                                <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
+                                <span>Certificate files are watched: replacing them takes effect without a restart, and
+                                    clients need no re-trust while the new leaf is signed by the same CA.</span>
+                            </div>
+                            <div class="info-line" data-endpoint-panel="proxy">
+                                <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
+                                <span>Traefik terminates TLS and forwards HTTP/2 (h2c) to the VRipper server; renewals
+                                    stay at the proxy and need no client action or server TLS config.</span>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint">Esc closes · Trust changes apply on the next connection</span>
+                        <span class="spacer"></span>
+                        <div class="footer-actions">
+                            <button type="button" class="btn primary">Close</button>
+                        </div>
+                    </footer>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+                <span class="callout c6" aria-hidden="true">6</span>
+            </div>
+
+            <!-- ============ B. Change session with transport security ============ -->
+            <div class="desk-board pro-board" data-board="session" aria-label="Proposed Change session dialog">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note">
+                    <strong>Implemented · Change session</strong>
+                    <span class="pill">interactive: click Encrypted (TLS) / Plain</span>
+                </div>
+                <div class="board-note right"><span class="pill">640 × 780 · min 560 × 680</span></div>
+
+                <div class="os-window pro-session-tls" role="dialog" aria-label="Change session">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Change session</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <div class="hero-icon" aria-hidden="true">
+                            <svg class="ico">
+                                <use href="#i-link"/>
+                            </svg>
+                        </div>
+                        <div class="hero-copy">
+                            <h1>Change session</h1>
+                            <p>Choose where VRipper runs. Switching stops the current session and reloads the
+                                workspace.</p>
+                        </div>
+                        <span class="status-pill accent">
+                            <svg class="ico"><use href="#i-server"/></svg>
+                            Current · Remote
+                        </span>
+                    </header>
+
+                    <div class="pro-body">
+                        <section class="session-card" aria-label="Session location">
+                            <div class="card-head">
+                                <h2 class="card-title">Where should VRipper run?</h2>
+                                <p class="card-sub">Local uses this computer. Remote connects the desktop app to a
+                                    VRipper server.</p>
+                            </div>
+                            <div class="source-grid" role="radiogroup" aria-label="Session source">
+                                <button type="button" class="source-card" role="radio" aria-checked="false"
+                                        tabindex="-1">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-hard-drive"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Local session</span>
+                                        <span class="source-desc">Run VRipper and download on this computer, with no server connection.</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="source-card" role="radio" aria-checked="true">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-server"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Remote server</span>
+                                        <span class="source-desc">Connect to a VRipper server using its host, port and passcode.</span>
+                                    </span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="session-card" aria-label="Remote server details">
+                            <div class="card-head">
+                                <h2 class="card-title">Connection details</h2>
+                                <p class="card-sub">Enter the address and passcode configured on the VRipper
+                                    server.</p>
+                            </div>
+                            <div class="field-grid">
+                                <label class="field-col">
+                                    <span class="field-label">Host</span>
+                                    <input class="text-input" type="text" value="vripper.example.com"
+                                           placeholder="server.example.com or 192.168.1.20" autocomplete="off"
+                                           spellcheck="false" aria-label="Host">
+                                </label>
+                                <label class="field-col">
+                                    <span class="field-label">Port</span>
+                                    <input class="text-input" type="text" value="443" placeholder="443"
+                                           inputmode="numeric" autocomplete="off" aria-label="Port">
+                                </label>
+                            </div>
+                            <label class="field-col">
+                                <span class="field-label">Passcode</span>
+                                <input class="text-input" type="password" value="123"
+                                       placeholder="Server passcode" autocomplete="off" aria-label="Passcode">
+                                <span class="field-hint">Must match the passcode configured on the server.</span>
+                            </label>
+                        </section>
+
+                        <section class="session-card" aria-label="Transport security">
+                            <div class="card-head">
+                                <h2 class="card-title">Transport security</h2>
+                                <p class="card-sub">TLS encrypts the connection in transit and verifies the server
+                                    certificate. Plain leaves metadata and status visible on the network.</p>
+                            </div>
+                            <div class="transport-grid" role="radiogroup" aria-label="Transport security">
+                                <button type="button" class="transport-card" id="tlsCard" role="radio"
+                                        aria-checked="true" data-transport="tls">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-lock"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Encrypted (TLS)</span>
+                                        <span class="source-desc">Recommended. Verifies the server certificate and encrypts all traffic.</span>
+                                    </span>
+                                </button>
+                                <button type="button" class="transport-card plain" id="plainCard" role="radio"
+                                        aria-checked="false" tabindex="-1" data-transport="plain">
+                                    <span class="source-icon" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-alert"/></svg>
+                                    </span>
+                                    <span class="source-copy">
+                                        <span class="source-title">Plain</span>
+                                        <span class="source-desc">Not encrypted in transit. Only for a trusted local network.</span>
+                                    </span>
+                                </button>
+                            </div>
+                            <div class="trust-row" id="trustRow">
+                                <span class="status-pill success">
+                                    <svg class="ico"><use href="#i-shield-check"/></svg>
+                                    <span id="trustPillText">Trusted via system trust store</span>
+                                </span>
+                                <button type="button" class="link-btn">Manage certificates…</button>
+                            </div>
+                            <div class="transport-note" id="plainNote" role="alert" hidden>
+                                <svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>
+                                <span>Traffic will not be encrypted in transit. The passcode and payloads are only protected by the legacy message encryption on this connection.</span>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint">Esc cancels · Enter confirms</span>
+                        <span class="spacer"></span>
+                        <div class="footer-actions">
+                            <button type="button" class="btn">Cancel</button>
+                            <button type="button" class="btn primary">
+                                <svg class="ico sm" aria-hidden="true">
+                                    <use href="#i-login"/>
+                                </svg>
+                                Connect to server
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+            </div>
+
+            <!-- ============ C. Loading view certificate error ============ -->
+            <div class="desk-board pro-board" data-board="loading" aria-label="Proposed Loading view certificate error">
+                <div class="pro-desk">
+                    <div class="board-note">
+                        <strong>Implemented · Loading · certificate error</strong>
+                        <span class="pill">step 2 fails before RPC calls · illustrative expired endpoint certificate</span>
+                    </div>
+                    <div class="board-note right"><span class="pill">same LoadingView card · new View certificate action</span></div>
+
+                    <header class="pro-topbar">
+                        <div class="pro-brand">
+                            <img src="data:image/png;base64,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"
+                                 alt="">
+                            <strong>VRipper</strong>
+                            <span class="status-pill neutral">v7.7.1</span>
+                        </div>
+                        <div class="pro-top-actions">
+                            <button type="button" class="btn small">
+                                <svg class="ico sm" aria-hidden="true"><use href="#i-link"/></svg>
+                                Change session
+                                <span class="kbd">Shift+S</span>
+                            </button>
+                            <button type="button" class="btn small">
+                                <svg class="ico sm" aria-hidden="true"><use href="#i-exit"/></svg>
+                                Exit
+                                <span class="kbd">Ctrl+X</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="pro-center">
+                        <div class="pro-lockup">
+                            <img class="pro-logo"
+                                 src="data:image/png;base64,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"
+                                 alt="">
+                            <div class="pro-title-row">
+                                <h1>VRipper</h1>
+                                <span class="status-pill accent">v7.7.1</span>
+                            </div>
+                        </div>
+
+                        <section class="loading-card" aria-live="polite" aria-label="Startup status">
+                            <div class="pro-card-head">
+                                <span class="status-pill danger">
+                                    <svg class="ico"><use href="#i-alert"/></svg>
+                                    Certificate expired
+                                </span>
+                                <span class="step-count">Step 2 of 3</span>
+                            </div>
+                            <h2 class="pro-headline">Secure connection to media.example.net:443 failed</h2>
+                            <p class="pro-sub">The TLS endpoint certificate expired on Dec 27, 2026. Renew or replace it at
+                                the reverse proxy or server, then retry.</p>
+                            <div class="pro-detail danger">
+                                <span class="detail-label">TLS error</span>
+                                <code>Server certificate not valid after Dec 27, 2026 (issuer CN=Let’s Encrypt R11). TLS handshake aborted before connecting.</code>
+                            </div>
+                            <div class="pro-context">
+                                <span><b>Session</b> Remote · media.example.net:443</span>
+                                <span><b>Client</b> VRipper 7.7.1</span>
+                            </div>
+                            <ol class="steps" aria-label="Startup progress">
+                                <li class="done">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-check"/></svg>
+                                    </span>
+                                    <span>Previous session stopped</span>
+                                    <span class="step-detail">Done</span>
+                                </li>
+                                <li class="failed">
+                                    <span class="step-ico" aria-hidden="true">
+                                        <svg class="ico"><use href="#i-alert"/></svg>
+                                    </span>
+                                    <span>Connecting to media.example.net:443</span>
+                                    <span class="step-detail">TLS failed</span>
+                                </li>
+                                <li>
+                                    <span class="step-ico" aria-hidden="true"></span>
+                                    <span>Checking server version</span>
+                                </li>
+                            </ol>
+                            <div class="pro-actions">
+                                <button type="button" class="btn">
+                                    <svg class="ico sm" aria-hidden="true"><use href="#i-exit"/></svg>
+                                    Exit
+                                </button>
+                                <span class="spacer"></span>
+                                <button type="button" class="btn">
+                                    <svg class="ico sm" aria-hidden="true"><use href="#i-link"/></svg>
+                                    Change session
+                                </button>
+                                <button type="button" class="btn">
+                                    <svg class="ico sm" aria-hidden="true"><use href="#i-shield"/></svg>
+                                    View certificate
+                                </button>
+                                <button type="button" class="btn primary">
+                                    <svg class="ico sm" aria-hidden="true"><use href="#i-refresh"/></svg>
+                                    Retry
+                                </button>
+                            </div>
+                        </section>
+
+                        <p class="pro-hint">View certificate opens Certificates &amp; trust to inspect the chain and
+                            replace trust.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Remote sessions · TLS certificates &amp; trust</div>
+    <h3>Trust the authority,<br>not the leaf.</h3>
+    <p class="lede">The reconstruction shows v7.7 remote sessions on plaintext gRPC (message-level AES-GCM + per-RPC
+        HMAC proof, no certificate path). The proposed design is implemented in 7.7.1 and adds TLS without pinning:
+        clients trust a CA (system trust store or an imported CA) or a self-signed anchor, so renewed certificates keep
+        working. TLS can terminate at a reverse proxy such as Traefik (server stays plaintext internally, no server
+        setup) or be served directly from operator-provided PEM files; generated/managed certificates remain deferred.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-check"/>
+        </svg>
+        Implemented in 7.7.1 · CA-based trust · no leaf pinning · proxy or direct PEM termination
+    </div>
+
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>The Change session dialog (<code>SessionFragment</code>) stages host, port,
+                passcode and transport edits, validates them and persists them through
+                <code>WidgetSettings.RemoteSession</code>.
+            </li>
+            <li><span class="b"></span>Startup (<code>LoadingView</code>) waits for the gRPC channel to become READY,
+                authenticates with the passcode proof, then checks the server version. Unreachable servers and wrong
+                passcodes already fail at step 2 with distinct states.
+            </li>
+            <li><span class="b"></span>Payloads are encrypted with AES-GCM and authenticated per RPC via
+                <code>ClientAuthInterceptor</code> / <code>ServerAuthInterceptor</code>; failure mapping lives in
+                <code>EndpointGrpc</code> / <code>EndpointFailures</code>.
+            </li>
+            <li><span class="b"></span>Both sides use <code>grpc-netty-shaded</code>, so TLS can be enabled with
+                <code>NettyChannelBuilder</code> / <code>NettyServerBuilder</code> and
+                <code>GrpcSslContexts</code> without new transport dependencies.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>Transport is plaintext.</b> gRPC method paths, metadata (including the auth
+                proof), statuses, timing and message sizes are visible on the network; only protobuf payloads are
+                AES-GCM encrypted.
+            </li>
+            <li><span class="b"></span><b>No certificate path at all.</b> <code>GrpcServer</code> binds a plaintext
+                server and <code>GrpcEndpointService</code> builds the channel with <code>usePlaintext()</code>; enabling
+                TLS today is impossible from the app.
+            </li>
+            <li><span class="b"></span><b>No trust UI or failure copy.</b> There is no place to inspect the server
+                certificate, import a CA, or tell expired vs. untrusted vs. hostname-mismatch apart in the loading view.
+            </li>
+            <li><span class="b"></span><b>Pinning would fight renewal.</b> Pinning a self-signed leaf breaks every time
+                the certificate is renewed or expires, needs manual re-trust, and has no clean “unpin” path.
+            </li>
+            <li><span class="b"></span><b>Server setup is manual in v1.</b> There is no TLS configuration at all
+                today; the first version loads operator-provided PEM certificate/key files and reloads them on change
+                when TLS terminates directly at VRipper. A reverse proxy (Traefik, nginx) can terminate TLS instead
+                with no server changes; generated/managed certificates are deferred.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Implemented direction</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Certificates &amp; trust dialog.</b> 880 × 780 (min 720 × 600, resizable)
+                with shared hero, cards and footer; opened from <b>File → Certificates &amp; trust…</b>, from Change
+                session and from TLS failure states. The hero pill shows the active connection's TLS state.
+            </li>
+            <li><span class="n">2</span><b>Active connection certificate summary.</b> Host, TLS version, subject,
+                issuer, SANs, validity with days left, trust source and SHA-256 fingerprint. No pinning: the leaf is
+                verified against the trust chain every time.
+            </li>
+            <li><span class="n">3</span><b>Trusted authorities (CA-level).</b> Imported CA certificates are listed with
+                validity and the host that uses them; the system trust store is always active for public CAs.
+                Importing/removing a CA is the explicit “untrust” action — replacing a renewed CA replaces trust for
+                every connection using it.
+            </li>
+            <li><span class="n">4</span><b>Remove / replace trust.</b> Removing an imported CA is the unpin equivalent:
+                it is local to VRipper, immediate, and never touches the OS trust store. Expired CAs can be removed and
+                replaced by the new one.
+            </li>
+            <li><span class="n">5</span><b>TLS endpoint card.</b> Supports both topologies: <i>Behind proxy</i>
+                (TLS terminates at Traefik/nginx, server listener stays plaintext, proxy handles renewals) and
+                <i>Direct · PEM files</i> (server reports files, leaf validity, issuing CA and chain trust; replacing
+                files reloads without restart). No in-app renew/export actions yet (managed mode deferred).
+            </li>
+            <li><span class="n">6</span><b>Change session transport selector + loading failure.</b> Remote connection
+                details add <b>Encrypted (TLS)</b> / <b>Plain</b> cards and a trust row linking to the manager; the
+                choice is persisted per connection. Loading step 2 gets typed TLS failures (expired, untrusted,
+                hostname mismatch, protocol mismatch) with a <b>View certificate</b> action next to Retry / Change
+                session.
+            </li>
+        </ul>
+        <p class="note-callout">Interactive previews: the <b>Behind proxy / Direct · PEM files</b> switch in the TLS
+            endpoint card and the Encrypted/Plain cards in Change session · TLS. Use the <b>Proposed surface</b> bar
+            above the frame to switch between Certificate manager, Change session · TLS and Loading · certificate
+            error.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Technical design (implemented in 7.7.1)</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>Direct server TLS (optional)</b> — <code>grpc.tls.enabled</code>,
+                <code>grpc.tls.certificate</code> (PEM, chain allowed) and <code>grpc.tls.private-key</code> (PEM) in
+                <code>application.properties</code>. The server validates the pair at startup and fails clearly when
+                enabled but missing/invalid; a 2-second file watcher rebuilds the <code>SslContext</code> through
+                <code>ReloadingServerSslContext</code> on replacement without a restart (the previous context stays
+                active if the new files are invalid).
+            </li>
+            <li><span class="b"></span><b>Reverse proxy (first-class)</b> — Traefik/nginx terminates TLS and forwards
+                HTTP/2 (h2c) to the VRipper gRPC port on the internal network; the server needs no TLS config and stays
+                plaintext, so its gRPC port must not be published externally. Clients connect to the proxy's TLS entry
+                point (e.g. <code>vripper.example.com:443</code>) with <b>Encrypted (TLS)</b>; trust, hostname
+                verification, typed failures and hot certificate rotation at the proxy all work unchanged. The server
+                reports its own listener as plaintext; when the client connected over TLS that marks termination as
+                upstream (the <i>Behind proxy</i> state in the TLS endpoint card).
+            </li>
+            <li><span class="b"></span><b>Files mode (direct)</b> — CA-signed certificates (Let’s Encrypt, corporate CA)
+                or a self-signed certificate. The operator renews externally and replaces the PEM files; clients need
+                no change when the new leaf chains to the same trusted CA; a self-signed replacement needs a new import.
+            </li>
+            <li><span class="b"></span><b>SANs come from the endpoint certificate</b> — whatever terminates TLS
+                (Traefik ACME cert or the server PEM file) must include SANs for the hostnames/IPs clients use (DNS
+                names match DNS SANs, IP addresses match IP SANs; CN is ignored).
+            </li>
+            <li><span class="b"></span><b>Deferred:</b> managed mode — generated local CA, auto-renewing leaf,
+                in-app <b>Renew leaf now</b> / <b>Export CA certificate…</b>. Not part of this increment.
+            </li>
+            <li><span class="b"></span><b>Client trust</b>: JVM default trust store + user-local imported CAs under
+                <code>${VRIPPER_DIR}/trust/ca/*.pem</code>. <b>Import CA certificate…</b> opens a PEM/CRT picker,
+                validates the X.509 cert, confirms subject/issuer/validity/SHA-256 fingerprint and whether it is a CA
+                or single self-signed cert, then copies only the public certificate into the trust folder; <b>Remove</b>
+                deletes the file. Connect uses a composite trust manager (system store OR imported anchors); hostname
+                verification stays on. No private keys stored, no OS store edits, changes apply on next connection.
+            </li>
+            <li><span class="b"></span><b>Renewal vs. pinning</b> — trust anchors at the CA; a renewed leaf signed by
+                the same CA validates automatically (Traefik ACME renewal, Let’s Encrypt, corporate CA). A self-signed
+                cert is imported as a trust anchor; “unpin” is removing it in Trusted authorities, and replacing it
+                needs a new import. CA expiry/rotation always requires an explicit re-import, never silently.
+            </li>
+            <li><span class="b"></span><b>Failures</b>: TLS handshake errors are classified before gRPC into a typed
+                <code>EndpointFailure.Tls</code> (expired, not-yet-valid, untrusted issuer, hostname mismatch,
+                not-TLS server, handshake failed), mapped to gRPC <code>UNAVAILABLE</code> with a
+                <code>vripper-error-code</code> trailer and rendered in Loading step 2 with <b>View certificate</b>;
+                passcode authentication stays a step-2 <code>PermissionDenied</code>.
+            </li>
+            <li><span class="b"></span><b>Deviation from the mockup</b>: import rejects expired and not-yet-valid
+                certificates before confirmation, duplicate imports are a no-op by SHA-256 fingerprint, and the
+                Certificates dialog derives the endpoint topology from the server's reported listener
+                (<code>ServerInfo.tlsEnabled</code>) plus the live TLS session record. Diagnostics adds
+                <b>Transport security</b> and <b>Server TLS listener</b> rows in the Server scope.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/CertificatesFragment.kt</code>
+                <span>Certificates &amp; trust manager (880 × 780, min 720 × 600, resizable): current connection,
+                    trusted authorities, TLS endpoint, import/remove flows.</span>
+            </div>
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/SessionFragment.kt</code>
+                <span>Transport security cards (Encrypted/Plain), trust pill and Manage certificates link; persists
+                    transport in <code>WidgetSettings.RemoteSession</code>.</span>
+            </div>
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/services/GrpcEndpointService.kt</code>
+                <span>Netty channel switches between plaintext and prepared TLS context; classifies TLS failures and
+                    records the live session/failed attempt.</span>
+            </div>
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/tls/TlsClientSupport.kt</code> ·
+                <code>TrustedAuthoritiesStore.kt</code><span>Composite trust manager (system OR imported CAs), strict
+                    SAN hostname/IP verification, CA store under <code>${VRIPPER_DIR}/trust/ca</code>.</span>
+            </div>
+            <div><code>vripper-gui/.../components/views/LoadingView.kt</code><span>Typed TLS failure state (step 2)
+                and <b>View certificate</b> action opening Certificates &amp; trust.</span>
+            </div>
+            <div><code>vripper-gui/.../components/views/MenuBarView.kt</code><span><b>File → Certificates &amp;
+                trust…</b> entry point.</span>
+            </div>
+            <div><code>vripper-web/src/main/kotlin/me/vripper/web/grpc/GrpcServer.kt</code> ·
+                <code>ReloadingServerSslContext.kt</code> ·
+                <code>vripper-web/src/main/resources/application.properties</code><span>Optional direct TLS from PEM
+                    files with validation and live reload; plaintext by default for reverse-proxy deployments.</span>
+            </div>
+            <div><code>vripper-core/src/main/kotlin/me/vripper/endpoint/EndpointFailure.kt</code> ·
+                <code>EndpointGrpc.kt</code> · <code>vripper-core/src/main/kotlin/me/vripper/tls/</code><span>Typed
+                    TLS failures, certificate parsing/inspection, name matching and server TLS runtime metadata.</span>
+            </div>
+            <div><code>vripper-gui/.../utils/WidgetSettings.kt</code> · <code>.../model/RemoteSessionModel.kt</code>
+                <span>Per-connection transport persistence (legacy configs default to TLS).</span>
+            </div>
+            <div><code>vripper-gui/.../components/fragments/DiagnosticsFragment.kt</code><span>Transport security and
+                Server TLS listener rows in the Server scope.</span>
+            </div>
+            <div><code>docs/ux/session-mockup.html</code> · <code>docs/ux/loading-mockup.html</code><span>Existing
+                dialogs and loading states this implemented design extends.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const modeButtons = Array.from(document.querySelectorAll('.state-btn'));
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') setNotes(false);
+        });
+
+        // Proposed surfaces preview
+        const modes = ['manager', 'session', 'loading'];
+
+        function setMode(mode) {
+            const next = modes.includes(mode) ? mode : 'manager';
+            body.dataset.mode = next;
+            modeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.modeFor === next)));
+            requestAnimationFrame(fitFrames);
+        }
+
+        modeButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.modeFor)));
+        setMode(body.dataset.mode);
+
+        // Change session transport demo
+        const tlsCard = document.getElementById('tlsCard');
+        const plainCard = document.getElementById('plainCard');
+        const plainNote = document.getElementById('plainNote');
+        const trustRow = document.getElementById('trustRow');
+        let transport = 'tls';
+
+        function renderTransport() {
+            const tls = transport === 'tls';
+            tlsCard.setAttribute('aria-checked', String(tls));
+            plainCard.setAttribute('aria-checked', String(!tls));
+            tlsCard.tabIndex = tls ? 0 : -1;
+            plainCard.tabIndex = tls ? -1 : 0;
+            plainNote.hidden = tls;
+            trustRow.hidden = !tls;
+        }
+
+        tlsCard.addEventListener('click', () => {
+            transport = 'tls';
+            renderTransport();
+        });
+        plainCard.addEventListener('click', () => {
+            transport = 'plain';
+            renderTransport();
+        });
+        renderTransport();
+
+        // TLS endpoint mode preview (reverse proxy vs direct PEM)
+        const endpointCopy = {
+            proxy: {
+                sub: 'TLS terminates at the reverse proxy in front of the VRipper server (Traefik). The server itself stays plaintext on the internal network.',
+                issuer: 'CN=Let’s Encrypt R11',
+                target: 'vripper.example.com:443',
+                sans: 'vripper.example.com',
+                trust: 'System trust store · ISRG Root X1',
+                caUsage: 'Imported Dec 12, 2026 · expires Dec 2036 · not used by current connection',
+                pill: 'Trusted via system trust store'
+            },
+            direct: {
+                sub: 'Provided by the connected server from its configured PEM certificate and key files. Replace the files to renew — VRipper reloads them without restarting the server.',
+                issuer: 'CN=VRipper Local CA',
+                target: 'vripper.example.com:30000',
+                sans: 'vripper.example.com, 192.168.1.40',
+                trust: 'Imported CA · VRipper Local CA',
+                caUsage: 'Imported Dec 12, 2026 · expires Dec 2036 · used by vripper.example.com',
+                pill: 'Trusted via VRipper Local CA'
+            }
+        };
+        const segBtns = Array.from(document.querySelectorAll('[data-endpoint-mode]'));
+        const endpointPanels = Array.from(document.querySelectorAll('[data-endpoint-panel]'));
+        let endpointMode = 'proxy';
+
+        function renderEndpoint() {
+            const copy = endpointCopy[endpointMode];
+            segBtns.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.endpointMode === endpointMode)));
+            endpointPanels.forEach(panel => {
+                panel.hidden = panel.dataset.endpointPanel !== endpointMode;
+            });
+            document.getElementById('endpointSub').textContent = copy.sub;
+            document.getElementById('connIssuer').textContent = copy.issuer;
+            document.getElementById('connTarget').textContent = copy.target;
+            document.getElementById('connSans').textContent = copy.sans;
+            document.getElementById('connTrust').textContent = copy.trust;
+            document.getElementById('caUsage').textContent = copy.caUsage;
+            document.getElementById('trustPillText').textContent = copy.pill;
+        }
+
+        segBtns.forEach(btn => btn.addEventListener('click', () => {
+            endpointMode = btn.dataset.endpointMode === 'direct' ? 'direct' : 'proxy';
+            renderEndpoint();
+        }));
+        renderEndpoint();
+    })();
+</script>
+</body>
+</html>

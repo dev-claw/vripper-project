@@ -2,6 +2,7 @@ package me.vripper.gui.components.fragments
 
 import atlantafx.base.theme.Styles
 import javafx.beans.binding.Bindings
+import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
 import javafx.geometry.Pos
 import javafx.scene.control.*
@@ -17,9 +18,13 @@ import me.vripper.gui.components.views.LoadingView
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.*
+import me.vripper.gui.tls.TlsSessionRegistry
+import me.vripper.gui.tls.TrustSource
+import me.vripper.gui.tls.TrustedAuthoritiesStore
 import me.vripper.gui.utils.AppEndpointManager
 import me.vripper.gui.utils.AppThemeManager
 import me.vripper.gui.utils.Typography
+import me.vripper.model.RemoteTransport
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 
@@ -39,11 +44,15 @@ class SessionFragment : Fragment("Change session") {
     private val stagedHost = SimpleStringProperty(initialRemote.host)
     private val stagedPort = SimpleStringProperty(initialPort.toString())
     private val stagedPasscode = SimpleStringProperty(initialRemote.passcode)
+    private val stagedTransport = SimpleObjectProperty(initialRemote.transport)
 
     private val sourceGroup = ToggleGroup()
+    private val transportGroup = ToggleGroup()
     private val validationRow = HBox(6.0)
     private val validationLabel = Label()
     private val currentPill = StatusPill()
+    private val trustPill = StatusPill()
+    private val plainNote = VBox(8.0)
 
     private lateinit var localCard: ToggleButton
     private lateinit var remoteCard: ToggleButton
@@ -52,14 +61,23 @@ class SessionFragment : Fragment("Change session") {
     private lateinit var hostField: TextField
     private lateinit var portField: TextField
     private lateinit var passcodeField: PasswordField
+    private lateinit var tlsCard: ToggleButton
+    private lateinit var plainCard: ToggleButton
+    private lateinit var trustRow: HBox
     private lateinit var primaryButton: Button
     private var lastRemoteSelection: Boolean? = null
 
     override val root: VBox = buildRoot()
 
     init {
-        stagedHost.addListener { _, _, _ -> updateValidation() }
-        stagedPort.addListener { _, _, _ -> updateValidation() }
+        stagedHost.addListener { _, _, _ ->
+            updateValidation()
+            updateTransportState()
+        }
+        stagedPort.addListener { _, _, _ ->
+            updateValidation()
+            updateTransportState()
+        }
         resetForOpen()
     }
 
@@ -70,10 +88,10 @@ class SessionFragment : Fragment("Change session") {
         resetForOpen()
         // Size the stage before openModal() centers it on the owner.
         currentStage?.apply {
-            minWidth = 540.0
-            minHeight = 540.0
+            minWidth = 560.0
+            minHeight = 680.0
             width = 640.0
-            height = 620.0
+            height = 780.0
         }
     }
 
@@ -337,7 +355,12 @@ class SessionFragment : Fragment("Change session") {
         )
     }
 
-    private fun buildRemotePanel(): VBox = VBox(10.0).apply {
+    private fun buildRemotePanel(): VBox = VBox(12.0).apply {
+        maxWidth = Double.MAX_VALUE
+        children.addAll(buildConnectionCard(), buildTransportCard())
+    }
+
+    private fun buildConnectionCard(): VBox = VBox(10.0).apply {
         styleClass.add("vripper-settings-card")
         maxWidth = Double.MAX_VALUE
         children.add(
@@ -375,6 +398,187 @@ class SessionFragment : Fragment("Change session") {
             )
         )
         children.add(buildValidationRow())
+    }
+
+    private fun buildTransportCard(): VBox = VBox(10.0).apply {
+        styleClass.add("vripper-settings-card")
+        maxWidth = Double.MAX_VALUE
+        children.add(
+            VBox(2.0).apply {
+                children.add(
+                    Label("Transport security").apply {
+                        addClass(Typography.HEADING)
+                        isWrapText = true
+                    }
+                )
+                children.add(
+                    Label("TLS encrypts the connection in transit and verifies the server certificate. Plain leaves metadata and status visible on the network.").apply {
+                        addClass(Typography.META, Styles.TEXT_MUTED)
+                        isWrapText = true
+                        maxWidth = Double.MAX_VALUE
+                    }
+                )
+            }
+        )
+        tlsCard = buildTransportCardButton(
+            title = "Encrypted (TLS)",
+            description = "Recommended. Verifies the server certificate and encrypts all traffic.",
+            icon = Feather.LOCK,
+            transport = RemoteTransport.TLS,
+            id = "tlsTransport",
+            plain = false,
+        )
+        plainCard = buildTransportCardButton(
+            title = "Plain",
+            description = "Not encrypted in transit. Only for a trusted local network.",
+            icon = Feather.ALERT_TRIANGLE,
+            transport = RemoteTransport.PLAIN,
+            id = "plainTransport",
+            plain = true,
+        )
+        transportGroup.selectToggle(
+            if (stagedTransport.get() == RemoteTransport.TLS) tlsCard else plainCard
+        )
+        tlsCard.setOnAction {
+            if (!tlsCard.isSelected) tlsCard.isSelected = true
+            stagedTransport.set(RemoteTransport.TLS)
+            updateTransportState()
+        }
+        plainCard.setOnAction {
+            if (!plainCard.isSelected) plainCard.isSelected = true
+            stagedTransport.set(RemoteTransport.PLAIN)
+            updateTransportState()
+        }
+        val options = GridPane().apply {
+            hgap = 10.0
+            maxWidth = Double.MAX_VALUE
+            columnConstraints.add(
+                ColumnConstraints().apply {
+                    percentWidth = 50.0
+                    hgrow = Priority.ALWAYS
+                }
+            )
+            columnConstraints.add(
+                ColumnConstraints().apply {
+                    percentWidth = 50.0
+                    hgrow = Priority.ALWAYS
+                }
+            )
+            add(tlsCard, 0, 0)
+            add(plainCard, 1, 0)
+            GridPane.setHgrow(tlsCard, Priority.ALWAYS)
+            GridPane.setHgrow(plainCard, Priority.ALWAYS)
+        }
+        children.add(options)
+        trustRow = HBox(8.0).apply {
+            alignment = Pos.CENTER_LEFT
+            children.addAll(
+                trustPill,
+                Hyperlink("Manage certificates…").apply {
+                    addClass(Typography.META, Typography.WEIGHT_SEMIBOLD)
+                    tooltip("Open Certificates & trust")
+                    setOnAction { openCertificates() }
+                },
+            )
+        }
+        children.add(trustRow)
+        plainNote.apply {
+            styleClass.add("vripper-transport-note")
+            alignment = Pos.TOP_LEFT
+            maxWidth = Double.MAX_VALUE
+            children.add(
+                HBox(8.0).apply {
+                    alignment = Pos.TOP_LEFT
+                    maxWidth = Double.MAX_VALUE
+                    children.add(
+                        iconGraphic(
+                            FontIcon.of(Feather.ALERT_TRIANGLE).apply {
+                                iconSize = AppThemeManager.scaledIconSize(13.0)
+                            }
+                        )
+                    )
+                    children.add(
+                        Label("Traffic will not be encrypted in transit. The passcode and payloads are only protected by the legacy message encryption on this connection.").apply {
+                            addClass(Typography.CAPTION, Typography.WEIGHT_SEMIBOLD)
+                            isWrapText = true
+                            maxWidth = Double.MAX_VALUE
+                            HBox.setHgrow(this, Priority.ALWAYS)
+                        }
+                    )
+                }
+            )
+            isVisible = false
+            isManaged = false
+        }
+        children.add(plainNote)
+    }
+
+    private fun buildTransportCardButton(
+        title: String,
+        description: String,
+        icon: Feather,
+        transport: RemoteTransport,
+        id: String,
+        plain: Boolean,
+    ): ToggleButton {
+        val button = ToggleButton().apply {
+            this.id = id
+            toggleGroup = transportGroup
+            maxWidth = Double.MAX_VALUE
+            minWidth = 0.0
+            alignment = Pos.TOP_LEFT
+            contentDisplay = ContentDisplay.GRAPHIC_ONLY
+            styleClass.add("vripper-session-source")
+            if (plain) styleClass.add("vripper-transport-card-plain")
+            accessibleText = title
+            tooltip("$title — $description")
+        }
+        val iconTile = StackPane(
+            iconGraphic(
+                FontIcon.of(icon).apply {
+                    styleClass.add("vripper-icon-nav")
+                }
+            )
+        ).apply {
+            styleClass.add("vripper-session-source-icon")
+            maxHeight = Region.USE_PREF_SIZE
+        }
+        val descriptionLabel = Label(description).apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
+            isWrapText = true
+            minWidth = 0.0
+        }
+        val textWidth = Bindings.createDoubleBinding(
+            { (button.width - 69.0).coerceAtLeast(120.0) },
+            button.widthProperty(),
+        )
+        descriptionLabel.prefWidthProperty().bind(textWidth)
+        descriptionLabel.maxWidthProperty().bind(textWidth)
+        val copy = VBox(2.0).apply {
+            maxWidth = Double.MAX_VALUE
+            minWidth = 0.0
+            HBox.setHgrow(this, Priority.ALWAYS)
+            children.add(
+                Label(title).apply {
+                    addClass(Typography.ITEM_TITLE, "vripper-session-source-title")
+                }
+            )
+            children.add(descriptionLabel)
+        }
+        button.graphic = HBox(9.0).apply {
+            alignment = Pos.TOP_LEFT
+            maxWidth = Double.MAX_VALUE
+            minWidth = 0.0
+            children.addAll(iconTile, copy)
+        }
+        return button
+    }
+
+    private fun openCertificates() {
+        val stage = find<CertificatesFragment>().openModal(resizable = true)
+        stage?.showingProperty()?.addListener { _, _, showing ->
+            if (!showing && isDocked) updateTransportState()
+        }
     }
 
     private fun fieldColumn(
@@ -490,6 +694,8 @@ class SessionFragment : Fragment("Change session") {
         stagedHost.set(remote.host)
         stagedPort.set((remote.port.takeIf { it in 1..65535 } ?: DEFAULT_REMOTE_PORT).toString())
         stagedPasscode.set(remote.passcode)
+        stagedTransport.set(remote.transport)
+        transportGroup.selectToggle(if (remote.transport == RemoteTransport.TLS) tlsCard else plainCard)
 
         val local = settings.localSession
         sourceGroup.selectToggle(if (local) localCard else remoteCard)
@@ -509,8 +715,53 @@ class SessionFragment : Fragment("Change session") {
         remotePanel.isVisible = remote
         remotePanel.isManaged = remote
         updateValidation()
+        updateTransportState()
         if (remote && focusHost) {
             runLater { if (isDocked) hostField.requestFocus() }
+        }
+    }
+
+    private fun updateTransportState() {
+        if (!::trustRow.isInitialized) return
+        val tls = stagedTransport.get() == RemoteTransport.TLS
+        trustRow.isVisible = tls
+        trustRow.isManaged = tls
+        plainNote.isVisible = !tls
+        plainNote.isManaged = !tls
+        if (!tls) return
+        val host = stagedHost.get().trim().removeSurrounding("[", "]")
+        val port = stagedPort.get().trim().toIntOrNull()
+        val current = TlsSessionRegistry.current?.takeIf { it.host == host && (port == null || it.port == port) }
+        val failure = TlsSessionRegistry.lastFailure?.takeIf { it.host == host && (port == null || it.port == port) }
+        when {
+            current != null -> trustPill.update(
+                StatusPillSpec(
+                    when (current.trustSource) {
+                        TrustSource.SYSTEM -> "Trusted via system trust store"
+                        TrustSource.IMPORTED -> "Trusted via imported CA · ${current.trustShort}"
+                    },
+                    StatusPillTone.SUCCESS,
+                    Feather.SHIELD,
+                )
+            )
+
+            failure != null -> trustPill.update(
+                StatusPillSpec(
+                    "Last attempt failed TLS verification",
+                    StatusPillTone.DANGER,
+                    Feather.ALERT_TRIANGLE,
+                )
+            )
+
+            else -> {
+                val imported = TrustedAuthoritiesStore.default().list().size
+                val detail = if (imported == 0) {
+                    "Verifies against the system trust store"
+                } else {
+                    "Verifies against the system store and $imported imported CA" + if (imported == 1) "" else "s"
+                }
+                trustPill.update(StatusPillSpec(detail, StatusPillTone.NEUTRAL, Feather.SHIELD))
+            }
         }
     }
 
@@ -540,6 +791,7 @@ class SessionFragment : Fragment("Change session") {
             remoteModel.host = host
             remoteModel.port = portText.toInt()
             remoteModel.passcode = stagedPasscode.get()
+            remoteModel.transport = stagedTransport.get()
         }
 
         AppEndpointManager.set(GuiEventBus.ChangingSession)

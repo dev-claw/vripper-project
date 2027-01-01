@@ -18,13 +18,16 @@ import javafx.scene.layout.*
 import javafx.util.Duration
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filterIsInstance
+import me.vripper.endpoint.EndpointFailure
 import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.TlsFailureReason
 import me.vripper.endpoint.failureOrNull
 import me.vripper.endpoint.getOrNull
 import me.vripper.gui.VripperGuiApplication
 import me.vripper.gui.components.StatusPill
 import me.vripper.gui.components.StatusPillSpec
 import me.vripper.gui.components.StatusPillTone
+import me.vripper.gui.components.fragments.CertificatesFragment
 import me.vripper.gui.components.fragments.SessionFragment
 import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.WidgetsController
@@ -32,6 +35,7 @@ import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.*
 import me.vripper.gui.utils.*
 import me.vripper.listeners.AppManager
+import me.vripper.model.RemoteTransport
 import me.vripper.services.IAppEndpointService
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.DatabaseManager
@@ -64,6 +68,7 @@ class LoadingView : View("VRipper") {
     private val loadingStrip = ProgressBar(ProgressIndicator.INDETERMINATE_PROGRESS)
     private val hintBox = FlowPane()
     private lateinit var retryButton: Button
+    private lateinit var viewCertificateButton: Button
 
     private var stripActive = false
     private var stripDelay: PauseTransition? = null
@@ -298,6 +303,9 @@ class LoadingView : View("VRipper") {
                     actionButton("Exit", Feather.X_SQUARE) { exitApp() },
                     Region().apply { HBox.setHgrow(this, Priority.ALWAYS) },
                     actionButton("Change session", Feather.LINK_2) { openChangeSession() },
+                    actionButton("View certificate", Feather.SHIELD) { openCertificates() }.also {
+                        viewCertificateButton = it
+                    },
                     actionButton("Retry", Feather.REFRESH_CW, primary = true) { retryStartup() }.also {
                         retryButton = it
                     },
@@ -346,6 +354,7 @@ class LoadingView : View("VRipper") {
         val host = remoteSettings.host
         val port = remoteSettings.port
         val passcode = remoteSettings.passcode
+        val transport = remoteSettings.transport
         val target = "$host:$port"
 
         postState(runId, stoppingState(localSession, target))
@@ -369,11 +378,29 @@ class LoadingView : View("VRipper") {
         } else {
             postState(runId, remoteConnectingState(target))
             val connection = EndpointGateway.attempt("startup.connect", ErrorReporting.NONE) {
-                grpcEndpointService.connect(host, port, passcode)
+                grpcEndpointService.connect(host, port, passcode, transport)
             }
             if (connection is EndpointResult.Failure) {
-                val detail = ": ${GuiErrorReporter.message(connection.error)}"
-                postState(runId, remoteConnectFailureState("Unable to connect to $host:$port$detail", target))
+                val failure = connection.error
+                when (failure) {
+                    is EndpointFailure.PermissionDenied -> postState(
+                        runId,
+                        authenticationFailureState(
+                            "Authentication failed: ${GuiErrorReporter.message(failure)}",
+                            target,
+                        ),
+                    )
+
+                    is EndpointFailure.Tls -> postState(
+                        runId,
+                        tlsFailureState(failure, target, host),
+                    )
+
+                    else -> {
+                        val detail = ": ${GuiErrorReporter.message(failure)}"
+                        postState(runId, remoteConnectFailureState("Unable to connect to $host:$port$detail", target))
+                    }
+                }
                 return
             }
 
@@ -387,7 +414,7 @@ class LoadingView : View("VRipper") {
                     ?.let { ": ${GuiErrorReporter.message(it)}" }
                     .orEmpty()
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
-                postState(runId, versionCheckFailureState("Unable to connect to $host:$port$detail", target))
+                postState(runId, versionCheckFailureState("Server version check failed$detail", target))
                 return
             } else if (!check) {
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
@@ -443,6 +470,9 @@ class LoadingView : View("VRipper") {
         renderContext(state.context)
         show(contextBox, state.context.isNotEmpty())
         show(actionsRow, state.showActions)
+        if (::viewCertificateButton.isInitialized) {
+            show(viewCertificateButton, state.showActions && state.showViewCertificate)
+        }
         renderHint(state.hint, state.showShortcutHint)
 
         if (state.loading) {
@@ -729,6 +759,74 @@ class LoadingView : View("VRipper") {
             detailText = detail,
         )
 
+    private fun authenticationFailureState(detail: String, target: String): LoadingState =
+        failureState(
+            local = false,
+            target = target,
+            pillText = "Authentication failed",
+            stepCount = "Step 2 of 3",
+            headline = "Unable to authenticate with $target",
+            subtitle = "The remote server rejected the passcode. Check the server passcode and try again.",
+            steps = listOf(
+                StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
+                StartupStep("Connecting to $target", StepStatus.FAILED, "Failed"),
+                StartupStep("Checking server version", StepStatus.PENDING),
+            ),
+            detailText = detail,
+        )
+
+    private fun tlsFailureState(
+        failure: EndpointFailure.Tls,
+        target: String,
+        host: String,
+    ): LoadingState {
+        val pillText = when (failure.reason) {
+            TlsFailureReason.EXPIRED -> "Certificate expired"
+            TlsFailureReason.NOT_YET_VALID -> "Certificate not yet valid"
+            TlsFailureReason.UNTRUSTED -> "Untrusted certificate"
+            TlsFailureReason.HOSTNAME_MISMATCH -> "Hostname mismatch"
+            TlsFailureReason.NOT_TLS_SERVER -> "Not a TLS server"
+            TlsFailureReason.HANDSHAKE_FAILED -> "TLS handshake failed"
+        }
+        val subtitle = when (failure.reason) {
+            TlsFailureReason.EXPIRED ->
+                "The TLS endpoint certificate is no longer valid. Renew or replace it at the reverse proxy or server, then retry."
+
+            TlsFailureReason.NOT_YET_VALID ->
+                "The TLS endpoint certificate is not valid yet. Check the certificate dates and the server clock, then retry."
+
+            TlsFailureReason.UNTRUSTED ->
+                "The server certificate is issued by an authority VRipper does not trust. Import the issuing CA in Certificates & trust, then retry."
+
+            TlsFailureReason.HOSTNAME_MISMATCH ->
+                "The server certificate does not cover $host. Connect using a hostname or IP listed in the certificate SANs."
+
+            TlsFailureReason.NOT_TLS_SERVER ->
+                "The server at $target did not respond as a TLS endpoint. If the server is plaintext, switch this connection to Plain in Change session."
+
+            TlsFailureReason.HANDSHAKE_FAILED ->
+                "The TLS handshake with $target failed. Review the TLS error, then retry."
+        }
+        return LoadingState(
+            pill = StatusPillSpec(pillText, StatusPillTone.DANGER, icon = Feather.ALERT_TRIANGLE),
+            stepCount = "Step 2 of 3",
+            headline = "Secure connection to $target failed",
+            subtitle = subtitle,
+            steps = listOf(
+                StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
+                StartupStep("Connecting to $target", StepStatus.FAILED, "TLS failed"),
+                StartupStep("Checking server version", StepStatus.PENDING),
+            ),
+            detail = ErrorDetail("TLS error", failure.message, DetailTone.DANGER),
+            context = sessionContext(false, target),
+            showActions = true,
+            loading = false,
+            hint = "View certificate opens Certificates & trust to inspect the chain and replace trust.",
+            showShortcutHint = false,
+            showViewCertificate = true,
+        )
+    }
+
     private fun remoteConnectFailureState(detail: String, target: String): LoadingState =
         failureState(
             local = false,
@@ -815,6 +913,10 @@ class LoadingView : View("VRipper") {
         find<SessionFragment>().openModal()
     }
 
+    private fun openCertificates() {
+        find<CertificatesFragment>().openModal(resizable = true)
+    }
+
     private fun exitApp() {
         VripperGuiApplication.APP_INSTANCE.stop()
     }
@@ -855,6 +957,7 @@ class LoadingView : View("VRipper") {
         val loading: Boolean = true,
         val hint: String = "",
         val showShortcutHint: Boolean = false,
+        val showViewCertificate: Boolean = false,
     )
 
     private companion object {

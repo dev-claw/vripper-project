@@ -399,6 +399,12 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             processors = info.processors
             gcCount = info.gcCount
             gcTimeMillis = info.gcTimeMillis
+            tlsEnabled = info.tlsEnabled
+            tlsCertificateSubject = info.tlsCertificateSubject
+            tlsCertificateIssuer = info.tlsCertificateIssuer
+            tlsCertificateNotAfter = info.tlsCertificateNotAfter
+            tlsCertificateFingerprint = info.tlsCertificateFingerprint
+            addAllTlsCertificateSans(info.tlsCertificateSans)
             build()
         }
     }
