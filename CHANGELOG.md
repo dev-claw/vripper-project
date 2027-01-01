@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.8.0](https://github.com/dev-claw/vripper-project/compare/7.7.0...7.8.0) (2027-01-01)
+
+
+### Features
+
+* **core:** Refactor endpoint failure boundaries ([a56ef5e](https://github.com/dev-claw/vripper-project/commit/a56ef5eb0014fd0292da9d5d19a518bf977f4450))
+* **core:** refactor grpc endpoint interface ([b6cfd22](https://github.com/dev-claw/vripper-project/commit/b6cfd221bbd2e9fc5414e8b3bb5785028c0c265f))
+* **gui:** redesign interface with shared components and new library workspaces ([4f56537](https://github.com/dev-claw/vripper-project/commit/4f56537cabfaa0775000ddd54448a1afe3aec7e6))
+* **protocol:** add independent wire protocol version check ([96bb9f7](https://github.com/dev-claw/vripper-project/commit/96bb9f7a942cfad259a86fceff7b388602dbc0b0))
+* **tls:** add signed-certificate TLS and trust management for remote sessions ([b1543e4](https://github.com/dev-claw/vripper-project/commit/b1543e430c717f98a52638c7a0ed0258c3b83d7b))
+
+
+### Bug Fixes
+
+* **gui:** prevent status pill truncation and clarify reverse-proxy copy ([0aed343](https://github.com/dev-claw/vripper-project/commit/0aed3438006f3f00c87babc75faadeec03e4fd6e))
+* **gui:** report server version on startup mismatch ([6098248](https://github.com/dev-claw/vripper-project/commit/60982480414533c82e22bebad633202114877006))
+
 ## [7.7.0](https://github.com/dev-claw/vripper-project/compare/7.6.0...7.7.0) (2026-12-27)
 
 
