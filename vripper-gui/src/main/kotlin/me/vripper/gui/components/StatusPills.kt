@@ -65,10 +65,12 @@ open class StatusPill : HBox(5.0) {
     }
     private val label = Label().apply {
         addClass(Typography.CAPTION, Typography.WEIGHT_SEMIBOLD)
+        minWidth = Region.USE_PREF_SIZE
     }
 
     init {
         alignment = Pos.CENTER_LEFT
+        minWidth = Region.USE_PREF_SIZE
         maxWidth = Region.USE_PREF_SIZE
         styleClass.add("vripper-status-pill")
     }

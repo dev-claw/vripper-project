@@ -2143,8 +2143,8 @@
                             <div class="card-head-row">
                                 <div class="card-head">
                                     <h2 class="card-title">TLS endpoint</h2>
-                                    <p class="card-sub" id="endpointSub">TLS terminates at the reverse proxy in front of
-                                        the VRipper server (Traefik). The server itself stays plaintext on the internal
+                                    <p class="card-sub" id="endpointSub">TLS terminates at a reverse proxy in front of
+                                        the VRipper server. The server itself stays plaintext on the internal
                                         network.</p>
                                 </div>
                                 <div class="seg" role="group" aria-label="TLS termination preview">
@@ -2206,7 +2206,7 @@
                             </div>
                             <div class="info-line" data-endpoint-panel="proxy">
                                 <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
-                                <span>Traefik terminates TLS and forwards HTTP/2 (h2c) to the VRipper server; renewals
+                                <span>The reverse proxy terminates TLS and forwards HTTP/2 (h2c) to the VRipper server; renewals
                                     stay at the proxy and need no client action or server TLS config.</span>
                             </div>
                         </section>
@@ -2807,7 +2807,7 @@
         // TLS endpoint mode preview (reverse proxy vs direct PEM)
         const endpointCopy = {
             proxy: {
-                sub: 'TLS terminates at the reverse proxy in front of the VRipper server (Traefik). The server itself stays plaintext on the internal network.',
+                sub: 'TLS terminates at a reverse proxy in front of the VRipper server. The server itself stays plaintext on the internal network.',
                 issuer: 'CN=Let’s Encrypt R11',
                 target: 'vripper.example.com:443',
                 sans: 'vripper.example.com',

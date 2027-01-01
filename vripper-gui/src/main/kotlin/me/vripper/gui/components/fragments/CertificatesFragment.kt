@@ -631,7 +631,7 @@ class CertificatesFragment : Fragment("Certificates & trust") {
             behindProxy -> {
                 endpointModePill.update(StatusPillSpec("Behind proxy", StatusPillTone.ACCENT, Feather.GLOBE))
                 endpointBody.children.add(
-                    Label("TLS terminates at the reverse proxy in front of the VRipper server (Traefik). The server itself stays plaintext on the internal network.").apply {
+                    Label("TLS terminates at a reverse proxy in front of the VRipper server. The server itself stays plaintext on the internal network.").apply {
                         addClass(Typography.SECONDARY, Styles.TEXT_MUTED)
                         isWrapText = true
                         maxWidth = Double.MAX_VALUE
@@ -672,7 +672,7 @@ class CertificatesFragment : Fragment("Certificates & trust") {
                 endpointBody.children.add(
                     infoLine(
                         Feather.CHECK,
-                        "Traefik terminates TLS and forwards HTTP/2 (h2c) to the VRipper server; renewals stay at the proxy and need no client action or server TLS config.",
+                        "The reverse proxy terminates TLS and forwards HTTP/2 (h2c) to the VRipper server; renewals stay at the proxy and need no client action or server TLS config.",
                     )
                 )
             }

@@ -1901,7 +1901,10 @@ certificates are deferred to a later step.
   certificate rotation at the proxy all work unchanged. The server reports its
   own listener as plaintext, so a TLS client connection to a plaintext server
   listener marks termination as upstream (the **Behind proxy** state in the TLS
-  endpoint card). A Traefik HTTP router needs an h2c backend transport:
+  endpoint card). VRipper does not fingerprint or identify the proxy brand;
+  “Behind proxy” only means the client used TLS while the server itself
+  reported a plaintext listener. A Traefik HTTP router needs an h2c backend
+  transport:
 
   ```yaml
   http:

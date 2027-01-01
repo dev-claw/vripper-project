@@ -3,6 +3,7 @@ package me.vripper.web.grpc
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
 import io.grpc.Metadata
+import io.grpc.MethodDescriptor
 import io.grpc.Server
 import io.grpc.ServerBuilder
 import io.grpc.ServerInterceptors
@@ -17,6 +18,7 @@ import me.vripper.proto.EndpointServiceOuterClass
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import java.io.InputStream
 import java.util.concurrent.atomic.AtomicInteger
 
 class ServerAuthInterceptorTest {
@@ -55,6 +57,59 @@ class ServerAuthInterceptorTest {
             server.shutdownNow()
         }
     }
+
+    @Test
+    fun `production interceptor chain rejects wrong passphrase before request decryption`() = runBlocking {
+        val calls = AtomicInteger()
+        val decryptAttempts = AtomicInteger()
+        val server = startProductionServer(calls, decryptAttempts)
+        try {
+            val channel = channel(server.port)
+            try {
+                val stub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(channel)
+                val request = EndpointServiceOuterClass.EmptyRequest.getDefaultInstance()
+                val method = EndpointServiceGrpc.getGetVersionMethod().fullMethodName
+
+                assertRejected {
+                    runBlocking {
+                        stub.getVersion(request, headers(EndpointAuth.token("wrong", method)))
+                    }
+                }
+                assertEquals(0, calls.get())
+                assertEquals(0, decryptAttempts.get())
+            } finally {
+                channel.shutdownNow()
+            }
+        } finally {
+            server.shutdownNow()
+        }
+    }
+
+    private fun startProductionServer(calls: AtomicInteger, decryptAttempts: AtomicInteger): Server =
+        ServerBuilder.forPort(0)
+            .addService(
+                ServerInterceptors.intercept(
+                    ServerInterceptors.useMarshalledMessages(
+                        TestVersionService(calls).bindService(),
+                        countingRequestMarshaller(decryptAttempts),
+                        ServerResponseEncryptor("secret"),
+                    ),
+                    GrpcServerExceptionInterceptor(),
+                    ServerAuthInterceptor("secret"),
+                )
+            )
+            .build()
+            .start()
+
+    private fun countingRequestMarshaller(decryptAttempts: AtomicInteger): MethodDescriptor.Marshaller<InputStream> =
+        object : MethodDescriptor.Marshaller<InputStream> {
+            override fun stream(value: InputStream): InputStream {
+                decryptAttempts.incrementAndGet()
+                throw AssertionError("Request decryption ran before authentication")
+            }
+
+            override fun parse(stream: InputStream?): InputStream? = stream
+        }
 
     private fun assertRejected(block: () -> Unit) {
         val error = assertThrows(StatusException::class.java) { block() }
