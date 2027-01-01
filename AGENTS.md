@@ -51,5 +51,9 @@ components. Extend the shared classes/helpers documented in §7 instead.
 
 - `TypographyTest` guards the token scale and rejects inline/legacy font styling.
 - Leave changes uncommitted unless the user explicitly asks for a commit.
+- **Commit messages:** always use release-please-compatible Conventional Commits
+  (`feat(scope): ...`, `fix(scope): ...`, `chore(scope): ...`, etc.). Mark
+  breaking changes with `!` (for example `feat(gui)!: ...`) or a
+  `BREAKING CHANGE:` footer so release-please generates the correct release.
 - For UI changes, update every affected proposed mockup under `docs/ux/` in the
   same change (historical “Current · v7.6” reconstruction frames stay faithful).

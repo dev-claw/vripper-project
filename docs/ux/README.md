@@ -1745,7 +1745,8 @@ proposed frame is the implemented Loading view (shipped).
   fades in after 300 ms.
 - **Honest error detail** — preserve the `GuiErrorReporter` message verbatim in
   a monospace detail box, show session type, host:port and client version, and
-  explain the real v6.6.0 server requirement for version mismatch.
+  explain the exact version requirement for version mismatch, including the
+  version reported by the server.
 - **Recovery actions** — **Retry** (primary) re-runs the startup sequence in
   place without restarting VRipper; **Change session** opens the existing
   `SessionFragment`; **Exit** closes through `VripperGuiApplication.APP_INSTANCE.stop()`.
@@ -1772,7 +1773,8 @@ proposed frame is the implemented Loading view (shipped).
   connect waits for the gRPC channel and an authenticated probe before moving
   to step 3, so unreachable servers and wrong passcodes fail on step 2
   (`Connection failed` / `Authentication failed`). Version mismatch copy
-  requires the remote server to match `ApplicationProperties.VERSION`;
+  requires the remote server to match `ApplicationProperties.VERSION` and
+  reports both the server and client versions;
   `LoadingViewUtils.versionCheck` performs the comparison, and version-check
   exceptions are classified under step 3 rather than mislabeled as connect
   failures.

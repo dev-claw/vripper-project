@@ -406,7 +406,8 @@ class LoadingView : View("VRipper") {
 
             postState(runId, checkingVersionState(target))
             val version = EndpointGateway.attempt("startup.version", ErrorReporting.NONE) {
-                LoadingViewUtils.versionCheck(grpcEndpointService.getVersion(), ApplicationProperties.VERSION)
+                val serverVersion = grpcEndpointService.getVersion()
+                serverVersion to LoadingViewUtils.versionCheck(serverVersion, ApplicationProperties.VERSION)
             }
             val check = version.getOrNull()
             if (check == null) {
@@ -416,9 +417,9 @@ class LoadingView : View("VRipper") {
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
                 postState(runId, versionCheckFailureState("Server version check failed$detail", target))
                 return
-            } else if (!check) {
+            } else if (!check.second) {
                 EndpointGateway.attempt("startup.disconnect", ErrorReporting.NONE) { grpcEndpointService.disconnect() }
-                postState(runId, versionMismatchState(target))
+                postState(runId, versionMismatchState(check.first, target))
                 return
             }
         }
@@ -859,25 +860,25 @@ class LoadingView : View("VRipper") {
             detailText = detail,
         )
 
-    private fun versionMismatchState(target: String): LoadingState = LoadingState(
+    private fun versionMismatchState(serverVersion: String, target: String): LoadingState = LoadingState(
         pill = StatusPillSpec("Version mismatch", StatusPillTone.DANGER, icon = Feather.ALERT_TRIANGLE),
         stepCount = "Step 3 of 3",
-        headline = "Server version is not supported",
-        subtitle = "The remote server must match with the client version.",
+        headline = "Server version mismatch",
+        subtitle = "The remote server is running v$serverVersion, but this client requires v${ApplicationProperties.VERSION}.",
         steps = listOf(
             StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
             StartupStep("Connected to $target", StepStatus.DONE, "Done"),
             StartupStep("Checking server version", StepStatus.FAILED, "Failed"),
         ),
         detail = ErrorDetail(
-            label = "Version requirement",
-            text = "Client v${ApplicationProperties.VERSION} · requires server v${ApplicationProperties.VERSION}",
+            label = "Version comparison",
+            text = "Client v${ApplicationProperties.VERSION} · Server v$serverVersion · Required server v${ApplicationProperties.VERSION}",
             tone = DetailTone.WARNING,
         ),
         context = sessionContext(false, target),
         showActions = true,
         loading = false,
-        hint = "VRipper server must be v${ApplicationProperties.VERSION}.",
+        hint = "Update VRipper on the remote server to v${ApplicationProperties.VERSION}, then retry.",
         showShortcutHint = false,
     )
 
