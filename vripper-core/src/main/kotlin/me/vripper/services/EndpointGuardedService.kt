@@ -231,4 +231,10 @@ class EndpointGuardedService(
 
     override suspend fun getServerInfo(): ServerInfo =
         guarded { delegate.getServerInfo() }
+
+    override suspend fun connect(host: String, port: Int, passPhrase: String) =
+        guarded { delegate.connect(host, port, passPhrase) }
+
+    override suspend fun disconnect() =
+        guarded { delegate.disconnect() }
 }

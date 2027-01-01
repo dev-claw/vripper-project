@@ -1457,11 +1457,10 @@
                                 <span class="step-count">Step 3 of 3</span>
                             </div>
                             <h2 class="pro-headline">Server version is not supported</h2>
-                            <p class="pro-sub">The remote server is older than the minimum supported version. Update
-                                the VRipper server, then retry.</p>
+                            <p class="pro-sub">The remote server must match the client version.</p>
                             <div class="pro-detail warning">
                                 <span class="detail-label">Version requirement</span>
-                                <code>Client v7.7.0 · requires server v6.6.0 or newer</code>
+                                <code>Client v7.7.0 · requires server v7.7.0</code>
                             </div>
                             <div class="pro-context">
                                 <span><b>Session</b> Remote · 192.168.1.40:7654</span>
@@ -1652,7 +1651,8 @@
             <div><code>.../components/fragments/SessionFragment.kt</code><span>Existing Change session modal and reload path through <code>ApplicationInitialized</code>.</span>
             </div>
             <div>
-                <code>.../services/GrpcEndpointService.kt</code><span><code>MIN_SUPPORTED_VERSION = 6.6.0</code> and <code>versionCheck()</code>.</span>
+                <code>.../components/views/LoadingView.kt</code> ·
+                <code>.../services/GrpcEndpointService.kt</code><span><code>LoadingViewUtils.versionCheck()</code> compares the remote version to <code>ApplicationProperties.VERSION</code>.</span>
             </div>
             <div><code>.../components/StatusPills.kt</code> ·
                 <code>IconGraphic.kt</code><span>Shared <code>StatusPill</code> / tone mapping and <code>iconGraphic(...)</code> for icon buttons.</span>

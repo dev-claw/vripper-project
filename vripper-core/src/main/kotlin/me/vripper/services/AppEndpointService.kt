@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.time.sample
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import me.vripper.entities.*
-import me.vripper.event.*
 import me.vripper.endpoint.EndpointException
 import me.vripper.endpoint.EndpointFailure
+import me.vripper.entities.*
+import me.vripper.event.*
 import me.vripper.model.*
 import me.vripper.services.download.DownloadService
 import me.vripper.services.download.MovePosition
@@ -571,4 +571,10 @@ internal class AppEndpointService(
             id = postEntityId.toString(),
         )
     )
+
+    override suspend fun connect(host: String, port: Int, passPhrase: String) {
+    }
+
+    override suspend fun disconnect() {
+    }
 }

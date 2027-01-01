@@ -30,10 +30,9 @@ import me.vripper.gui.components.iconGraphic
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.fx.*
-import me.vripper.gui.services.GrpcEndpointService
-import me.vripper.gui.services.IGrpcEndpointService
 import me.vripper.gui.utils.*
 import me.vripper.listeners.AppManager
+import me.vripper.services.IAppEndpointService
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.DatabaseManager
 import org.kordamp.ikonli.feather.Feather
@@ -43,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class LoadingView : View("VRipper") {
 
     private val widgetsController: WidgetsController by inject()
-    private val grpcEndpointService: IGrpcEndpointService by di("remoteAppEndpointService")
+    private val grpcEndpointService: IAppEndpointService by di("remoteAppEndpointService")
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val runCounter = AtomicInteger(0)
     private val activeRunId = AtomicInteger(0)
@@ -380,7 +379,7 @@ class LoadingView : View("VRipper") {
 
             postState(runId, checkingVersionState(target))
             val version = EndpointGateway.attempt("startup.version", ErrorReporting.NONE) {
-                grpcEndpointService.versionCheck()
+                LoadingViewUtils.versionCheck(grpcEndpointService.getVersion(), ApplicationProperties.VERSION)
             }
             val check = version.getOrNull()
             if (check == null) {
@@ -766,7 +765,7 @@ class LoadingView : View("VRipper") {
         pill = StatusPillSpec("Version mismatch", StatusPillTone.DANGER, icon = Feather.ALERT_TRIANGLE),
         stepCount = "Step 3 of 3",
         headline = "Server version is not supported",
-        subtitle = "The remote server is older than the minimum supported version. Update the VRipper server, then retry.",
+        subtitle = "The remote server must match with the client version.",
         steps = listOf(
             StartupStep("Previous session stopped", StepStatus.DONE, "Done"),
             StartupStep("Connected to $target", StepStatus.DONE, "Done"),
@@ -774,13 +773,13 @@ class LoadingView : View("VRipper") {
         ),
         detail = ErrorDetail(
             label = "Version requirement",
-            text = "Client v${ApplicationProperties.VERSION} · requires server v${GrpcEndpointService.MIN_SUPPORTED_VERSION} or newer",
+            text = "Client v${ApplicationProperties.VERSION} · requires server v${ApplicationProperties.VERSION}",
             tone = DetailTone.WARNING,
         ),
         context = sessionContext(false, target),
         showActions = true,
         loading = false,
-        hint = "Update the VRipper server to v${GrpcEndpointService.MIN_SUPPORTED_VERSION} or newer, then retry.",
+        hint = "VRipper server must be v${ApplicationProperties.VERSION}.",
         showShortcutHint = false,
     )
 
@@ -863,5 +862,31 @@ class LoadingView : View("VRipper") {
             "vripper-loading-detail-danger",
             "vripper-loading-detail-warning",
         )
+    }
+}
+
+object LoadingViewUtils {
+
+    fun versionCheck(remoteVersion: String, clientVersion: String) =
+        isMatchingVersion(remoteVersion, clientVersion)
+
+    private fun isMatchingVersion(actual: String, expected: String): Boolean {
+        val (actualCore, actualSuffix) = parseVersion(actual) ?: return false
+        val (expectedCore, expectedSuffix) = parseVersion(expected) ?: return false
+
+        val maxLen = maxOf(actualCore.size, expectedCore.size)
+        for (i in 0 until maxLen) {
+            if (actualCore.getOrElse(i) { 0 } != expectedCore.getOrElse(i) { 0 }) return false
+        }
+
+        return actualSuffix == expectedSuffix
+    }
+
+    private fun parseVersion(version: String): Pair<List<Int>, String?>? {
+        val core = version.substringBefore('-').trim()
+        if (core.isEmpty()) return null
+        val parts = core.split('.').map { it.toIntOrNull() ?: return null }
+        val suffix = version.substringAfter('-', "").trim().ifEmpty { null }
+        return parts to suffix
     }
 }

@@ -1762,9 +1762,10 @@ proposed frame is the implemented Loading view (shipped).
 - States cover the initial starting state, stopping the previous session,
   local start + opening workspace, remote connect + version check, stop
   failure, local start failure, remote connection failure, version-check
-  failure and version mismatch. Version mismatch copy uses the exposed
-  `GrpcEndpointService.MIN_SUPPORTED_VERSION`; version-check exceptions are
-  classified under step 3 rather than mislabeled as connect failures.
+  failure and version mismatch. Version mismatch copy requires the remote
+  server to match `ApplicationProperties.VERSION`; `LoadingViewUtils.versionCheck`
+  performs the comparison, and version-check exceptions are classified under
+  step 3 rather than mislabeled as connect failures.
 - **Retry** re-runs the startup sequence in place without restarting VRipper,
   cancels/guards overlapping runs, remembers the initial
   `ApplicationInitialized.args` for `Watcher.notify`, and focuses the primary
@@ -1786,15 +1787,15 @@ proposed frame is the implemented Loading view (shipped).
 
 ### Code anchors
 
-| Area                            | File                                                                                                                             |
-|---------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| Loading view                    | `vripper-gui/src/main/kotlin/me/vripper/gui/components/views/LoadingView.kt`                                                     |
-| Stage / startup hosting         | `.../VripperGuiApplication.kt` (`AppThemeManager.prepare`, window size/title, initial view)                                      |
-| Theme attach pattern            | `.../components/views/AppView.kt` (`AppThemeManager.attach(scene, settings)`)                                                    |
-| Change session dialog / reload  | `.../components/fragments/SessionFragment.kt`                                                                                    |
-| Version check / minimum version | `.../services/GrpcEndpointService.kt` (`MIN_SUPPORTED_VERSION = 6.6.0`, `versionCheck()`)                                        |
-| Status pills / icons            | `.../components/StatusPills.kt`, `.../components/IconGraphic.kt`                                                                 |
-| Typography / theme scaling      | `.../utils/Typography.kt`, `.../resources/me/vripper/gui/typography.css`, `.../utils/AppThemeManager.kt`                         |
-| Shared CSS                      | `.../resources/me/vripper/gui/controls.css` (`.vripper-page`, `.vripper-settings-card`, `.vripper-status-pill*`, `.vripper-kbd`) |
-| Session settings / defaults     | `.../utils/WidgetSettings.kt`, `.../model/WidgetsViewModel.kt`, `.../model/RemoteSessionModel.kt`                                |
-| App logo asset                  | `vripper-gui/src/main/resources/icons/64x64.png`                                                                                 |
+| Area                           | File                                                                                                                             |
+|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| Loading view                   | `vripper-gui/src/main/kotlin/me/vripper/gui/components/views/LoadingView.kt`                                                     |
+| Stage / startup hosting        | `.../VripperGuiApplication.kt` (`AppThemeManager.prepare`, window size/title, initial view)                                      |
+| Theme attach pattern           | `.../components/views/AppView.kt` (`AppThemeManager.attach(scene, settings)`)                                                    |
+| Change session dialog / reload | `.../components/fragments/SessionFragment.kt`                                                                                    |
+| Version check / compatibility  | `.../components/views/LoadingView.kt` (`LoadingViewUtils.versionCheck()`)                                                        |
+| Status pills / icons           | `.../components/StatusPills.kt`, `.../components/IconGraphic.kt`                                                                 |
+| Typography / theme scaling     | `.../utils/Typography.kt`, `.../resources/me/vripper/gui/typography.css`, `.../utils/AppThemeManager.kt`                         |
+| Shared CSS                     | `.../resources/me/vripper/gui/controls.css` (`.vripper-page`, `.vripper-settings-card`, `.vripper-status-pill*`, `.vripper-kbd`) |
+| Session settings / defaults    | `.../utils/WidgetSettings.kt`, `.../model/WidgetsViewModel.kt`, `.../model/RemoteSessionModel.kt`                                |
+| App logo asset                 | `vripper-gui/src/main/resources/icons/64x64.png`                                                                                 |

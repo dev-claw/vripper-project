@@ -25,6 +25,7 @@ import me.vripper.model.ThreadPostId
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.*
 import me.vripper.proto.LogOuterClass.Log
+import me.vripper.services.IAppEndpointService
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
@@ -33,7 +34,7 @@ import me.vripper.tasks.TaskStatus
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-internal class GrpcEndpointService : IGrpcEndpointService {
+internal class GrpcEndpointService : IAppEndpointService {
 
     @Volatile
     private var channel: ManagedChannel? = null
@@ -47,7 +48,6 @@ internal class GrpcEndpointService : IGrpcEndpointService {
 
     internal companion object {
         private const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
-        const val MIN_SUPPORTED_VERSION = "6.6.0"
     }
 
     override suspend fun scanLinks(postLinks: String, origin: IPostCommandEndpoint.ScanOrigin) {
@@ -787,61 +787,33 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         )
     }
 
-    @Synchronized
-    override fun connect(host: String, port: Int, passPhrase: String) {
-        disconnect()
-        val newChannel = ManagedChannelBuilder.forAddress(host, port)
-            .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
-            .usePlaintext()
-            .intercept(ClientE2eEncryptingInterceptor(passPhrase))
-            .build()
-        channel = newChannel
-        endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(newChannel)
+    override suspend fun connect(host: String, port: Int, passPhrase: String) {
+        synchronized(this) {
+            disconnectLocked()
+            val newChannel = ManagedChannelBuilder.forAddress(host, port)
+                .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
+                .usePlaintext()
+                .intercept(ClientE2eEncryptingInterceptor(passPhrase))
+                .build()
+            channel = newChannel
+            endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(newChannel)
+        }
     }
 
-    @Synchronized
-    override fun disconnect() {
+    override suspend fun disconnect() {
+        synchronized(this) {
+            disconnectLocked()
+        }
+    }
+
+    private fun disconnectLocked() {
         val currentChannel = channel
         channel = null
         endpointServiceCoroutineStub = null
         try {
             currentChannel?.shutdownNow()
         } catch (_: Exception) {
-
         }
-    }
-
-    override suspend fun versionCheck(): Boolean? {
-        val result = runCatching {
-            isAtLeastWithAlphaBeta(getVersion(), MIN_SUPPORTED_VERSION)
-        }
-        return result.getOrNull()
-    }
-
-    fun isAtLeastWithAlphaBeta(actual: String, min: String): Boolean {
-        val (actualCore, actualSuffix) = parseVersion(actual) ?: return false
-        val (minCore, minSuffix) = parseVersion(min) ?: return false
-
-        val maxLen = maxOf(actualCore.size, minCore.size)
-        for (i in 0 until maxLen) {
-            val a = actualCore.getOrElse(i) { 0 }
-            val m = minCore.getOrElse(i) { 0 }
-            if (a != m) return a > m
-        }
-
-        return when {
-            actualSuffix == null -> true
-            minSuffix == null -> false
-            else -> actualSuffix.compareTo(minSuffix) >= 0
-        }
-    }
-
-    private fun parseVersion(version: String): Pair<List<Int>, String?>? {
-        val core = version.substringBefore('-').trim()
-        if (core.isEmpty()) return null
-        val parts = core.split('.').map { it.toIntOrNull() ?: return null }
-        val suffix = version.substringAfter('-', "").trim().ifEmpty { null }
-        return parts to suffix
     }
 
     override fun connectionState(): String = channel?.getState(false)?.name ?: ConnectivityState.SHUTDOWN.name
