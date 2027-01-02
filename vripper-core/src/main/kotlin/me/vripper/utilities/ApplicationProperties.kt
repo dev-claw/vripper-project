@@ -31,6 +31,10 @@ object ApplicationProperties {
     )
     private val vripperDirOverride: String? = System.getProperty("vripper.dir")?.takeIf { it.isNotBlank() }
     val VRIPPER_DIR: Path = vripperDirOverride?.let { Path(it) } ?: Path(BASE_DIR, BASE_DIR_NAME)
+
+    /** The folder the portable app runs from, null when it is not portable. */
+    val PORTABLE_DIR: Path? =
+        if (portable && vripperDirOverride == null) Path(BASE_DIR).toAbsolutePath().normalize() else null
     private val json = Json {
         ignoreUnknownKeys = true
     }

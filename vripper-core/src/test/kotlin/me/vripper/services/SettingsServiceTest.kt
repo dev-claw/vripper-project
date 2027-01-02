@@ -10,6 +10,7 @@ import me.vripper.model.ConnectionSettings
 import me.vripper.model.DownloadSettings
 import me.vripper.model.ProxyType
 import me.vripper.model.Settings
+import me.vripper.model.SystemSettings
 import me.vripper.model.ViperSettings
 import me.vripper.utilities.md5Hex
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -176,6 +177,30 @@ class SettingsServiceTest {
         } finally {
             collector.cancel()
         }
+    }
+
+    @Test
+    fun `folders inside the portable app follow it to another location`() {
+        val before = Files.createDirectories(tempDir.resolve("before"))
+        val after = Files.createDirectories(tempDir.resolve("after"))
+        val elsewhere = Files.createDirectories(tempDir.resolve("elsewhere"))
+        listOf(before, after).forEach { Files.createDirectories(it.resolve("vripper/downloads")) }
+        val service = SettingsService(EventBus, before, before)
+        service.init()
+        service.newSettings(
+            Settings(
+                downloadSettings = DownloadSettings(downloadPath = before.resolve("vripper/downloads").toString()),
+                systemSettings = SystemSettings(tempPath = elsewhere.toString()),
+            )
+        )
+        assertEquals(before.resolve("vripper/downloads").toString(), service.settings.downloadSettings.downloadPath)
+
+        Files.copy(before.resolve("config.json"), after.resolve("config.json"))
+        val moved = SettingsService(EventBus, after, after)
+        moved.init()
+
+        assertEquals(after.resolve("vripper/downloads").toString(), moved.settings.downloadSettings.downloadPath)
+        assertEquals(elsewhere.toString(), moved.settings.systemSettings.tempPath)
     }
 
     @Test

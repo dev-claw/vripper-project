@@ -13,9 +13,11 @@ import me.vripper.exception.ValidationException
 import me.vripper.model.ProxyType
 import me.vripper.model.Settings
 import me.vripper.model.TriggerAction
+import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggingConfig
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.PathUtils
 import me.vripper.utilities.md5Hex
 import java.io.FileWriter
 import java.nio.file.*
@@ -24,6 +26,7 @@ import kotlin.io.path.readText
 class SettingsService(
     private val eventBus: EventBus,
     configDir: Path = VRIPPER_DIR,
+    private val portableDir: Path? = ApplicationProperties.PORTABLE_DIR,
 ) {
 
     private val log by LoggerDelegate()
@@ -111,7 +114,8 @@ class SettingsService(
             if (configPath.toFile().exists()) {
                 val rawSettings = configPath.readText()
                 val config = json.parseToJsonElement(rawSettings)
-                settings = json.decodeFromString(rawSettings)
+                settings = json.decodeFromString<Settings>(rawSettings)
+                    .mapFolders { PathUtils.fromSavedPath(it, portableDir) }
                 val viperConfig = config.jsonObject["viperSettings"]?.jsonObject
                 if (viperConfig != null && !viperConfig.containsKey("watchThreads")) {
                     settings = settings.copy(
@@ -153,11 +157,16 @@ class SettingsService(
         save()
     }
 
+    private fun Settings.mapFolders(transform: (String) -> String): Settings = copy(
+        downloadSettings = downloadSettings.copy(downloadPath = transform(downloadSettings.downloadPath)),
+        systemSettings = systemSettings.copy(tempPath = transform(systemSettings.tempPath)),
+    )
+
     private fun save() {
         try {
             Files.writeString(
                 configPath,
-                json.encodeToString(settings),
+                json.encodeToString(settings.mapFolders { PathUtils.toSavedPath(it, portableDir) }),
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE,
                 StandardOpenOption.TRUNCATE_EXISTING,

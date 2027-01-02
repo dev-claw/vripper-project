@@ -5,12 +5,16 @@ import me.vripper.data.tables.PostRevisionTable
 import me.vripper.data.tables.PostTable
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
+import me.vripper.utilities.ApplicationProperties
+import me.vripper.utilities.PathUtils
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.TransactionManager
+import java.nio.file.Path
 import java.sql.Connection
 
-internal class PostRepositoryImpl :
-    PostRepository {
+internal class PostRepositoryImpl(
+    private val portableDir: Path? = ApplicationProperties.PORTABLE_DIR,
+) : PostRepository {
 
     private val delimiter = ";"
     private val maxQueryParameters = 500
@@ -21,7 +25,7 @@ internal class PostRepositoryImpl :
             this[PostTable.done] = post.done
             this[PostTable.total] = post.total
             this[PostTable.hosts] = post.hosts.joinToString(delimiter)
-            this[PostTable.outputPath] = post.downloadDirectory
+            this[PostTable.outputPath] = PathUtils.toSavedPath(post.downloadDirectory, portableDir)
             this[PostTable.folderName] = post.folderName
             this[PostTable.postId] = post.vgPostId
             this[PostTable.threadId] = post.vgThreadId
@@ -84,7 +88,7 @@ internal class PostRepositoryImpl :
             it[size] = postEntity.size
             it[downloaded] = postEntity.downloaded
             it[folderName] = postEntity.folderName
-            it[outputPath] = postEntity.downloadDirectory
+            it[outputPath] = PathUtils.toSavedPath(postEntity.downloadDirectory, portableDir)
             it[prefixId] = postEntity.prefixId
             it[author] = postEntity.author
             it[userId] = postEntity.userId
@@ -101,7 +105,7 @@ internal class PostRepositoryImpl :
             this[PostTable.done] = post.done
             this[PostTable.total] = post.total
             this[PostTable.hosts] = post.hosts.joinToString(delimiter)
-            this[PostTable.outputPath] = post.downloadDirectory
+            this[PostTable.outputPath] = PathUtils.toSavedPath(post.downloadDirectory, portableDir)
             this[PostTable.folderName] = post.folderName
             this[PostTable.postId] = post.vgPostId
             this[PostTable.threadId] = post.vgThreadId
@@ -201,7 +205,7 @@ internal class PostRepositoryImpl :
         val total = resultRow[PostTable.total]
         val hosts =
             resultRow[PostTable.hosts].split(delimiter).dropLastWhile { it.isEmpty() }.toSet()
-        val downloadDirectory = resultRow[PostTable.outputPath]
+        val downloadDirectory = PathUtils.fromSavedPath(resultRow[PostTable.outputPath], portableDir)
         val folderName = resultRow[PostTable.folderName]
         val addedOn = resultRow[PostTable.addedAt]
         val size = resultRow[PostTable.size]

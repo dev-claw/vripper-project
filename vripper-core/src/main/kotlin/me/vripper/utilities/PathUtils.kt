@@ -9,13 +9,39 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.*
 import kotlin.io.path.Path
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.pathString
 
 
 internal object PathUtils {
     private val log by LoggerDelegate()
     private val imageExtensions = listOf("bmp", "gif", "jpg", "jpeg", "png", "webp")
+    private val driveLetter = Regex("""[A-Za-z]:\\""")
 
+
+    /**
+     * How [path] is saved, so it still works when the portable app gets another drive letter:
+     * relative when it is inside [portableDir], without the drive letter when it is elsewhere on the
+     * same drive. Paths on other drives are kept as they are.
+     */
+    fun toSavedPath(path: String, portableDir: Path? = ApplicationProperties.PORTABLE_DIR): String {
+        portableDir ?: return path
+        val absolute = runCatching { portableDir.resolve(path).normalize() }.getOrNull() ?: return path
+        if (absolute.startsWith(portableDir)) {
+            return portableDir.relativize(absolute).invariantSeparatorsPathString.ifEmpty { "." }
+        }
+        val root = absolute.root
+        if (root != portableDir.root || !driveLetter.matches(root.pathString)) return path
+        return "/" + root.relativize(absolute).invariantSeparatorsPathString
+    }
+
+    /** The full path for a path saved by [toSavedPath]. */
+    fun fromSavedPath(path: String, portableDir: Path? = ApplicationProperties.PORTABLE_DIR): String {
+        portableDir ?: return path
+        val saved = runCatching { Path.of(path) }.getOrNull() ?: return path
+        return if (saved.isAbsolute) path else portableDir.resolve(saved).normalize().pathString
+    }
 
     fun calculateDownloadPath(
         forum: String, prefixId: String, threadTitle: String, settings: Settings
