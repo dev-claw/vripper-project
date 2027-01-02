@@ -16,11 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import me.vripper.event.ThreadNewPostsEvent
-import me.vripper.gui.components.fragments.ThreadSelectionTableFragment
 import me.vripper.gui.controller.ThreadController
+import me.vripper.gui.fx.View
+import me.vripper.gui.fx.runLater
 import org.kordamp.ikonli.javafx.FontIcon
 import org.kordamp.ikonli.material2.Material2OutlinedMZ
-import me.vripper.gui.fx.*
 
 private const val MAX_VISIBLE_NOTIFICATIONS = 5
 
@@ -60,21 +60,26 @@ class NotificationHost : View() {
             return
         }
 
-        val notification = Notification(message(event), FontIcon(Material2OutlinedMZ.NOTIFICATIONS)).apply {
+        lateinit var notification: Notification
+        val dismiss: () -> Unit = {
+            val out = Animations.slideOutUp(notification, Duration.millis(250.0))
+            out.setOnFinished {
+                container.children.remove(notification)
+                notifications.remove(event.threadId, notification)
+            }
+            out.playFromStart()
+        }
+        notification = Notification(message(event), FontIcon(Material2OutlinedMZ.NOTIFICATIONS)).apply {
             styleClass.addAll(Styles.ACCENT, Styles.ELEVATED_1)
             prefHeight = Region.USE_PREF_SIZE
             maxHeight = Region.USE_PREF_SIZE
-            onClose = EventHandler {
-                val out = Animations.slideOutUp(this, Duration.millis(250.0))
-                out.setOnFinished {
-                    container.children.remove(this)
-                    notifications.remove(event.threadId)
-                }
-                out.playFromStart()
-            }
+            onClose = EventHandler { dismiss() }
             setPrimaryActions(
                 Button("Open").apply {
-                    setOnAction { openThread(event) }
+                    setOnAction {
+                        dismiss()
+                        openThread(event)
+                    }
                 }
             )
         }
@@ -92,13 +97,21 @@ class NotificationHost : View() {
     }
 
     private fun openThread(event: ThreadNewPostsEvent) {
-        val tabId = if (event.subscription) "subscription-tab" else "thread-tab"
-        mainView.root.tabs.firstOrNull { it.id == tabId }?.let {
-            mainView.root.selectionModel.select(it)
+        if (event.subscription) {
+            mainView.navigateTo("subscription-tab")
+            find<SubscriptionTableView>().openPostPickerFromHints(
+                event.threadId,
+                event.title,
+                event.link,
+            )
+        } else {
+            mainView.navigateTo("thread-tab")
+            find<ThreadTableView>().openPostPickerFromHints(
+                event.threadId,
+                event.title,
+                event.link,
+            )
         }
-        find<ThreadSelectionTableFragment>(
-            mapOf(ThreadSelectionTableFragment::threadId to event.threadId)
-        ).openModal()
     }
 
     private fun message(event: ThreadNewPostsEvent): String {

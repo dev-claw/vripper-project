@@ -13,11 +13,10 @@ import kotlinx.coroutines.launch
 import me.vripper.entities.TaskEntity
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.gui.model.TaskModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.gui.utils.EndpointGateway
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.StateChangeType
 import me.vripper.model.StateStreamEvent
 import me.vripper.tasks.TaskStatus
@@ -27,6 +26,10 @@ class TaskController : Controller() {
 
     private val taskScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val taskMap = MutableStateFlow<Map<Long, TaskModel>>(emptyMap())
+    private val _tasksLoaded = MutableStateFlow(false)
+
+    /** True after the task state stream has delivered its first snapshot. */
+    val tasksLoaded: StateFlow<Boolean> = _tasksLoaded
 
     val tasks: StateFlow<List<TaskModel>> = taskMap
         .map { current ->
@@ -57,7 +60,11 @@ class TaskController : Controller() {
         taskScope.launch {
             GuiEventBus.events.collect { event ->
                 when (event) {
-                    GuiEventBus.ChangingSession -> taskMap.value = emptyMap()
+                    GuiEventBus.ChangingSession -> {
+                        taskMap.value = emptyMap()
+                        _tasksLoaded.value = false
+                    }
+
                     else -> {}
                 }
             }
@@ -65,20 +72,22 @@ class TaskController : Controller() {
     }
 
     suspend fun dismiss(taskId: Long) {
-        GuiErrorReporter.call("tasks.dismiss") { currentAppEndpointService().dismissTask(taskId) }
+        EndpointGateway.command("tasks.dismiss") { dismissTask(taskId) }
     }
 
     suspend fun clearAll() {
-        GuiErrorReporter.call("tasks.clear") { currentAppEndpointService().clearTasks() }
+        EndpointGateway.command("tasks.clear") { clearTasks() }
     }
 
     private fun applyStateEvent(event: StateStreamEvent<TaskEntity>) {
         when (event) {
             is StateStreamEvent.Snapshot -> {
                 taskMap.value = event.snapshot.items.associate { it.id to mapper(it) }
+                _tasksLoaded.value = true
             }
 
             is StateStreamEvent.Change -> {
+                _tasksLoaded.value = true
                 val change = event.change
                 when (change.type) {
                     StateChangeType.UPSERT -> change.item?.let { task ->

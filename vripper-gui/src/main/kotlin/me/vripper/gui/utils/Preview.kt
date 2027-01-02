@@ -8,8 +8,8 @@ import javafx.scene.layout.HBox
 import javafx.stage.Popup
 import javafx.stage.Stage
 import kotlinx.coroutines.*
-import me.vripper.gui.model.PostModel
 import me.vripper.gui.fx.runLater
+import me.vripper.gui.model.PostModel
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicLong
 
@@ -31,7 +31,7 @@ class Preview(val owner: Stage) {
     private val generation = AtomicLong(0)
 
 
-    fun display(postEntityId: Long, images: List<String>) {
+    fun display(cacheKey: String, images: List<String>) {
         cleanup()
         val requestGeneration = generation.get()
         val previews = images.filter { it.isNotBlank() }.distinct().take(MAX_PREVIEWS)
@@ -40,7 +40,7 @@ class Preview(val owner: Stage) {
         val indexedResults = mutableMapOf<ImageView, Int>()
         previews.forEachIndexed { index, url ->
             val job = coroutineScope.launch(start = CoroutineStart.LAZY) {
-                val imageView = previewLoading(postEntityId, url) ?: return@launch
+                val imageView = previewLoading(cacheKey, url) ?: return@launch
                 runLater {
                     if (generation.get() != requestGeneration) return@runLater
                     indexedResults[imageView] = index
@@ -78,9 +78,9 @@ class Preview(val owner: Stage) {
         coroutineScope.cancel()
     }
 
-    private suspend fun previewLoading(postEntityId: Long, url: String): ImageView? {
+    private suspend fun previewLoading(cacheKey: String, url: String): ImageView? {
         return try {
-            ByteArrayInputStream(ImageCacheManager.load(postEntityId, url)).use {
+            ByteArrayInputStream(ImageCacheManager.loadPreview(cacheKey, url)).use {
                 ImageView(Image(it)).apply {
                     isPreserveRatio = true
 
@@ -111,19 +111,19 @@ class Preview(val owner: Stage) {
 fun Node.showPreviewOnHover(
     preview: Preview,
     enabledProvider: () -> Boolean = { true },
-    sourceProvider: () -> Pair<Long, List<String>>?,
+    sourceProvider: () -> Pair<String, List<String>>?,
 ) {
     setOnMouseEntered { event ->
         preview.cleanup()
         if (!enabledProvider()) return@setOnMouseEntered
-        val (postEntityId, images) = sourceProvider() ?: return@setOnMouseEntered
+        val (cacheKey, images) = sourceProvider() ?: return@setOnMouseEntered
         val previews = images.filter { it.isNotBlank() }.distinct().take(4)
         if (previews.isEmpty()) return@setOnMouseEntered
         preview.previewPopup.apply {
             x = event.screenX + 20
             y = event.screenY + 10
         }
-        preview.display(postEntityId, previews)
+        preview.display(cacheKey, previews)
     }
     setOnMouseMoved { event ->
         if (!enabledProvider()) return@setOnMouseMoved
@@ -169,7 +169,7 @@ fun Node.showPostPreviewOnHover(
                 x = screenX + 20
                 y = screenY + 10
             }
-            preview.display(post.id, cached)
+            preview.display(post.id.toString(), cached)
             return@setOnMouseEntered
         }
         previewJob = scope.launch {
@@ -182,7 +182,7 @@ fun Node.showPostPreviewOnHover(
                         x = screenX + 20
                         y = screenY + 10
                     }
-                    preview.display(post.id, previews)
+                    preview.display(post.id.toString(), previews)
                 }
             }
         }

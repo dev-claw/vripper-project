@@ -26,24 +26,23 @@ class AppView : View() {
     private val remoteErrorBanner: RemoteErrorBanner by inject()
     private val mainView: MainView by inject()
     private val statusBarView: StatusBarView by inject()
-    private val actionBarView: ActionBarView by inject()
     private val widgetsController: WidgetsController by inject()
     private val appController: AppController by inject()
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     init {
         title = "VRipper ${mainController.version}"
         val banner = remoteErrorBanner
+        // Resolve the status bar once so its collectors stay active across
+        // visibility toggles.
+        val statusBar = statusBarView
         root.add(content)
         root.add(notificationHost.root)
         with(content) {
             add(menuBarView)
-            if (widgetsController.currentSettings.visibleToolbarPanel) {
-                add(actionBarView)
-            }
             add(banner)
             add(mainView)
             if (widgetsController.currentSettings.visibleStatusBarPanel) {
-                add(statusBarView)
+                add(statusBar)
             }
             prefWidth = widgetsController.currentSettings.width
             prefHeight = widgetsController.currentSettings.height
@@ -67,17 +66,9 @@ class AppView : View() {
             }
         }
 
-        widgetsController.currentSettings.visibleToolbarPanelProperty.onChange { it ->
-            if (it) {
-                content.children.add(1, actionBarView.root)
-            } else {
-                content.children.removeIf { it.id == "action_toolbar" }
-            }
-        }
-
         widgetsController.currentSettings.visibleStatusBarPanelProperty.onChange { it ->
             if (it) {
-                content.children.add(statusBarView.root)
+                content.children.add(statusBar.root)
             } else {
                 content.children.removeIf { it.id == "statusbar" }
             }

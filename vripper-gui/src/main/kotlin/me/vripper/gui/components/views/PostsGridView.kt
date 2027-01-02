@@ -4,36 +4,27 @@ import atlantafx.base.theme.Styles
 import javafx.beans.InvalidationListener
 import javafx.beans.binding.Bindings
 import javafx.collections.ListChangeListener
-import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.image.Image
 import javafx.scene.image.ImageView
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyEvent
-import javafx.scene.layout.HBox
-import javafx.scene.layout.Priority
 import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import kotlinx.coroutines.*
-import me.vripper.gui.components.PostsPlaceholder
-import me.vripper.gui.components.SmoothProgressBar
+import me.vripper.entities.Status
+import me.vripper.gui.components.*
 import me.vripper.gui.components.fragments.VirtualGridView
 import me.vripper.gui.controller.PostsTabController
 import me.vripper.gui.controller.WidgetsController
+import me.vripper.gui.fx.View
+import me.vripper.gui.fx.addClass
+import me.vripper.gui.fx.runLater
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.utils.AppThemeManager
-import me.vripper.gui.utils.ImageCacheManager
-import me.vripper.gui.utils.Preview
-import me.vripper.gui.utils.displayActionState
-import me.vripper.gui.utils.actionStateStyleClass
-import me.vripper.gui.utils.isActionStateVisible
-import me.vripper.gui.utils.ACTION_STATE_STYLE_CLASSES
-import me.vripper.gui.utils.showPostPreviewOnHover
+import me.vripper.gui.utils.*
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.View
-import me.vripper.gui.fx.runLater
 import java.io.ByteArrayInputStream
 import kotlin.math.max
 
@@ -51,6 +42,7 @@ class PostsGridView : View("Posts") {
 
     private val tiles = mutableSetOf<PostTile>()
     private var syncingSelection = false
+    private var gridRefreshScheduled = false
 
     private var tileSize = DEFAULT_TILE_SIZE
     private var previewWidth = previewWidthFor(tileSize)
@@ -77,7 +69,7 @@ class PostsGridView : View("Posts") {
             }
             onSelectionChange = { indices -> publishSelection(indices) }
             onActivate = { index ->
-                postsController.items.getOrNull(index)?.let { postsController.openOverview(it) }
+                postsController.items.getOrNull(index)?.let { postsController.openPostWindow(it) }
             }
             contextMenuProvider = { index ->
                 postsController.buildContextMenu { postsController.items.getOrNull(index) }
@@ -127,8 +119,10 @@ class PostsGridView : View("Posts") {
                     }
                 }
             }
-            if (meaningful) {
+            if (meaningful && !gridRefreshScheduled) {
+                gridRefreshScheduled = true
                 runLater {
+                    gridRefreshScheduled = false
                     grid.refreshKeepingCells()
                     syncSelectionFromController(requestFocus = false)
                 }
@@ -186,6 +180,16 @@ class PostsGridView : View("Posts") {
         }
     }
 
+    fun clearSelection() {
+        syncingSelection = true
+        try {
+            grid.setSelectedIndices(emptyList(), -1)
+            postsController.setSelection(emptyList(), null)
+        } finally {
+            syncingSelection = false
+        }
+    }
+
     private fun publishSelection(indices: Set<Int>) {
         if (syncingSelection || !root.isVisible) return
         val posts = indices.mapNotNull { postsController.items.getOrNull(it) }
@@ -201,7 +205,7 @@ class PostsGridView : View("Posts") {
         private val preview: Preview,
         private val isPreviewPopupEnabled: () -> Boolean,
         private val loadPreviews: suspend (Long) -> List<String>,
-    ) : VBox(4.0) {
+    ) : VBox(2.0) {
 
         private val imageView = ImageView().apply {
             isPreserveRatio = true
@@ -218,34 +222,28 @@ class PostsGridView : View("Posts") {
                     "-fx-border-color: rgba(128,128,128,0.16); -fx-border-width: 1;"
         }
         private val titleLabel = Label().apply {
+            addClass(Typography.ITEM_TITLE)
             alignment = Pos.CENTER
             maxWidth = Double.MAX_VALUE
             textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.857em; -fx-font-weight: bold;"
         }
-        private val detailsLabel = Label().apply {
-            alignment = Pos.CENTER
-            maxWidth = Double.MAX_VALUE
-            textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em; -fx-opacity: 0.72;"
-        }
-        private val automationIcon = FontIcon.of(Feather.ZAP).apply {
-            styleClass.add("vripper-icon-status")
-        }
-        private val automationLabel = Label().apply {
-            textOverrun = OverrunStyle.ELLIPSIS
-            style = "-fx-font-size: 0.714em;"
-        }
-        private val automationBadge = HBox(3.0, automationIcon, automationLabel).apply {
-            alignment = Pos.CENTER
-            padding = Insets(1.0, 6.0, 1.0, 6.0)
-            style = "-fx-background-color: rgba(128,128,128,0.12); -fx-background-radius: 8;"
+        private val statusPill = StatusPill().apply {
             isVisible = false
             isManaged = false
         }
-        private val detailsRow = HBox(6.0, detailsLabel, automationBadge).apply {
+        private val automationBadge = AutomationStateBadge()
+        private val statusRow = StatusPillGroup().apply {
+            alignment = Pos.CENTER
+            prefWrapLength = 0.0
+            maxWidth = Double.MAX_VALUE
+        }
+        private val detailsLabel = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
             alignment = Pos.CENTER
             maxWidth = Double.MAX_VALUE
+            textOverrun = OverrunStyle.ELLIPSIS
+            visibleProperty().bind(textProperty().isNotEmpty())
+            managedProperty().bind(visibleProperty())
         }
         private val progressBar = SmoothProgressBar().apply {
             prefHeight = 4.0
@@ -266,11 +264,14 @@ class PostsGridView : View("Posts") {
         private val actionStateListener = InvalidationListener {
             post?.let { updateAutomation(it) }
         }
+        private val statusListener = InvalidationListener {
+            post?.let { updateStatus(it) }
+        }
 
         init {
             alignment = Pos.TOP_CENTER
-            HBox.setHgrow(detailsLabel, Priority.ALWAYS)
-            children.addAll(previewBox, titleLabel, detailsRow, progressBar)
+            statusRow.children.addAll(statusPill, automationBadge)
+            children.addAll(previewBox, titleLabel, statusRow, detailsLabel, progressBar)
             Tooltip.install(this, tooltip)
             previewBox.showPostPreviewOnHover(
                 preview = preview,
@@ -317,10 +318,14 @@ class PostsGridView : View("Posts") {
             detailsLabel.textProperty().bind(
                 Bindings.createStringBinding(
                     {
-                        val status = newPost.status.lowercase().replaceFirstChar { it.uppercase() }
-                        val queue = if (newPost.order > 0) "Queue #${newPost.order}" else null
+                        val status = parseStatus(newPost.status)
+                        val queue = if (newPost.order > 0 && status != Status.PENDING) {
+                            "Queue #${newPost.order}"
+                        } else {
+                            null
+                        }
                         val prefix = newPost.prefixId.takeIf { it.isNotBlank() }?.let { "prefix: $it" }
-                        listOfNotNull(status, newPost.progressCount, queue, prefix)
+                        listOfNotNull(newPost.progressCount, queue, prefix)
                             .filter { it.isNotBlank() }
                             .joinToString(" • ")
                     },
@@ -330,24 +335,9 @@ class PostsGridView : View("Posts") {
                     newPost.prefixIdProperty,
                 )
             )
-            automationLabel.textProperty().bind(
-                Bindings.createStringBinding(
-                    {
-                        newPost.actionState
-                            .takeIf { it.isActionStateVisible() }
-                            ?.displayActionState()
-                            .orEmpty()
-                    },
-                    newPost.actionStateProperty,
-                )
-            )
-            automationBadge.visibleProperty().bind(
-                Bindings.createBooleanBinding(
-                    { newPost.actionState.isActionStateVisible() },
-                    newPost.actionStateProperty,
-                )
-            )
-            automationBadge.managedProperty().bind(automationBadge.visibleProperty())
+            newPost.statusProperty.addListener(statusListener)
+            newPost.orderProperty.addListener(statusListener)
+            updateStatus(newPost)
             newPost.actionStateProperty.addListener(actionStateListener)
             updateAutomation(newPost)
             progressBar.stopAnimation()
@@ -357,15 +347,14 @@ class PostsGridView : View("Posts") {
             loadPreview(newPost)
         }
 
+        private fun updateStatus(newPost: PostModel) {
+            statusPill.update(postStatusPillSpec(newPost, newPost.status))
+            statusPill.isVisible = true
+            statusPill.isManaged = true
+        }
+
         private fun updateAutomation(newPost: PostModel) {
-            automationIcon.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
-            automationLabel.styleClass.removeAll(ACTION_STATE_STYLE_CLASSES)
-            if (!newPost.actionState.isActionStateVisible()) {
-                return
-            }
-            val styleClass = newPost.actionState.actionStateStyleClass()
-            automationIcon.styleClass.add(styleClass)
-            automationLabel.styleClass.add(styleClass)
+            automationBadge.updateState(newPost.actionState)
         }
 
         private fun loadPreview(newPost: PostModel, url: String? = newPost.previewList.firstOrNull { it.isNotBlank() }) {
@@ -425,18 +414,17 @@ class PostsGridView : View("Posts") {
             preview.cleanup()
             titleLabel.textProperty().unbind()
             detailsLabel.textProperty().unbind()
-            automationLabel.textProperty().unbind()
-            automationBadge.visibleProperty().unbind()
-            automationBadge.managedProperty().unbind()
             tooltip.textProperty().unbind()
             post?.progressProperty?.removeListener(progressListener)
+            post?.statusProperty?.removeListener(statusListener)
+            post?.orderProperty?.removeListener(statusListener)
             post?.actionStateProperty?.removeListener(actionStateListener)
             progressBar.stopAnimation()
             titleLabel.text = ""
             detailsLabel.text = ""
-            automationLabel.text = ""
-            automationBadge.isVisible = false
-            automationBadge.isManaged = false
+            statusPill.isVisible = false
+            statusPill.isManaged = false
+            automationBadge.updateState("")
             tooltip.text = ""
             imageView.image = null
             imagePlaceholder.isVisible = true
@@ -451,7 +439,7 @@ class PostsGridView : View("Posts") {
 
         private const val TILE_CHROME = 16.0
         private const val PREVIEW_RATIO = 0.8
-        private const val CAPTION_HEIGHT = 70.0
+        private const val CAPTION_HEIGHT = 96.0
         private const val TILE_STYLE =
             "-fx-background-color: rgba(128,128,128,0.08);" +
                     "-fx-background-radius: 6; -fx-border-radius: 6;" +

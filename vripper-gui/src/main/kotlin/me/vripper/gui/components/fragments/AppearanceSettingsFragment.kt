@@ -7,6 +7,7 @@ import javafx.geometry.Pos
 import javafx.scene.control.Button
 import javafx.scene.control.ColorPicker
 import javafx.scene.control.ComboBox
+import javafx.scene.control.Label
 import javafx.scene.control.Spinner
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Region
@@ -15,6 +16,7 @@ import javafx.scene.text.Font
 import javafx.util.StringConverter
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.utils.AppThemeManager
+import me.vripper.gui.utils.Typography
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import me.vripper.gui.fx.*
@@ -37,29 +39,53 @@ class AppearanceSettingsFragment : Fragment("Appearance") {
         "#bc4c00" to "Orange",
     )
 
+    private lateinit var themeSelector: ComboBox<AppThemeManager.ThemeOption>
+    private lateinit var accentPicker: ColorPicker
+    private lateinit var fontFamilySelector: ComboBox<String>
+    private lateinit var fontSizeSelector: Spinner<Int>
+    private val accentSwatchButtons = mutableListOf<Pair<String, Button>>()
+    private var syncing = false
+
     override val root = vbox {}
 
     init {
         with(root) {
             form {
-                fieldset("Theme") {
-                    field("Color theme") {
+                fieldset("Theme", "Window chrome and base palette") {
+                    field("Color theme", "Selects the light or dark variant of the interface.") {
                         add(buildThemeSelector())
                     }
-                    field("Accent color") {
+                    field("Accent color", "Used for selected rows, primary buttons and focus rings.") {
                         add(buildAccentSelector())
                     }
                 }
-                fieldset("Typography") {
-                    field("Font family") {
+                fieldset("Typography", "Applies to every screen and table") {
+                    field("Font family", "Choose any installed family, or keep the platform default.") {
                         add(buildFontFamilySelector())
                     }
-                    field("Font size") {
+                    field("Font size", "Base size (8–28). Tables, lists and dialogs scale in relative steps.") {
                         add(buildFontSizeSelector())
                     }
                 }
             }
         }
+    }
+
+    /** Re-syncs the controls after the dialog restores a cancelled / reset Appearance. */
+    fun refreshFromSettings() {
+        syncing = true
+        themeSelector.value = themeOptions.firstOrNull { it.id == settings.theme } ?: themeOptions.first()
+        accentPicker.value = settings.accentColor
+            .takeIf { it.isNotBlank() }
+            ?.let { runCatching { Color.web(it) }.getOrNull() }
+            ?: Color.web("#007aff")
+        fontFamilySelector.value = settings.fontFamily
+            .takeIf { it.isNotBlank() && it in fontFamilySelector.items }
+            ?: DEFAULT_FONT_FAMILY
+        fontSizeSelector.valueFactory.value =
+            settings.fontSize.coerceIn(AppThemeManager.MIN_FONT_SIZE, AppThemeManager.MAX_FONT_SIZE)
+        syncing = false
+        updateAccentSelection()
     }
 
     private fun buildThemeSelector(): ComboBox<AppThemeManager.ThemeOption> {
@@ -71,41 +97,47 @@ class AppearanceSettingsFragment : Fragment("Appearance") {
         }
         selector.value = themeOptions.firstOrNull { it.id == settings.theme } ?: themeOptions.first()
         selector.valueProperty().onChange { theme ->
-            if (theme != null) {
+            if (!syncing && theme != null) {
                 settings.theme = theme.id
                 settings.darkMode = theme.dark
             }
         }
+        themeSelector = selector
         return selector
     }
 
     private fun buildAccentSelector(): Region {
-        var syncingPicker = false
         val picker = ColorPicker().apply {
             value = settings.accentColor
                 .takeIf { it.isNotBlank() }
                 ?.let { runCatching { Color.web(it) }.getOrNull() }
                 ?: Color.web("#007aff")
             valueProperty().onChange { color ->
-                if (!syncingPicker && color != null) {
+                if (!syncing && color != null) {
                     settings.accentColor = color.toHex()
+                    updateAccentSelection()
                 }
             }
         }
+        accentPicker = picker
 
         val swatches = HBox(6.0).apply {
             alignment = Pos.CENTER_LEFT
             accentPresets.forEach { (value, name) ->
-                children.add(Button(null, colorSwatch(value)).apply {
+                val button = Button(null, colorSwatch(value)).apply {
                     tooltip(name)
                     addClass(Styles.FLAT)
+                    styleClass.add("vripper-accent-swatch-btn")
                     setOnAction {
-                        syncingPicker = true
+                        syncing = true
                         picker.value = Color.web(value)
-                        syncingPicker = false
+                        syncing = false
                         settings.accentColor = value
+                        updateAccentSelection()
                     }
-                })
+                }
+                accentSwatchButtons += value to button
+                children.add(button)
             }
         }
 
@@ -113,33 +145,42 @@ class AppearanceSettingsFragment : Fragment("Appearance") {
             tooltip("Use the theme's default accent color")
             addClass(Styles.FLAT)
             setOnAction {
-                syncingPicker = true
+                syncing = true
                 picker.value = Color.web("#007aff")
-                syncingPicker = false
+                syncing = false
                 settings.accentColor = ""
+                updateAccentSelection()
             }
         }
 
+        updateAccentSelection()
         return HBox(8.0, swatches, picker, reset).apply {
             alignment = Pos.CENTER_LEFT
         }
     }
 
+    private fun updateAccentSelection() {
+        accentSwatchButtons.forEach { (value, button) ->
+            val selected = settings.accentColor.equals(value, ignoreCase = true)
+            button.pseudoClassStateChanged(SELECTED, selected)
+        }
+    }
+
     private fun buildFontFamilySelector(): ComboBox<String> {
-        val defaultLabel = "System default"
-        val families = FXCollections.observableArrayList(listOf(defaultLabel) + Font.getFamilies())
+        val families = FXCollections.observableArrayList(listOf(DEFAULT_FONT_FAMILY) + Font.getFamilies())
         val selector = ComboBox(families)
         selector.visibleRowCount = 15
-        selector.value = settings.fontFamily.takeIf { it.isNotBlank() && it in families } ?: defaultLabel
+        selector.value = settings.fontFamily.takeIf { it.isNotBlank() && it in families } ?: DEFAULT_FONT_FAMILY
         selector.valueProperty().onChange { family ->
-            if (family != null) {
-                settings.fontFamily = if (family == defaultLabel) "" else family
+            if (!syncing && family != null) {
+                settings.fontFamily = if (family == DEFAULT_FONT_FAMILY) "" else family
             }
         }
+        fontFamilySelector = selector
         return selector
     }
 
-    private fun buildFontSizeSelector(): Spinner<Int> {
+    private fun buildFontSizeSelector(): HBox {
         val spinner = Spinner<Int>(
             AppThemeManager.MIN_FONT_SIZE,
             AppThemeManager.MAX_FONT_SIZE,
@@ -148,11 +189,21 @@ class AppearanceSettingsFragment : Fragment("Appearance") {
         spinner.isEditable = true
         IntegerStringConverter.createFor(spinner)
         spinner.valueProperty().onChange { size ->
-            if (size != null) {
+            if (!syncing && size != null) {
                 settings.fontSize = size
             }
         }
-        return spinner
+        fontSizeSelector = spinner
+        val preview = HBox(10.0).apply {
+            alignment = Pos.CENTER_LEFT
+            styleClass.add("vripper-settings-type-preview")
+            children.addAll(
+                Label("Heading").apply { addClass(Typography.HEADING) },
+                Label("Item title").apply { addClass(Typography.ITEM_TITLE) },
+                Label("Meta").apply { addClass(Typography.META, Styles.TEXT_MUTED) },
+            )
+        }
+        return HBox(10.0, spinner, preview).apply { alignment = Pos.CENTER_LEFT }
     }
 
     private fun colorSwatch(value: String): Region = Region().apply {
@@ -170,4 +221,9 @@ class AppearanceSettingsFragment : Fragment("Appearance") {
         (green * 255).roundToInt().coerceIn(0, 255),
         (blue * 255).roundToInt().coerceIn(0, 255),
     )
+
+    private companion object {
+        const val DEFAULT_FONT_FAMILY = "System default"
+        val SELECTED = javafx.css.PseudoClass.getPseudoClass("selected")
+    }
 }

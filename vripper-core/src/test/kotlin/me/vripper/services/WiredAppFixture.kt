@@ -30,7 +30,7 @@ internal class WiredAppFixture(
     val feedClient: FeedClient
     val parserFactory: VgApiParserFactory
     val hostRegistry = HostRegistry(listOf(ImgboxHost(), ImgSpiceHost()))
-    val endpoint: AppEndpointService
+    val endpoint: IAppEndpointService
 
     init {
         vgAuthService = VGAuthService(
@@ -74,16 +74,19 @@ internal class WiredAppFixture(
             taskFactory,
             EventBus,
         )
-        endpoint = AppEndpointService(
-            downloadService = downloadService,
-            dataAccessService = base.dataAccessService,
-            threadCacheService = threadCacheService,
-            settingsService = base.settingsService,
-            vgAuthService = vgAuthService,
-            logService = LogService(EventBus),
-            taskService = base.taskService,
-            taskFactory = taskFactory,
-            postActionService = postActionService,
+        endpoint = EndpointGuardedService(
+            AppEndpointService(
+                downloadService = downloadService,
+                dataAccessService = base.dataAccessService,
+                threadCacheService = threadCacheService,
+                settingsService = base.settingsService,
+                vgAuthService = vgAuthService,
+                logService = LogService(EventBus),
+                taskService = base.taskService,
+                taskFactory = taskFactory,
+                postActionService = postActionService,
+            ),
+            ServiceFailureMapper::map,
         )
     }
 

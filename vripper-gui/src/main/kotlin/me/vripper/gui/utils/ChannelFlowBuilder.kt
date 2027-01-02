@@ -2,6 +2,8 @@ package me.vripper.gui.utils
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointGrpc
 import me.vripper.gui.event.GuiEventBus
 import me.vripper.utilities.LoggerDelegate
 
@@ -55,9 +57,16 @@ object ChannelFlowBuilder {
                 if (!currentCoroutineContext().isActive || AppEndpointManager.currentAppState() != GuiEventBus.RemoteSession) {
                     return@flow
                 }
+                val failure = EndpointGrpc.fromThrowable(t)
+                if (!failure.retryable) {
+                    if (!failureReported) {
+                        GuiErrorReporter.reportFailure(source, failure, streamFailure = true, cause = t)
+                    }
+                    return@flow
+                }
                 log.error("Remote flow '$source' failed, retrying in ${retryDelay}ms", t)
                 if (!failureReported) {
-                    GuiErrorReporter.report(source, t, streamFailure = true)
+                    GuiErrorReporter.reportFailure(source, failure, streamFailure = true, cause = t)
                     failureReported = true
                 }
                 delay(retryDelay)

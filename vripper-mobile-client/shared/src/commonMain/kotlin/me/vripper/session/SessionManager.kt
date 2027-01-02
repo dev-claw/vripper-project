@@ -56,9 +56,14 @@ class SessionManager(
         try {
             api = apiFactory(config)
             val version = api.getVersion()
+            ProtocolCompatibility.errorMessage(version)?.let { error ->
+                runCatching { api.close() }
+                _state.value = SessionState.Disconnected(config = config, error = error)
+                return
+            }
             val user = api.loggedInUser()
             store.save(config)
-            _state.value = SessionState.Connected(config, api, version, user)
+            _state.value = SessionState.Connected(config, api, version.version, user)
         } catch (t: Throwable) {
             runCatching { api?.close() }
             if (t is CancellationException) throw t

@@ -5,30 +5,23 @@ import dev.failsafe.RetryPolicy
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
-import me.vripper.event.ErrorCountEvent
-import me.vripper.event.EventBus
-import me.vripper.event.QueueProgressEvent
-import me.vripper.event.QueueRanksEvent
-import me.vripper.event.StoppedAllEvent
-import me.vripper.event.StoppedEvent
+import me.vripper.event.*
+import me.vripper.host.HostRegistry
 import me.vripper.model.ErrorCount
 import me.vripper.model.QueueProgress
 import me.vripper.model.QueueRanks
 import me.vripper.model.QueueState
 import me.vripper.model.Settings
 import me.vripper.services.DownloadPersistence
-import me.vripper.host.HostRegistry
 import me.vripper.services.RetryPolicyService
-import me.vripper.services.VGAuthService
 import me.vripper.services.SettingsService
+import me.vripper.services.VGAuthService
 import me.vripper.utilities.LoggerDelegate
 import me.vripper.utilities.downloadRunner
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import java.lang.InterruptedException
+import java.lang.System
+import java.lang.Thread
+import java.util.concurrent.*
 
 /**
  * Explicit lifecycle of one post in the download queue.
@@ -1074,7 +1067,13 @@ internal class DownloadCoordinator(
                 taskImage.copy(status = Status.DOWNLOADING, downloaded = 0),
             )
             val task = DownloadTask(taskImage.copy(), downloadingPost.copy(), settingsSnapshot, entry.generation)
-            val runnable = ImageDownloadRunnable(task, reporterFor(task), hostRegistry, vgAuthService)
+            val runnable = ImageDownloadRunnable(
+                task,
+                reporterFor(task),
+                hostRegistry,
+                vgAuthService,
+                resolvePost = { postEntityId -> downloadPersistence.findPost(postEntityId) },
+            )
             task.attach(runnable)
             activeTasks[taskImage.id] = task
             runningTaskCount++

@@ -1,44 +1,29 @@
 package me.vripper.tasks
 
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import me.vripper.entities.ActionState
 import me.vripper.entities.PostActionEntity
 import me.vripper.entities.PostActionType
 import me.vripper.event.EventBus
 import me.vripper.event.ThreadNewPostsEvent
 import me.vripper.model.AutomationSettings
-import me.vripper.model.DownloadSettings
 import me.vripper.model.PostIdentifier
 import me.vripper.model.ThreadIdentifier
 import me.vripper.model.TriggerAction
-import me.vripper.services.FullServiceTestFixture
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.SettingsService
 import me.vripper.services.WiredAppFixture
 import me.vripper.utilities.PathUtils
 import org.apache.hc.client5.http.protocol.HttpClientContext
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Assertions.*
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import java.net.InetSocketAddress
 import java.nio.file.Files
-import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 
 class VgTasksTest {
@@ -760,6 +745,45 @@ class VgTasksTest {
         assertFalse(Files.exists(oldDir))
         assertTrue(Files.exists(downloads.resolve(sanitized).resolve("image-0.jpg")))
         assertEquals(sanitized, app.data.findPostByEntityId(post.id).folderName)
+    }
+
+    @Test
+    fun `rename task moves leftover files not yet recorded on an image row`() = runBlocking {
+        val post = app.base.savePost(vgPostId = 5, folderName = "old")
+        val image = app.base.saveImages(post.id, 1, filename = { "image-0.jpg" }).single()
+        val downloads = app.base.workDir.resolve("downloads")
+        val oldDir = downloads.resolve("old")
+        Files.createDirectories(oldDir)
+        Files.write(oldDir.resolve(image.filename), byteArrayOf(1))
+        Files.write(oldDir.resolve("leftover.jpg"), byteArrayOf(2))
+
+        val result = app.taskFactory.rename(post.id, "renamed").run()
+
+        assertEquals(TaskStatus.SUCCESS, result.status)
+        assertFalse(Files.exists(oldDir))
+        assertTrue(Files.exists(downloads.resolve("renamed").resolve("image-0.jpg")))
+        assertTrue(Files.exists(downloads.resolve("renamed").resolve("leftover.jpg")))
+    }
+
+    @Test
+    fun `rename task rolls back moved files when a later file cannot move`() = runBlocking {
+        val post = app.base.savePost(vgPostId = 6, folderName = "old")
+        app.base.saveImages(post.id, 2, filename = { if (it == 0) "a.jpg" else "z.jpg" })
+        val downloads = app.base.workDir.resolve("downloads")
+        val oldDir = downloads.resolve("old")
+        val newDir = downloads.resolve("blocked")
+        Files.createDirectories(oldDir)
+        Files.write(oldDir.resolve("a.jpg"), byteArrayOf(1))
+        Files.write(oldDir.resolve("z.jpg"), byteArrayOf(2))
+        Files.createDirectories(newDir.resolve("z.jpg"))
+
+        val result = app.taskFactory.rename(post.id, "blocked").run()
+
+        assertEquals(TaskStatus.FAILURE, result.status)
+        assertEquals("old", app.data.findPostByEntityId(post.id).folderName)
+        assertTrue(Files.exists(oldDir.resolve("a.jpg")))
+        assertTrue(Files.exists(oldDir.resolve("z.jpg")))
+        assertFalse(Files.exists(newDir.resolve("a.jpg")))
     }
 
     @Test

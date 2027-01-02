@@ -4,18 +4,22 @@ import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleDoubleProperty
 import javafx.beans.property.SimpleIntegerProperty
 import javafx.beans.property.SimpleStringProperty
+import me.vripper.gui.fx.getValue
+import me.vripper.gui.fx.setValue
 import me.vripper.gui.model.settings.ImageViewerSettingsModel
 import me.vripper.gui.model.settings.WorkspaceSettingsModel
 import me.vripper.gui.utils.WidgetSettings.ImageViewerSettings
 import me.vripper.gui.utils.WidgetSettings.RemoteSession
 import me.vripper.gui.utils.WidgetSettings.WorkspaceSettings
-import me.vripper.gui.fx.getValue
-import me.vripper.gui.fx.setValue
 
 class WidgetsViewModel(
     localSession: Boolean,
     visibleInfoPanel: Boolean,
-    visibleToolbarPanel: Boolean,
+    visibleThreadDetailsPanel: Boolean,
+    visibleSubscriptionDetailsPanel: Boolean,
+    visibleTaskDetailsPanel: Boolean,
+    visibleLogDetailsPanel: Boolean,
+    visibleSidebar: Boolean,
     visibleStatusBarPanel: Boolean,
     darkMode: Boolean,
     theme: String,
@@ -32,6 +36,7 @@ class WidgetsViewModel(
     postsViewMode: String,
     postsGridTileSize: Double,
     postsPreviewPopup: Boolean,
+    postsCondensedRows: Boolean,
 ) {
 
     val localSessionProperty = SimpleBooleanProperty(localSession)
@@ -39,6 +44,18 @@ class WidgetsViewModel(
 
     val visibleInfoPanelProperty = SimpleBooleanProperty(visibleInfoPanel)
     var visibleInfoPanel: Boolean by visibleInfoPanelProperty
+
+    val visibleThreadDetailsPanelProperty = SimpleBooleanProperty(visibleThreadDetailsPanel)
+    var visibleThreadDetailsPanel: Boolean by visibleThreadDetailsPanelProperty
+
+    val visibleSubscriptionDetailsPanelProperty = SimpleBooleanProperty(visibleSubscriptionDetailsPanel)
+    var visibleSubscriptionDetailsPanel: Boolean by visibleSubscriptionDetailsPanelProperty
+
+    val visibleTaskDetailsPanelProperty = SimpleBooleanProperty(visibleTaskDetailsPanel)
+    var visibleTaskDetailsPanel: Boolean by visibleTaskDetailsPanelProperty
+
+    val visibleLogDetailsPanelProperty = SimpleBooleanProperty(visibleLogDetailsPanel)
+    var visibleLogDetailsPanel: Boolean by visibleLogDetailsPanelProperty
 
     val postsViewModeProperty = SimpleStringProperty(postsViewMode)
     var postsViewMode: String by postsViewModeProperty
@@ -49,8 +66,11 @@ class WidgetsViewModel(
     val postsPreviewPopupProperty = SimpleBooleanProperty(postsPreviewPopup)
     var postsPreviewPopup: Boolean by postsPreviewPopupProperty
 
-    val visibleToolbarPanelProperty = SimpleBooleanProperty(visibleToolbarPanel)
-    var visibleToolbarPanel: Boolean by visibleToolbarPanelProperty
+    val postsCondensedRowsProperty = SimpleBooleanProperty(postsCondensedRows)
+    var postsCondensedRows: Boolean by postsCondensedRowsProperty
+
+    val visibleSidebarProperty = SimpleBooleanProperty(visibleSidebar)
+    var visibleSidebar: Boolean by visibleSidebarProperty
 
     val visibleStatusBarPanelProperty = SimpleBooleanProperty(visibleStatusBarPanel)
     var visibleStatusBarPanel: Boolean by visibleStatusBarPanelProperty
@@ -86,6 +106,7 @@ class WidgetsViewModel(
         remoteSession.host,
         remoteSession.port,
         remoteSession.passPhrase,
+        me.vripper.model.RemoteTransport.fromSetting(remoteSession.transport),
     )
 
     val imageViewerSettingsModel = ImageViewerSettingsModel().apply {
@@ -95,6 +116,8 @@ class WidgetsViewModel(
         decodePreloadConcurrency = imageViewerSettings.decodePreloadConcurrency
         diskCacheMb = imageViewerSettings.diskCacheMb
         fadeAnimation = imageViewerSettings.fadeAnimation
+        filmstripVisible = imageViewerSettings.filmstripVisible
+        wheelBehavior = imageViewerSettings.wheelBehavior
         windowWidth = imageViewerSettings.windowWidth
         windowHeight = imageViewerSettings.windowHeight
         windowX = imageViewerSettings.windowX
@@ -106,7 +129,7 @@ class WidgetsViewModel(
         browseLayout = workspaceSettings.browseLayout
         detailsPanelVisible = workspaceSettings.detailsPanelVisible
         detailsPanelDividerPosition = workspaceSettings.detailsPanelDividerPosition
-        overviewGridTileSize = workspaceSettings.overviewGridTileSize
+        postWindowGridTileSize = workspaceSettings.postWindowGridTileSize
         windowWidth = workspaceSettings.windowWidth
         windowHeight = workspaceSettings.windowHeight
         windowX = workspaceSettings.windowX

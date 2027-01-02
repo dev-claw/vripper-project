@@ -2,11 +2,12 @@ package me.vripper.gui.controller
 
 import kotlinx.coroutines.flow.map
 import me.vripper.gui.model.LogModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.endpoint.EndpointResult
+import me.vripper.gui.utils.EndpointGateway
+import me.vripper.gui.utils.ErrorReporting
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.LogEntry
 import me.vripper.gui.fx.Controller
 
@@ -37,13 +38,11 @@ class LogController : Controller() {
         )
     }
 
-    suspend fun initLogger(): Boolean {
-        return GuiErrorReporter.call("logs.init") { currentAppEndpointService().initLogger() }.isSuccess
-    }
+    suspend fun initLogger(): EndpointResult<Unit> =
+        EndpointGateway.call("logs.init", ErrorReporting.NONE) { initLogger() }
 
-    suspend fun getMaxEventLog(): Int? {
-        return GuiErrorReporter.call("logs.maxEventLog") {
-            currentAppEndpointService().getSettings().systemSettings.maxEventLog
-        }.getOrNull()
-    }
+    suspend fun getMaxEventLog(): EndpointResult<Int> =
+        EndpointGateway.call("logs.maxEventLog", ErrorReporting.NONE) {
+            getSettings().systemSettings.maxEventLog
+        }
 }

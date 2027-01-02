@@ -25,6 +25,7 @@ enum class TableId(val key: String) {
     THREADS("threads"),
     THREAD_SELECTION("threadSelection"),
     SUBSCRIPTIONS("subscriptions"),
+    TASKS("tasks"),
     WORKSPACE_IMAGES("workspaceImages"),
     LOGS("logs"),
 }

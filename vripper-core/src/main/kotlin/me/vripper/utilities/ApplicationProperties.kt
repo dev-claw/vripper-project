@@ -10,6 +10,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import kotlin.io.path.Path
 import kotlin.io.path.exists
 import kotlin.io.path.pathString
@@ -81,8 +82,12 @@ object ApplicationProperties {
 
     fun latestVersion(releaseUrl: String): String? {
         val request = HttpRequest.newBuilder()
-            .uri(URI.create(releaseUrl)).build()
-        return HttpClient.newHttpClient().use {
+            .uri(URI.create(releaseUrl))
+            .timeout(Duration.ofSeconds(10))
+            .build()
+        return HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build().use {
             val response = it.send(request, HttpResponse.BodyHandlers.ofString())
             if (response.statusCode() / 100 != 2) {
                 throw DownloadException("Unexpected response code '${response.statusCode()}' for $request")

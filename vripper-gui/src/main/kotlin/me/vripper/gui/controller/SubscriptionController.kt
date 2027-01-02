@@ -3,11 +3,10 @@ package me.vripper.gui.controller
 import kotlinx.coroutines.flow.map
 import me.vripper.entities.SubscriptionEntity
 import me.vripper.gui.model.ThreadModel
-import me.vripper.gui.utils.AppEndpointManager.currentAppEndpointService
+import me.vripper.gui.utils.EndpointGateway
 import me.vripper.gui.utils.AppEndpointManager.localAppEndpointService
 import me.vripper.gui.utils.AppEndpointManager.remoteAppEndpointService
 import me.vripper.gui.utils.ChannelFlowBuilder
-import me.vripper.gui.utils.GuiErrorReporter
 import me.vripper.model.StateChange
 import me.vripper.model.StateSnapshot
 import me.vripper.model.StateStreamEvent
@@ -42,38 +41,43 @@ class SubscriptionController : KoinComponent, Controller() {
 
     private fun threadModelMapper(it: SubscriptionEntity): ThreadModel {
         return ThreadModel(
-            it.title,
-            it.link,
-            it.total,
-            it.threadId,
-            it.forum,
-            it.prefixId,
-            it.starter,
-            it.lastPost,
-            it.lastPoster,
-            it.replyCount,
-            it.views,
-            it.newestPostId,
-            it.sticky,
-            it.open,
+            id = it.id,
+            title = it.title,
+            link = it.link,
+            threadId = it.threadId,
+            total = it.total,
+            forumId = it.forumId,
+            forum = it.forum,
+            prefixId = it.prefixId,
+            starter = it.starter,
+            starterId = it.starterId,
+            created = it.created,
+            lastPost = it.lastPost,
+            lastPostId = it.lastPostId,
+            lastPoster = it.lastPoster,
+            replyCount = it.replyCount,
+            views = it.views,
+            open = it.open,
+            sticky = it.sticky,
+            newestPostId = it.newestPostId,
         )
     }
 
     suspend fun delete(threadIdList: List<Long>) {
-        GuiErrorReporter.call("subscriptions.delete") {
-            currentAppEndpointService().subscriptionRemove(threadIdList)
+        EndpointGateway.command("subscriptions.delete") {
+            subscriptionRemove(threadIdList)
         }
     }
 
     suspend fun clearAll() {
-        GuiErrorReporter.call("subscriptions.clear") {
-            currentAppEndpointService().subscriptionClear()
+        EndpointGateway.command("subscriptions.clear") {
+            subscriptionClear()
         }
     }
 
     suspend fun refresh() {
-        GuiErrorReporter.call("subscriptions.refresh") {
-            currentAppEndpointService().refreshSubscriptions()
+        EndpointGateway.command("subscriptions.refresh") {
+            refreshSubscriptions()
         }
     }
 }

@@ -12,6 +12,7 @@ import me.vripper.entities.Status
 internal interface DownloadPersistence {
     fun flushPersistenceNow()
     fun findAllPosts(): List<PostEntity>
+    fun findPost(postEntityId: Long): PostEntity?
     fun findPostAndImagesNotCompleted(postEntityId: Long): Pair<PostEntity, List<ImageEntity>>?
     fun findAllNonCompletedPostEntityIds(): List<Long>
 

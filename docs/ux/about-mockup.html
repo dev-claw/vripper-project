@@ -1,0 +1,1591 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — About dialog UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Backdrop app + modal dialog */
+        .desk-board {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: .32;
+            pointer-events: none;
+        }
+
+        .fake-app-bar {
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .fake-pill {
+            height: 9px;
+            width: 92px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+
+        .fake-pill.short {
+            width: 52px;
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 210px;
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+            align-content: start;
+            border-right: 1px solid var(--border-soft);
+            background: var(--sidebar);
+        }
+
+        .fake-side i {
+            display: block;
+            height: 26px;
+            border-radius: 6px;
+            background: var(--border-soft);
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .fake-main .row {
+            height: 58px;
+            border-radius: 8px;
+            background: var(--border-soft);
+            margin-bottom: 10px;
+        }
+
+        .fake-main .row.short {
+            width: 42%;
+        }
+
+        .os-window {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 2;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn.copied {
+            color: var(--success);
+            border-color: color-mix(in srgb, var(--success) 40%, var(--border));
+            background: var(--success-soft);
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-pill.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .settings-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 13px 14px 12px;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 7px;
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: -.005em;
+        }
+
+        .card-sub {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-about {
+            width: 700px;
+            height: 540px;
+        }
+
+        .cur-tabs {
+            flex: none;
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 38px;
+            padding: 0 10px;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .cur-tab {
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 12px;
+            border: 1px solid transparent;
+            border-bottom: 0;
+            border-radius: 6px 6px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .cur-tab.active {
+            background: var(--window);
+            border-color: var(--border);
+            color: var(--text);
+            margin-bottom: -1px;
+        }
+
+        .cur-page {
+            flex: 1;
+            min-height: 0;
+            padding: 15px;
+            display: flex;
+            gap: 15px;
+            overflow: hidden;
+        }
+
+        .cur-logo {
+            width: 64px;
+            height: 64px;
+            flex: none;
+            image-rendering: auto;
+        }
+
+        .cur-copy {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .cur-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .cur-line {
+            color: var(--text-2);
+            font-size: 13px;
+        }
+
+        .cur-gh {
+            width: 32px;
+            height: 32px;
+            display: inline-grid;
+            place-items: center;
+        }
+
+        .cur-gh img {
+            height: 32px;
+            width: auto;
+        }
+
+        .cur-fieldset {
+            margin: 6px 0 0;
+            padding: 8px 10px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            min-width: 400px;
+            max-width: 430px;
+        }
+
+        .cur-fieldset legend {
+            padding: 0 4px;
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-fieldset .field-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 7px;
+        }
+
+        .cur-fieldset .field-row:first-of-type {
+            margin-top: 2px;
+        }
+
+        .cur-fieldset .field-label {
+            width: 36px;
+            flex: none;
+            color: var(--text-2);
+            font-size: 12px;
+            text-align: right;
+        }
+
+        .cur-bmc {
+            height: 32px;
+            width: auto;
+        }
+
+        .cur-textfield {
+            flex: 1;
+            min-width: 0;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            padding: 0 7px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--window);
+            color: var(--text);
+            font-size: 12px;
+            font-family: var(--sans);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ============================================================
+           PROPOSED — About & license · single surface
+           ============================================================ */
+        .pro-about {
+            width: 820px;
+            height: 640px;
+        }
+
+        .pro-hero {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 18px 22px 16px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .pro-hero-logo {
+            width: 56px;
+            height: 56px;
+            flex: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+        }
+
+        .pro-hero-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .pro-hero-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pro-hero-title h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .pro-hero-tag {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .pro-hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: none;
+        }
+
+        .pro-scroll {
+            flex: 1;
+            min-height: 0;
+            padding: 14px 22px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+            background: var(--window);
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 108px minmax(0, 1fr);
+            row-gap: 9px;
+            column-gap: 12px;
+            align-items: center;
+        }
+
+        .meta-grid dt {
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .meta-grid dd {
+            margin: 0;
+            color: var(--text);
+            font-size: 12.5px;
+            min-width: 0;
+        }
+
+        .meta-grid dd .inline-pills {
+            display: inline-flex;
+            gap: 6px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .coin {
+            display: grid;
+            grid-template-columns: 44px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 10px;
+            margin-top: 9px;
+        }
+
+        .coin-label {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .coin-address {
+            height: 31px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            min-width: 0;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel);
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--text-2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .license-card .card-head {
+            margin-bottom: 0;
+        }
+
+        .license-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .license-preview {
+            margin-top: 10px;
+            padding: 9px 10px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-family: var(--mono);
+            font-size: 10px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+        }
+
+        .pro-footer {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 22px 12px;
+            background: var(--panel);
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .pro-footer .hint {
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .pro-footer .spacer {
+            flex: 1;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 168px;
+            left: 318px;
+        }
+
+        .c2 {
+            top: 176px;
+            left: 1020px;
+        }
+
+        .c3 {
+            top: 266px;
+            left: 316px;
+        }
+
+        .c4 {
+            top: 492px;
+            left: 1036px;
+        }
+
+        .c5 {
+            top: 620px;
+            left: 316px;
+        }
+
+        .c6 {
+            top: 702px;
+            left: 1030px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-github" viewBox="0 0 24 24">
+        <path d="M9 19c-4.3 1.5-4.3-2.2-6-2.5m12 5v-3.4c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.2-3.2 4.4 4.4 0 0 0-.1-3.3s-1-.3-3.4 1.3a11.7 11.7 0 0 0-6 0C7.3 2.3 6.3 2.6 6.3 2.6a4.4 4.4 0 0 0-.1 3.3A4.7 4.7 0 0 0 5 9.1c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>
+    </symbol>
+    <symbol id="i-coffee" viewBox="0 0 24 24">
+        <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4zM6 1v3M10 1v3M14 1v3"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2"/>
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>About dialog</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>About</strong> — modal dialog opened from the app menu; same build data in both views.</div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current About dialog reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.6 reconstruction</strong><span class="pill">About tab selected</span>
+                </div>
+                <div class="board-note right"><span class="pill">content-sized · ~700 × 540</span></div>
+
+                <div class="os-window cur-about">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>About</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="cur-tabs" role="tablist" aria-hidden="true">
+                        <div class="cur-tab active">About</div>
+                        <div class="cur-tab">License</div>
+                    </div>
+                    <div class="cur-page">
+                        <img class="cur-logo"
+                             src="data:image/png;base64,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"
+                             alt="">
+                        <div class="cur-copy">
+                            <h2 class="cur-title">VRipper 7.7.0</h2>
+                            <div class="cur-line">Developed by dev-claw and VRipper working group</div>
+                            <div class="cur-gh" title="GitHub (unlabeled icon link)"><img
+                                    src="data:image/png;base64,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"
+                                    alt=""></div>
+                            <div class="cur-fieldset">
+                                <legend>Donation</legend>
+                                <div class="field-row">
+                                    <span class="field-label"></span>
+                                    <img class="cur-bmc"
+                                         src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKoAAAAlCAMAAADlToK9AAABI1BMVEX/gT8AAAD/gT//gT//gT//gT//gT//////9/P/7+f/59v/4M//2MPg4ODf39//0Lf/yKv/wJ//3QD/uJP/0gj/zAz/sIf/xhD/wBS/v7//wQD/qHv/vAD/twD/oW//sgD/mWOxsbGvr6/vpxz/pAD/kVf/nwD/jlP/jFH/jE//mwD/i07/ik3/iUz/iUv/iEr/iEn/hkf/hUX/hET/g0P/g0L/gkDveTuPj4/gcjjfcTeCgoLPaTOAgIC/bQC/YS+vWSuPYBSfUSdgYGCPSSOAUhSCQyKASQCBQiGAQSBwPwBwOBxAQEBgMBhTLBdTKxdANwBQKBRAMwBAJABAIBAkJCQwHggwGwAwGAwgEgAgEAgVDQkQCAQFBQUEBAQDAwMAAAAhsXkPAAAAB3RSTlP/AEBQYIDfMZRrrQAABDRJREFUeNrV2HmTE0Uch/Ev59PTPdrTRFtxtB2PNupKyyWsiC4CHpHFixVlXSTv/1XITOImUsVmqeWPzacqNZnK9VSq61ddrRO9U2eOt1N9pJ4+Tp7VcXf25JB6Wuvg9NPUk1oPJ3XirNbDWZ3S2jiz9qk/P973vXo5H9PULx+/wtx7f1+XJOeOZeqNrV/++Grf4x+3bsiAOY6pk+mTf5Y8mU7UGOOPZer21/+zPZFCo+OVevnCxWvS7b2Hvy78/mjvtvbVhMY1nV6yhk6SqQ6denk8Hm9I2vn23MJbP9zTQsUg6eVytFIHh07dGF/7bCzp3mQp9Z0HEy2Aj63F6eWqSFLCHjr1wvjzT/rUuzuvLVI//HNLCyApYXRIJT1nsaSkJZCkiFOvS0VSTvmA1C8+Ho8vSdrafWOR+tH0hvZlrKQRtToXJV+VUjeS1GX1ch3bCleKw/QtrYFWM42pRrFoUCzURcregFcBSWGW6qEqimC6gybAlWt96fQZ2pdwufUQFaiVoYtUfSJGvURlAFcDpqgMNxp4erUGAQNJnaEX0zw1SIoAKQOElcPq+vT980s2d5dTZ6IcI0WMahpJDVa9DNhkwKSKpEiV5qkJwghGGhhaSHJYS4NPVJLc0GYJDanBtaxO1e55lmzuaN8IjHMWkiHJ42RopWJoNACyHAS54Q0hzl+p8UrQzbuNjFEH2dHiIm5IHUmCYuksrWe0OnVnkyV3Jrp68aoGgWZ2sSBVBEEnLf4uqKUAWZDkaAyp9H3QKoAUaynhlLMCtWocLgypliQlqHECjyklr0qd3GHJ9i1tjC9qEIiar6dKHcQCUjaQZCtJECWPVYYsCzQKdMogWZxUM0uV5AlqYVgFUgdJagDTCSDKsyr11jZLpjd1aeOKBo4kqVRUOHlIAVK2QOupNAuUo1ECJQhJxVRDhyJ4Zer5BJ3dy9MLOQA5ObAha4QJSR1uVerNKQuvTrXgaFJqDCZiE+AYmAoDnYZAydIqQbHQqViCJLCALZYkZQitx0BsLTZUGHoGDFZKBoqyJa1K1fII2PxLC46B6zLzUA+4aMBE/TfFa5OVGVTN8NtSAwQAP78D23kA08kBVQvgM9QewDaGWitT7+89XGxWJloYhVEIoZPkoVEbWuWUE1BnSUomaM6DSwZwRb02ZMX9STFyTTtc3KhIjhoi1DgFwIxagKYcnNr1n/3tu3Mzb/800SrZAEnP6rJUYuy0miP5vrMY+oC2SDnGLB2c6gjS5P489d0Hd7WKx1qSjsCRWhyuf6KFVamNaaXbO6/PNyuPtrRChlTRHS01v2Dqwtbem7PUT6fXtcIImzFH3a7WeKoM5UVTNf1glvrNnlYJ1DW1jmIE0FWA1Qun7k7ndrRKBEg6imLAKx78Pad0dB4TdTQl9Y1dynquNTpeW6NDy/U5Cl6nA/Z/AY2yjTJLbm32AAAAAElFTkSuQmCC"
+                                         alt="">
+                                </div>
+                                <div class="field-row">
+                                    <span class="field-label">ETH:</span>
+                                    <span class="cur-textfield">0xDdac82B16dC5E3D742fc915ffF583D8548A301cA</span>
+                                </div>
+                                <div class="field-row">
+                                    <span class="field-label">BTC:</span>
+                                    <span class="cur-textfield">bc1qcqudnkrndwyadsjwrxww42svkf8trnzx3c8vlr</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — About & license · single surface
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed About dialog">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Proposed · About &amp; license · single surface</strong><span
+                        class="pill">no tabs · licenses in place</span></div>
+                <div class="board-note right"><span class="pill">820 × 640 (min 680 × 520)</span></div>
+
+                <div class="os-window pro-about">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>About</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-hero">
+                        <img class="pro-hero-logo"
+                             src="data:image/png;base64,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"
+                             alt="">
+                        <div class="pro-hero-copy">
+                            <div class="pro-hero-title">
+                                <h1>VRipper</h1>
+                                <span class="status-pill accent">v7.7.0</span>
+                            </div>
+                            <p class="pro-hero-tag">Developed by dev-claw and the VRipper working group</p>
+                        </div>
+                        <div class="pro-hero-actions">
+                            <button type="button" class="btn">
+                                <svg class="ico sm">
+                                    <use href="#i-github"/>
+                                </svg>
+                                GitHub
+                            </button>
+                            <button type="button" class="btn">
+                                <svg class="ico sm">
+                                    <use href="#i-coffee"/>
+                                </svg>
+                                Buy me a coffee
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="pro-scroll">
+                        <section class="settings-card" aria-label="About this build">
+                            <div class="card-head">
+                                <div>
+                                    <h2 class="card-title">About this build</h2>
+                                    <p class="card-sub">Version, license and authorship for this installation.</p>
+                                </div>
+                            </div>
+                            <dl class="meta-grid">
+                                <dt>Version</dt>
+                                <dd>7.7.0 <span class="status-pill success" style="margin-left:6px">Stable</span></dd>
+                                <dt>License</dt>
+                                <dd>GNU General Public License v3.0</dd>
+                                <dt>Authors</dt>
+                                <dd>dev-claw and the VRipper working group</dd>
+                            </dl>
+                        </section>
+
+                        <section class="settings-card" aria-label="Support the project">
+                            <div class="card-head">
+                                <div>
+                                    <h2 class="card-title">Support the project</h2>
+                                    <p class="card-sub">VRipper is free and open source. If it saves you time, you can
+                                        support development.</p>
+                                </div>
+                                <button type="button" class="btn">
+                                    <svg class="ico sm">
+                                        <use href="#i-heart"/>
+                                    </svg>
+                                    Buy me a coffee
+                                </button>
+                            </div>
+                            <div class="coin">
+                                <span class="coin-label">ETH</span>
+                                <span class="coin-address">0xDdac82B16dC5E3D742fc915ffF583D8548A301cA</span>
+                                <button type="button" class="btn small">
+                                    <svg class="ico sm">
+                                        <use href="#i-copy"/>
+                                    </svg>
+                                    Copy
+                                </button>
+                            </div>
+                            <div class="coin">
+                                <span class="coin-label">BTC</span>
+                                <span class="coin-address">bc1qcqudnkrndwyadsjwrxww42svkf8trnzx3c8vlr</span>
+                                <button type="button" class="btn small copied">
+                                    <svg class="ico sm">
+                                        <use href="#i-check"/>
+                                    </svg>
+                                    Copied
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="settings-card license-card" aria-label="License">
+                            <div class="card-head">
+                                <div>
+                                    <h2 class="card-title">GNU General Public License v3.0</h2>
+                                    <p class="card-sub">Free software — you may redistribute and modify it under the
+                                        terms of the GPL.</p>
+                                </div>
+                                <button type="button" class="license-toggle">
+                                    <svg class="ico sm">
+                                        <use href="#i-chevron-down"/>
+                                    </svg>
+                                    Show full license
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="hint">Esc closes · Enter closes</span>
+                        <span class="spacer"></span>
+                        <button type="button" class="btn primary">Close</button>
+                    </footer>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+                <span class="callout c6" aria-hidden="true">6</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">About dialog · review</div>
+    <h3>One credits surface,<br>not two tabs</h3>
+    <p class="lede">The About dialog only needs to answer who made VRipper, which version is running, how to support it,
+        and show the license — but today that is split across an under-designed About tab and a raw GPL textarea
+        tab.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Sparse tab + raw license wall
+    </div>
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Single modal opened from the app menu (<code>AboutFragment</code>) with app icon,
+                version, authors, GitHub repo, Buy Me a Coffee, ETH and BTC.
+            </li>
+            <li><span class="b"></span>Full GNU GPL v3 text is available in-app on the License tab; links open in the
+                system browser via <code>openLink()</code>.
+            </li>
+            <li><span class="b"></span>Address values are read-only text fields, so they can be selected and copied
+                manually.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Two tabs for unbalanced content.</b> The About tab is a few lines; License is
+                a 500-line textarea. Tabs add chrome for one long document and hide the license behind an extra click.
+            </li>
+            <li><span class="n">2</span><b>Unlabeled raster links.</b> GitHub and Buy Me a Coffee are bare logo images
+                (GitHub swaps two PNGs by theme) with no text label, tooltip or external-link cue — weak affordance and
+                accessibility.
+            </li>
+            <li><span class="n">3</span><b>Identity mixed into a body line.</b> “VRipper 7.7.0” uses the heading role
+                while version and brand are fused; <code>IS_NIGHTLY</code> is never surfaced and there is no license
+                label outside the tab.
+            </li>
+            <li><span class="n">4</span><b>Addresses look editable, copy is manual.</b> 42-character ETH/BTC values sit
+                in text fields with no label hierarchy, no copy button and no confirmation; the Donation fieldset forces
+                <code>minWidth = 400</code>.
+            </li>
+            <li><span class="n">5</span><b>License is a wall of text.</b> A full GPL textarea with no heading or summary
+                dominates the dialog and sizes the window by its content.
+            </li>
+            <li><span class="n">6</span><b>Unpredictable window &amp; no in-dialog close.</b> Stage size follows
+                content; only OS chrome and Esc close the modal, and no dialog footer anchors the action.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Shipped implementation</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span>Single-surface dialog <b>820 × 640</b> (min 680 × 520, resizable) with no tabs;
+                hero shows the app logo, <b>VRipper</b>, version pill and tagline, plus labeled <b>GitHub</b> / <b>Buy
+                    me a coffee</b> buttons.
+            </li>
+            <li><span class="n">2</span><b>About this build card</b> — Version (+ <b>Stable / Nightly</b> pill from
+                <code>IS_NIGHTLY</code>), License and Authors rows using shared card chrome.
+            </li>
+            <li><span class="n">3</span><b>Support card</b> — Buy Me a Coffee button, plus ETH and BTC rows with
+                overline labels, selectable monospace address and per-row <b>Copy</b> button that confirms <b>Copied</b>
+                for 1.5 s.
+            </li>
+            <li><span class="n">4</span><b>License card</b> — GPL v3 heading + plain-language summary, <b>Show full
+                license</b> toggle expanding the scrollable full text in place (no second tab).
+            </li>
+            <li><span class="n">5</span><b>Accessible actions</b> — labeled buttons with icon graphics through <code>iconGraphic(...)</code>,
+                tooltips on icon/copy controls, external links open via <code>openLink()</code>, copy feedback also
+                announced in the button label.
+            </li>
+            <li><span class="n">6</span><b>Footer + states</b> — Esc/Enter close, <b>Close</b> primary button; cards
+                wrap in a scroll pane so the layout survives small windows, larger font sizes and both themes.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts map to the proposed frame. Preserved: version from <code>ApplicationProperties.VERSION</code>,
+            authors line, GitHub repo link, Buy Me a Coffee link, both crypto addresses and the full GPL license text.
+            Implemented in <code>AboutFragment.kt</code> with shared card/pill/typography tokens.</p>
+    </div>
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div><code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/AboutFragment.kt</code><span>Dialog shell, hero, build/support/license cards, copy confirmation, license toggle and window sizing.</span>
+            </div>
+            <div><code>.../components/views/MenuBarView.kt</code><span>App menu entry opens <code>AboutFragment</code> as an application-modal dialog.</span>
+            </div>
+            <div>
+                <code>.../utilities/ApplicationProperties.kt</code><span><code>VERSION</code> and <code>IS_NIGHTLY</code> feed the version and build-channel pill.</span>
+            </div>
+            <div><code>.../components/StatusPills.kt</code><span>Version and build-channel badges use shared <code>StatusPill</code> / <code>StatusPillTone</code>.</span>
+            </div>
+            <div><code>.../components/IconGraphic.kt</code><span><code>iconGraphic(...)</code> wraps icon graphics for buttons; Feather icons replace raster GitHub glyph.</span>
+            </div>
+            <div><code>.../utils/Typography.kt</code> · <code>typography.css</code><span>Page title, heading, secondary, meta, caption and mono roles; relative <code>em</code> sizing guarded by <code>TypographyTest</code>.</span>
+            </div>
+            <div><code>.../resources/me/vripper/gui/controls.css</code><span>Reused <code>.vripper-settings-card</code> + new <code>.vripper-about-*</code> hero/card/address/footer classes.</span>
+            </div>
+            <div><code>.../utils/CommonUtils.kt</code><span><code>openLink()</code> host-service browser launch for repository and support links.</span>
+            </div>
+            <div><code>vripper-gui/src/main/resources/icons/64x64.png</code><span>Existing app logo asset used in the hero.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+        const ghImages = Array.from(document.querySelectorAll('.cur-gh img'));
+
+        function applyThemeIcons() {
+            const dark = html.dataset.theme !== 'light';
+            ghImages.forEach(img => {
+                img.src = dark ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOYAAADhCAYAAADcb8kDAAAACXBIWXMAADddAAA3XQEZgEZdAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAABJ6SURBVHgB7d39edTGFgbwd3nu/9dUkHEFgQoiKghUkKUCoALWFWAqYKkAqMCiApwKrFQQbgW6c6wjLJb9kLQz0pzR+3sexR+BZO3dd898CyAiIqLTVqDk1XXt/IcLvVznX7kTf7XSj9+712q1qkBJYzBn5kPXhu0JmuD9rh/bry8Qh4S00o+3/vqffqx8cG9Bs2IwJ6QhLNAE8Q804XNI031I/fW3fn7LSjsdBjMiH0QJXoGmCspHB9sqNCH96q+SlTUeBjMg7Qs+R1MNC8RrhqZCmsGlv76gCWoFCoLBPJMPY+E//IkmkA7LVvnrs7+++JCWoNEYzBE6YVwj/6o4VoWmmn5kSIdjMHvSMEoT9TUYxqEqNCG9YnO3HwbzCB1FXaOpjgUoBBkweu+vzz6k30F7MZh76GjqX2BTNSYJpfRHWUX3YDA7tLn6FqyOUyvRBLQE3WMwwUAmpEIT0C0WbtHB9IFcowmkA6WkwsIDushgaoX8AAYydRUWGtBFBZNNVrMqf71cUh90EcHUpXJSIQuQZVssZBQ362DqPOQrf21AOdn4633O86DZBtOHUtauvgP7kbmqkHH/M7tgstm6OFtk2Lx9hIz4UEqz9RsYyiVZ++ubf+5fIyNZVExWSVIlmtHbCsaZr5g+lLKmlVWSROGvG104YprZYMqIq79kcGcLLjSnB85fH+S1oaPyJplsyuruj0/giCsdV/nrmcWmrbmKqQM8N2Ao6TQHowNDpiqmNl2zGn2jyVz7yvkGRpgIpo66StP1CYjGk9MTXlho2iYfTA0lm64USgUD/c6k+5i6G0SmQhyIwnBo+p3PkbBkg9kZ5OFUCIUmr6lPKQ8KJRlM/wuTPZPXIIrrnb7WkpNcH1N/URsQTWfj+5xXSEhSweR0CM0oqXAmE0wfSlmEvgbRfLY+nC+RgCSCyVBSQpII5+yDP9p8XYMoDWstFLOaNZg60MM+JaVmPfdo7WxNWY6+kgGzDQjNEkyGkgyZJZyTB1NPHNiCyI61D+dHTGjSYOoG528gskXOr5WF77eYyGSDP52tW0TWtGtrHSYyScXUs1e4S4Ssq/z1dIoT4KeqmLyzFuXAoXktRxc9mDoCm/TeN6IBnk8xxxm1KasbnW9AlJ9nMW8LGC2YPBKEMif9zKexjiiJGUwJZYF5fderdQGeiGDV953LYf43/dIH8xkiiBLMRFb27P2l6QjxE73+0I8OlBIJnswZftWPt/sqUyJdpTf+sQU/bSN4MLUJe4f5vex770Rd+LD2159gSOciYfzsL1lhc9t3SiKRllnw/mbQYCY2X/l4zHyThlR2vEhI2eyNr0QTxs8jny95rt5hXhUCz2+GDmYqR4N88b+ks6Zo9E1G/hvSLHegkOQF3IaxxBn0efoX8wt60nuwYCY2NdK7GduH3taNAT2fBPI9mhdxsOqSSHNWBGvShlxgMPuu744SAUnI/XXpP5UjJyrQUBJC2Tp16X+PmwhL2r4iDR9C3fovSDB1FNYhDbfR5pYY0DG2aPpfMQLZKpEGh0BdubObsgmNwrbe+xfAJP1c/7Nv/Ac5MZ6DRL8q/XUVc3VMS6uUvAZTeR4uzy0OIYIpW7nOGmgJTO7m9BkT0Temjb/+QjgVmvk7qTD/4GFSvcLPiya+H6tC+oLtXsLpJV//ph+fINyLWh7Pm5B9/D78zyqzAancDe7shQdnBVMHRVLqW4qnU25obelNamRU2vX8K23Q5LH+3X6+mukuVBpip5e8wH/vfN6XDOzEbLIe5B//NZrWSyomLRA/8b+MuzoxmJl/CJsDD+3OXx/8JSewpfLOfpJ/rBf+KvTnuvHXvwd+tgIz8v//13Va7upAA0FDfxFv6/QkcWyJfxxOHou/rusmiFn1Qf3P86RugnCjP+PsP59/DM/r9Gww0qimbJ3uzpFoi4opbXV6g5BCmvSXY5r2Y6dLUp1sr0BLNXm/tgdpSYyaIRgcTH1nWiNN/4AWaY4Bp55e1SMO8RpTMZO80ScR0mwxSdUcnJlBwUy8WhKlaj20ag6tmKyWROMM6mv2DiarJdFZ/qoHTCsNqZislkTjDRqh7RVMrZYF0sfF5MvmkLZXfatm34pZwMYm4f+CFqm2sbqqd9XsG0wrzVgza1ApOAcbeu1COhnMutk14WADm7LL5WCDrKMuTv2hPhUz5D7D2JyRJg2FZ6m1dLIFejSYOuiT0iboPticXabfYUdxqoCcqpjWQikK0BIVsOXoINCpYKa0I7yvP0CLUjcbz611YY52EQ8GUzuoDvYU7GcuTgF7jg4CHauYlgZ9dllsgtN4Vl+rB1+nx4JZwC42Zxeifrh7m0UH31D2BtNwM1ZUaE79pgXQDdIvYdPFoebsoYpptWlQobl/RAVaDD3D1uqb8d7m7N7DuHyK5VAjB3vmO8uTZlenc3OhIeTQ7se73/ylYurQs4M9Vwzl4r2AvQPZ9jZn9zVlLY5oVnLTGtCiGe5vFrvf2BdMiyOaPEuW7ulNjN7Dll8y91Mfs07n7rxDXLFaUpe+juVUfgc7HneP4NytmAVsqfx1DaIOfYEHu+36RIruF9aDeZXwQb80Ix0ILGFH0f1iN5iW+pfV1PdgJHMszW3+lL0fwTS4tImre+goHQgqYcOT7uaLbsW0FEpWS+rL0hv4jwx2g1nADlZL6kWrZgUb9gbTUv+yBFF/H2FD0X7yYx7Tt29l/tLCBuMv/l2Q+y2pN0Pz89JFu5RP7iumPnAru/65HpYG0Sm1Eun7ccpj25S1NPDDYNIYX2BDIf+wFsySCwpoJCtv6E7+8aj7hQFW3vUoMbp5vkL67s/HfdT9woBbEI33Fem7b72aasrqnBTRWCXS99Pgj4UR2RJE57HQ4rofmX2kR4lY8DeIzlPBhgupmFbmLysQnUFH9Cuk74kE08GGCkTnq5C+C0vB5PwlhfAP0ufYlKWlsfAGb6qPyYpJIVh4Hf1XgvkbDOBSPArEwuvInbpxLVFuzDRlHYgoJResmEQJsjT4Q7QUpkZliUJwSJ+dpmz3zE2i3FnqYzKYtBgc/KGlMfEGbymYDkTnYzADY1OWQjCx0o3BpKUxUzGtrEF1IDqfQ/q+WwqmiSYIJc9CxfxuqSn7GERnMHS+lammrJWzbyldZg4FMNXH5OofOpOpimnhDJSWA9F4VlpdpiqmsHRXMkqPgw3/YzBpSQrYcD8qW8EOS7ejp4T48YkCdthrynIAiEay1Nq6D6a1W9uxOUtjWGptmVr503oOouEKGLFarW4fGbrRSov9TBpE+5emDjZ/1P3CCPYzaShLraz7rmUbTGv3nlyDqL8/Ycd9FttgWhsAsvSLphlpM9bBjkr+8aj7hSGFpZ0CNKu/YMtPTdkS9nB0lvooYMtDMHVk1tq0ySsOAtEx/vWxhrFmbHtXu+5G6RK2SChfg+iwt7DlxyDso33fNMRa/4EmYrBaih+DsJYrpnD6BBDtslYtRdl+smo/0f7av7BH2uSXvOM0tfTN+gPsefxLH1O/YW0+U7CvSbssVsvbbnHZPSXvK2ySEVoHWjz/OpBQOtjzU/Z2g1nCJqmaFpsuFJC+OW9gU9n9YtX9wnA/s/XGNweuQYvkX793sHtg2+ODTVn9FyXsesulesvkn/d3sBvKcnfwct9J7Fb7mUIq/ieuCFoW/3y/gu0BwC+739gXzBK2OX99Ai2CtpA2sK3c/cZq35/yP6z0M61XnWvfPHgDypYO9tzA9kHgsj72cvebh24q9BH2vdahc8pQJqEU5b5vHgrmZ+Rhw3DmJ6NQir1FcHXoT2fSnG2xWZsJ7VPKGIKDfXubseLY/TFzaM62pFn7jauDbPPPn2yOz6VSivLQvzgWzFyasy15p71hOG3SLolUypymwg4WvxWOML6S4piNb0JcgZKnb6Sy3LJAXg42Y8WpW73n1JztkkEhVs/E6cKBb8gvlOJoYThVMa2vne2D1TMxeuSkNF0L5Ev2EFeH/uXRipnB2tk+pHre8SSE+UkLxl/SbJUBngL5+nIslOJUU1YsoZo4f31gQOfRCaSMaayRv5M7oFboIfKcZonmILDu6Qny/3L++h3zvHNWaN6QylPvbDTeQpqsu44O+gzif4HS3Avtrs/gi76brvXPz+FD3cyfUQD+d3nhr7d1M6+8ROs+v6e+FVMqmDQzQlbNK//OsRnyF/SHmuvoiApNdf/oH3cJ6q1u3oDlzU3uOVNguSp/Pe1zcFyvYAr/y90g7CFH0kx8hoH0TWLjr1eYTzsoJvvo5BAli4eYRaPPkSzoaIPIzeuNrX+tvOzzB4cEM8bUyeipCq2esms9hZUgFZo+8lf9eLuk4zS1IhZ4GBNgEPe77Dtm0TuYwj8BW4Q//fyccDqku3ZSAtoeCSqDWxUMB1bfmNtK6NCEsP2cJ0ac1rtaiqHBdGj6mqHJ8PHVmBdt4uE8RNYhv7QQ0roZ+JKpDIbvPL2rpegzj/mD/odjLNN77a9v9YjRT31M0letYEOF5jQ/E5XTP055E3kPOsd26LTboIopIlbN1hZN9awG/J12n55UzpTf2SWMTy3Ojfrfr+zs4LTROJdDn/NBFVPo/yDmaqA1RmzP0pHR1FcpXVkMpZL+UQUaajvmOR9cMUWkec1dlb+ejaic0l+dcyrlkM/+Z3kBw+pmpc4NqK8KI17DYnDFFNo/it3vcGgq59Dwb5DmO7v5o010YUUJ6uvj2BbSqIopNDCyV84hrsELERJ8Zx80VJ4yVs3ezloTO6piCq2aU1SBom6Ov+9N39lTOholmx06rJq9nfWcj66YLR+aqfbOPRuyRnXCin7KqKWHKWPVPOns8YQQwXSIO33SqtBzAXArkReQLCTYIjN1XsebhjZ4emTX6KZsa4Lpk5bDwEX0WmHnHnQpkadcz4M6V5ApsbMrppi42TioSSsi7IzpK7tmbEtXafHmTT8Ltgn67IoptHk51ajj4IDpvs85BmD+Rr5K0K5g89RBgim0ik2xprKoR5zLM1M4S2RK34wrUOt9yH25QZqyrQmbtPKiuFyN241SoNkt4RDf01XGm6gjbQO0qMLAgclTglVMMWGTVt4AXmMErezS74s9eFHmHEpVgcSzVeDdQkGDKSYcCX01YrnePRk189fafyod9ZABlSdni+aJynLQZ0cFCjIKO5m6uQVBbKOq5p7H2p7Ed1MPd+eva39J33dR83r+531eL1u0OfKgfcyuull4IP3NmC/W4NMR9cNBUnLJ57/t/JF/8HDGT7UyelRICHWzB/YblqnCyJ0jfUQLpqinWXkzeF6TwqinW/WVohd6ukMUwfuYXRqY2FMUvJU7Te0qZihF1IrZquMfS8GqOYOFVsxJNrxHrZgdsY+lYNWkKVSYaIXbJMHUAZKYJ9nJiGiQEVqiAypEmK88ZKqK2e5CkSZArB/snQ42EcXwYsr5ysmCKXQlTMzFB59q3r6dwns59SquSYMpdNNwrJFamXe8YTgpoKs5NrpPHkwReaeHQ3Oq+xpE5xl8q8gs1HFuiNv1jtUznrpZypirDZasbtaZxnRXs3pGUecbzC1mNktTtss3FWSaI+YWLOevD7UGtGYFpeM+6s6jWU2y8qePetpNt7KcSu4GXcYYAm/Db2o70Ah1fit/kgilSCaYop7n0KwKDzeXbW82K9/7vm8yuX64gatcrvNRdqF0b+Sa5bGVXZkFM5lQiv8gITIC5p9s+XTKcDq9flnLq4+F8pfc6Ovsfcxdq/lOtKNlSnJKJLlgCv1Fmb87FiXvTarzlEkGU/hf2DWahe+LPSGAork/NE5fY0lKNphC91g+BQ99onAqNLtEtkhY0sEUOuUglTP3oyApPnkNPbNwrGjywRR63KRUTg4K0Vhyl4Boh2eFZiKYrc6gEPudNIQM8ry2dKKhqWAK7bCz30l9VGhuXZDsIM8h5oIptDki4ZziJkZjOdCcZNml2XvHmAymkGaJLoCPfdAXHeaQHmmuStP1haWm6y6zwWzpsPcUNwmi9JUw2nTdZT6YonOTIFbPZWqrpJlR11OyCGaL1XORSmRSJbuyCqZg9VyM7KpkV3bBbEn19Jfc/5KLEvIjo/GXuVXJrmyD2dJFCaFvUEvzKNGs3jG1WGCM7IMpOs1bmfvkmlt7KuhdulcLuXnUIoLZkslmXXPL/qcN7fasy6UEsrWoYLY6/U8GNE0SSBkbuMz93KRDFhnM1k5AS9DcKjSbFCSQm9z7kdRTXddyO79tHcYamZMTA+swbmreqY1OqZsTxiWgd/V4DgugoRrjX399YiBplLo5vf2mHmaDhaibVsYQcsMnOab0AnTQ/wEGB2qFJOkcxgAAAABJRU5ErkJggg==' : 'data:image/png;base64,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';
+            });
+        }
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+            applyThemeIcons();
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+        applyThemeIcons();
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

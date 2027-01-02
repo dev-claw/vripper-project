@@ -1,22 +1,23 @@
 package me.vripper.gui.components.views
 
+import javafx.beans.binding.Bindings
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleIntegerProperty
 import javafx.scene.control.ButtonType
+import javafx.scene.control.RadioMenuItem
+import javafx.scene.control.ToggleGroup
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyCodeCombination
 import javafx.scene.input.KeyCombination
 import kotlinx.coroutines.*
+import me.vripper.endpoint.onSuccess
 import me.vripper.gui.VripperGuiApplication
 import me.vripper.gui.components.fragments.*
 import me.vripper.gui.controller.*
-import me.vripper.gui.utils.AppEndpointManager
-import me.vripper.gui.utils.GuiErrorReporter
-import me.vripper.gui.utils.openLink
-import me.vripper.utilities.ApplicationProperties
+import me.vripper.gui.fx.*
+import me.vripper.gui.utils.AppThemeManager
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.*
 
 class MenuBarView : View() {
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -38,14 +39,11 @@ class MenuBarView : View() {
                     action {
                         find<AddLinksFragment>().apply {
                             input.clear()
-                        }.openModal()?.apply {
-                            minWidth = 100.0
-                            minHeight = 100.0
-                        }
+                        }.openModal()
                     }
                 }
                 separator()
-                item("Start All", KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN)).apply {
+                item("Start all", KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN)).apply {
                     graphic = FontIcon.of(Feather.SKIP_FORWARD)
                     disableWhen(downloadActiveProperty)
                     action {
@@ -54,7 +52,7 @@ class MenuBarView : View() {
                         }
                     }
                 }
-                item("Stop All", KeyCodeCombination(KeyCode.Q, KeyCombination.CONTROL_DOWN)).apply {
+                item("Stop all", KeyCodeCombination(KeyCode.Q, KeyCombination.CONTROL_DOWN)).apply {
                     graphic = FontIcon.of(Feather.SQUARE)
                     disableWhen(downloadActiveProperty.not())
                     action {
@@ -76,9 +74,10 @@ class MenuBarView : View() {
                             title = "Clean finished posts"
                         ) { deleteImages ->
                             coroutineScope.launch {
-                                val clearPosts = async { postController.clearPosts(deleteImages) }.await()
-                                runLater {
-                                    postsController.removePostsByIds(clearPosts)
+                                postController.clearPosts(deleteImages).onSuccess { clearPosts ->
+                                    runLater {
+                                        postsController.removePostsByIds(clearPosts)
+                                    }
                                 }
                             }
                         }
@@ -88,36 +87,20 @@ class MenuBarView : View() {
                 item("Settings", KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN)).apply {
                     graphic = FontIcon.of(Feather.SETTINGS)
                     action {
-                        coroutineScope.launch {
-                            val downloadSettings = settingsController.findDownloadSettings()
-                            val connectionSettings = settingsController.findConnectionSettings()
-                            val viperGirlsSettings = settingsController.findViperGirlsSettings()
-                            val systemSettings = settingsController.findSystemSettings()
-                            val automationSettings = settingsController.findAutomationSettings()
-                            val hostSettings = settingsController.findHostSettings()
-                            runLater {
-                                find<SettingsFragment>(
-                                    mapOf(
-                                        SettingsFragment::downloadSettings to downloadSettings,
-                                        SettingsFragment::connectionSettings to connectionSettings,
-                                        SettingsFragment::viperSettings to viperGirlsSettings,
-                                        SettingsFragment::systemSettings to systemSettings,
-                                        SettingsFragment::automationSettings to automationSettings,
-                                        SettingsFragment::hostSettings to hostSettings,
-                                    )
-                                ).openModal()
-                            }
-                        }
+                        SettingsLauncher.open(settingsController)
                     }
                 }
                 separator()
                 item("Change session", KeyCodeCombination(KeyCode.S, KeyCombination.SHIFT_DOWN)) {
                     graphic = FontIcon.of(Feather.LINK_2)
                     action {
-                        find<SessionFragment>().openModal()?.apply {
-                            minWidth = 100.0
-                            minHeight = 100.0
-                        }
+                        find<SessionFragment>().openModal()
+                    }
+                }
+                item("Certificates & trust…") {
+                    graphic = FontIcon.of(Feather.SHIELD)
+                    action {
+                        find<CertificatesFragment>().openModal(resizable = true)
                     }
                 }
                 separator()
@@ -129,91 +112,79 @@ class MenuBarView : View() {
                 }
             }
             menu("View") {
+                val settings = widgetsController.currentSettings
+
                 checkmenuitem(
-                    "Toolbar", KeyCodeCombination(KeyCode.F6)
-                ).bind(widgetsController.currentSettings.visibleToolbarPanelProperty)
+                    "Navigation sidebar",
+                    KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
+                ).bind(settings.visibleSidebarProperty)
                 checkmenuitem(
-                    "Info Panel", KeyCodeCombination(KeyCode.F7)
-                ).bind(widgetsController.currentSettings.visibleInfoPanelProperty)
-                checkmenuitem(
-                    "Status Bar", KeyCodeCombination(KeyCode.F8)
-                ).bind(widgetsController.currentSettings.visibleStatusBarPanelProperty)
-            }
-            menu("Help") {
-                item("Database migration").apply {
-                    graphic = FontIcon.of(Feather.DATABASE)
-                    action {
-                        confirm(
-                            "",
-                            "Do you want to import your data from the previous 5.x version?",
-                            ButtonType.YES,
-                            ButtonType.NO,
-                            owner = primaryStage,
-                            title = "Database Migration"
-                        ) {
-                            coroutineScope.launch {
-                                val message = GuiErrorReporter.call("migration") {
-                                    AppEndpointManager.currentAppEndpointService().dbMigration()
-                                }.getOrElse { "Migration failed" }
-                                runLater {
-                                    information(
-                                        header = "",
-                                        content = message,
-                                        title = "Database migration",
-                                        owner = primaryStage,
-                                    )
+                    "Status bar", KeyCodeCombination(KeyCode.F8)
+                ).bind(settings.visibleStatusBarPanelProperty)
+
+                separator()
+
+                menu("Appearance") {
+                    val themeItems = linkedMapOf<String, RadioMenuItem>()
+                    menu("Theme") {
+                        val themeGroup = ToggleGroup()
+                        AppThemeManager.THEMES.forEach { option ->
+                            themeItems[option.id] = radiomenuitem(option.label, themeGroup).apply {
+                                isSelected = settings.theme == option.id
+                                setOnAction {
+                                    settings.theme = option.id
+                                    settings.darkMode = option.dark
                                 }
                             }
                         }
-
+                    }
+                    settings.themeProperty.addListener { _, _, theme ->
+                        themeItems.forEach { (id, item) -> item.isSelected = id == theme }
+                    }
+                    separator()
+                    val minSize = AppThemeManager.MIN_FONT_SIZE
+                    val maxSize = AppThemeManager.MAX_FONT_SIZE
+                    item("Larger text").apply {
+                        disableProperty().bind(
+                            Bindings.createBooleanBinding(
+                                { settings.fontSize >= maxSize },
+                                settings.fontSizeProperty,
+                            )
+                        )
+                        setOnAction { settings.fontSize = (settings.fontSize + 1).coerceAtMost(maxSize) }
+                    }
+                    item("Smaller text").apply {
+                        disableProperty().bind(
+                            Bindings.createBooleanBinding(
+                                { settings.fontSize <= minSize },
+                                settings.fontSizeProperty,
+                            )
+                        )
+                        setOnAction { settings.fontSize = (settings.fontSize - 1).coerceAtLeast(minSize) }
+                    }
+                    item("Reset text size").apply {
+                        disableProperty().bind(
+                            Bindings.createBooleanBinding(
+                                { settings.fontSize == AppThemeManager.DEFAULT_FONT_SIZE },
+                                settings.fontSizeProperty,
+                            )
+                        )
+                        setOnAction { settings.fontSize = AppThemeManager.DEFAULT_FONT_SIZE }
+                    }
+                }
+            }
+            menu("Help") {
+                item("Keyboard shortcuts", KeyCodeCombination(KeyCode.F1)).apply {
+                    graphic = FontIcon.of(Feather.COMMAND)
+                    action {
+                        find<ShortcutsFragment>().openModal()
                     }
                 }
                 separator()
                 item("Check for updates").apply {
                     graphic = FontIcon.of(Feather.REFRESH_CCW)
                     action {
-                        if (ApplicationProperties.IS_NIGHTLY) {
-                            information(
-                                header = "",
-                                content = "Update checks are disabled for nightly builds.\nCheck the releases page for the latest stable version.",
-                                title = "VRipper updates",
-                                owner = primaryStage,
-                            )
-                            return@action
-                        }
-
-                        val latestVersion = ApplicationProperties.latestVersion(ApplicationProperties.RELEASE_URL)
-                        val currentVersion = ApplicationProperties.VERSION
-                        if (latestVersion == null) {
-                            information(
-                                header = "",
-                                content = "No stable release of VRipper is available.",
-                                title = "VRipper updates",
-                                owner = primaryStage,
-                            )
-                            return@action
-                        }
-
-                        if (ApplicationProperties.isNewerVersion(latestVersion, currentVersion)) {
-                            information(
-                                header = "",
-                                content = "A newer version of VRipper is available \nLatest version is $latestVersion\nDo you want to go to the release page?",
-                                title = "VRipper updates",
-                                buttons = arrayOf(ButtonType.YES, ButtonType.NO),
-                                owner = primaryStage,
-                            ) {
-                                if (it == ButtonType.YES) {
-                                    openLink("https://github.com/dev-claw/vripper-project/releases/tag/$latestVersion")
-                                }
-                            }
-                        } else {
-                            information(
-                                header = "",
-                                content = "You are running the latest version of VRipper.",
-                                title = "VRipper updates",
-                                owner = primaryStage
-                            )
-                        }
+                        find<UpdateCheckFragment>().openModal()
                     }
                 }
                 separator()
@@ -227,10 +198,7 @@ class MenuBarView : View() {
                 item("About").apply {
                     graphic = FontIcon.of(Feather.INFO)
                     action {
-                        find<AboutFragment>().openModal()?.apply {
-                            this.minWidth = 100.0
-                            this.minHeight = 100.0
-                        }
+                        find<AboutFragment>().openModal()
                     }
                 }
             }

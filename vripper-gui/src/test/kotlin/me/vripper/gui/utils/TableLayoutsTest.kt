@@ -24,6 +24,7 @@ class TableLayoutsTest {
             TableId.THREADS,
             TableId.THREAD_SELECTION,
             TableId.SUBSCRIPTIONS,
+            TableId.TASKS,
         )
         val store = TableLayouts.forTesting(path)
         tables.forEachIndexed { index, table ->

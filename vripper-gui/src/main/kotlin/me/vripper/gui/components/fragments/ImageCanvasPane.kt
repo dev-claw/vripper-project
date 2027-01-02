@@ -1,11 +1,9 @@
 package me.vripper.gui.components.fragments
 
-import atlantafx.base.theme.Styles
 import javafx.beans.binding.Bindings
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.Cursor
-import javafx.scene.control.Label
 import javafx.scene.control.ScrollPane
 import javafx.scene.image.ImageView
 import javafx.scene.input.MouseEvent
@@ -13,6 +11,7 @@ import javafx.scene.layout.Pane
 import javafx.scene.layout.StackPane
 import javafx.scene.paint.Color
 import javafx.scene.shape.Rectangle
+import me.vripper.gui.fx.addClass
 import kotlin.math.max
 import kotlin.math.min
 
@@ -33,16 +32,7 @@ class ImageCanvasPane {
         isCache = false
     }
 
-    // Shown centred over the image area when the current image has no data
-    // (not downloaded yet or unavailable), instead of a blank transparent image.
-    val emptyLabel = Label("Image not available").apply {
-        isVisible = false
-        isMouseTransparent = true
-        styleClass.add(Styles.TEXT_MUTED)
-        style = "-fx-font-size: 1.143em;"
-    }
-
-    val contentPane = StackPane(imageView, emptyLabel).apply {
+    val contentPane = StackPane(imageView).apply {
         alignment = Pos.CENTER
     }
 
@@ -82,6 +72,7 @@ class ImageCanvasPane {
     }
 
     val centerStack = StackPane(scrollPane, minimap).apply {
+        addClass("vripper-view-canvas")
         alignment = Pos.CENTER
     }
 
@@ -237,6 +228,67 @@ class ImageCanvasPane {
         minimap.isVisible = false
         minimapViewport.isVisible = false
     }
+
+    /**
+     * Captures the image point under a scene-space pointer position and the
+     * pointer's position inside the viewport, so a zoom can keep that point
+     * stationary (pointer-anchored zooming).
+     */
+    fun capturePointerAnchor(sceneX: Double, sceneY: Double): PointerAnchor? {
+        if (imageView.image == null) return null
+        val imageWidth = imageView.layoutBounds.width
+        val imageHeight = imageView.layoutBounds.height
+        val contentWidth = contentPane.layoutBounds.width
+        val contentHeight = contentPane.layoutBounds.height
+        val viewport = scrollPane.viewportBounds
+        if (imageWidth <= 0.0 || imageHeight <= 0.0 ||
+            contentWidth <= 0.0 || contentHeight <= 0.0 ||
+            viewport.width <= 0.0 || viewport.height <= 0.0
+        ) return null
+
+        val contentPoint = contentPane.sceneToLocal(sceneX, sceneY)
+        val imageX = (contentWidth - imageWidth) / 2.0
+        val imageY = (contentHeight - imageHeight) / 2.0
+        val fractionX = ((contentPoint.x - imageX) / imageWidth).coerceIn(0.0, 1.0)
+        val fractionY = ((contentPoint.y - imageY) / imageHeight).coerceIn(0.0, 1.0)
+        val local = scrollPane.sceneToLocal(sceneX, sceneY)
+        val viewportX = (local.x - viewport.minX).coerceIn(0.0, viewport.width)
+        val viewportY = (local.y - viewport.minY).coerceIn(0.0, viewport.height)
+        return PointerAnchor(fractionX, fractionY, viewportX, viewportY)
+    }
+
+    /**
+     * Scrolls to the anchor point after the displayed image size changed. Uses
+     * the viewport and new image dimensions directly so it does not need to
+     * wait for the next layout pulse before positioning the content.
+     */
+    fun applyPointerAnchor(anchor: PointerAnchor, displayedWidth: Double, displayedHeight: Double) {
+        val viewport = scrollPane.viewportBounds
+        if (viewport.width <= 0.0 || viewport.height <= 0.0) return
+        if (displayedWidth <= 0.0 || displayedHeight <= 0.0) return
+
+        val contentWidth = max(viewport.width, displayedWidth)
+        val contentHeight = max(viewport.height, displayedHeight)
+        val imageX = (contentWidth - displayedWidth) / 2.0
+        val imageY = (contentHeight - displayedHeight) / 2.0
+        val scrollableWidth = contentWidth - viewport.width
+        val scrollableHeight = contentHeight - viewport.height
+        if (scrollableWidth > 0.0) {
+            val offsetX = imageX + anchor.fractionX * displayedWidth - anchor.viewportX
+            scrollPane.hvalue = (offsetX / scrollableWidth).coerceIn(0.0, 1.0)
+        }
+        if (scrollableHeight > 0.0) {
+            val offsetY = imageY + anchor.fractionY * displayedHeight - anchor.viewportY
+            scrollPane.vvalue = (offsetY / scrollableHeight).coerceIn(0.0, 1.0)
+        }
+    }
+
+    data class PointerAnchor(
+        val fractionX: Double,
+        val fractionY: Double,
+        val viewportX: Double,
+        val viewportY: Double,
+    )
 
     /**
      * Starts a minimap drag, recording the offset between the pointer and the

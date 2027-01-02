@@ -1,76 +1,18 @@
 package me.vripper.services
 
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import me.vripper.entities.CustomField
-import me.vripper.entities.ImageEntity
-import me.vripper.entities.LogEntryEntity
-import me.vripper.entities.PostEntity
-import me.vripper.entities.MetadataEntity
-import me.vripper.entities.PostActionEntity
-import me.vripper.entities.PostActionType
-import me.vripper.entities.Status
-import me.vripper.entities.SubscriptionEntity
-import me.vripper.entities.TaskEntity
-import me.vripper.entities.ThreadEntity
-import me.vripper.event.DownloadSpeedEvent
-import me.vripper.event.ErrorCountEvent
-import me.vripper.event.EventBus
-import me.vripper.event.ImageEvent
-import me.vripper.event.LoadingTasks
-import me.vripper.event.LogCreateEvent
-import me.vripper.event.MetadataUpdateEvent
-import me.vripper.event.PostActionUpdateEvent
-import me.vripper.event.PostChangeEvent
-import me.vripper.event.PostStateChange
-import me.vripper.event.QueueProgressEvent
-import me.vripper.event.QueueRanksEvent
-import me.vripper.event.SettingsUpdateEvent
-import me.vripper.event.StoppedAllEvent
-import me.vripper.event.StoppedEvent
-import me.vripper.event.SubscriptionChangeEvent
-import me.vripper.event.TaskChangeEvent
-import me.vripper.event.ThreadChangeEvent
-import me.vripper.event.ThreadNewPostsEvent
-import me.vripper.model.StateChange
-import me.vripper.model.StateChangeType
-import me.vripper.model.StateStreamEvent
-import me.vripper.event.VGUserLoginEvent
-import me.vripper.event.VripperEvent
-import me.vripper.model.DownloadRequest
-import me.vripper.model.DownloadSpeed
-import me.vripper.model.ErrorCount
-import me.vripper.model.QueueProgress
-import me.vripper.model.QueueRanks
-import me.vripper.model.QueueState
-import me.vripper.model.Settings
-import me.vripper.model.ViperSettings
-import me.vripper.model.ThreadIdentifier
-import me.vripper.model.ThreadPostId
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import me.vripper.entities.*
+import me.vripper.event.*
+import me.vripper.model.*
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskStatus
 import me.vripper.utilities.ApplicationProperties
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import me.vripper.utilities.ProtocolVersion
+import org.junit.jupiter.api.*
+import org.junit.jupiter.api.Assertions.*
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -177,6 +119,27 @@ class AppEndpointServiceTest {
         assertTrue(app.endpoint.findPostAction(post.id) != null)
         assertEquals(1, app.endpoint.findAllPostActions().size)
         assertNull(app.endpoint.findPostAction(999))
+    }
+
+    @Test
+    fun `missing post queries and rename validation use typed endpoint failures`() = runBlocking {
+        val missingPost = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.findPost(404) }
+        }
+        val notFound = missingPost.failure as me.vripper.endpoint.EndpointFailure.NotFound
+        assertEquals("post", notFound.resource)
+        assertEquals("404", notFound.id)
+
+        val blankName = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.rename(1, "   ") }
+        }
+        val validation = blankName.failure as me.vripper.endpoint.EndpointFailure.Validation
+        assertEquals("name", validation.field)
+
+        val missingRename = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
+            runBlocking { app.endpoint.rename(404, "valid") }
+        }
+        assertTrue(missingRename.failure is me.vripper.endpoint.EndpointFailure.NotFound)
     }
 
     @Test
@@ -398,7 +361,9 @@ class AppEndpointServiceTest {
         app.settingsService.settings = settings
         assertEquals(settings, app.endpoint.getSettings())
         assertEquals(app.vgAuthService.loggedUser, app.endpoint.loggedInUser())
-        assertEquals(ApplicationProperties.VERSION, app.endpoint.getVersion())
+        val version = app.endpoint.getVersion()
+        assertEquals(ApplicationProperties.VERSION, version.version)
+        assertEquals(ProtocolVersion.CURRENT, version.protocolVersion)
         app.addProxy("https://custom.proxy")
         assertTrue(app.endpoint.getProxies().contains("https://custom.proxy"))
         assertEquals("", app.endpoint.connectionState())
@@ -418,9 +383,10 @@ class AppEndpointServiceTest {
         val invalid = Settings(
             downloadSettings = me.vripper.model.DownloadSettings(downloadPath = "/definitely/missing/path")
         )
-        assertThrows(me.vripper.exception.ValidationException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.saveSettings(invalid) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Validation)
         Unit
     }
 
@@ -577,26 +543,29 @@ class AppEndpointServiceTest {
     @Test
     fun `grab surfaces parser errors and empty results`() = runBlocking {
         startFeed(EMPTY_THREAD_XML)
-        val error = assertThrows(me.vripper.exception.PostParseException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.grab(77) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Precondition)
         assertTrue(error.message!!.contains("77"))
     }
 
     @Test
     fun `grab throws when result has error element`() = runBlocking {
         startFeed(ERROR_XML)
-        val error = assertThrows(me.vripper.exception.PostParseException::class.java) {
+        val error = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.grab(88) }
         }
+        assertTrue(error.failure is me.vripper.endpoint.EndpointFailure.Precondition)
         assertTrue(error.message!!.contains("rate limited"))
     }
 
     @Test
     fun `downloadImage reports missing and empty files and streams chunks`() = runBlocking {
-        val missingError = assertThrows(NoSuchElementException::class.java) {
+        val missingError = assertThrows(me.vripper.endpoint.EndpointException::class.java) {
             runBlocking { app.endpoint.downloadImage(DownloadRequest(999)).toList() }
         }
+        assertTrue(missingError.failure is me.vripper.endpoint.EndpointFailure.NotFound)
         assertTrue(missingError.message!!.contains("999"))
 
         val post = app.base.savePost(vgPostId = 50, folderName = "folder")
@@ -678,66 +647,6 @@ class AppEndpointServiceTest {
         val task = awaitTask { it.taskCategory == TaskCategory.THREAD && it.name == "Refreshing subscriptions" }
         assertEquals(TaskStatus.SUCCESS, task.status)
         assertEquals(listOf(7L, 8L), app.endpoint.getSubscriptionState().items.map { it.threadId }.sorted())
-    }
-
-    @Test
-    fun `dbMigration reports when old database is absent`() = runBlocking {
-        cleanupLegacyH2()
-        val result = app.endpoint.dbMigration()
-        assertEquals("Old database not found, nothing to do", result)
-    }
-
-    @Test
-    fun `dbMigration imports legacy posts images metadata and threads idempotently`() = runBlocking {
-        cleanupLegacyH2()
-        try {
-            createLegacyH2()
-            val first = app.endpoint.dbMigration()
-            assertEquals("Successfully imported 1 posts and 1 threads", first)
-
-            val imported = app.endpoint.getPostState().posts.single()
-            assertEquals(1001L, imported.postId)
-            assertEquals(501L, imported.threadId)
-            assertEquals("Legacy Post", imported.postTitle)
-            assertEquals("Legacy Thread", imported.threadTitle)
-            assertEquals("Forum", imported.forum)
-            assertEquals("https://vipergirls.to/threads/501?p=1001", imported.url)
-            assertEquals("token", imported.token)
-            assertEquals(setOf("imgbox", "pixhost"), imported.hosts)
-            assertEquals("legacy-dir", imported.downloadDirectory)
-            assertEquals("legacy-folder", imported.folderName)
-            assertEquals(Status.STOPPED, imported.status)
-            assertEquals(2, imported.done)
-            assertEquals(3, imported.total)
-            assertEquals(1024L, imported.size)
-            assertEquals(512L, imported.downloaded)
-
-            val image = app.endpoint.findImagesByPostEntityId(imported.id).single()
-            assertEquals("https://cdn.example/legacy.jpg", image.url)
-            assertEquals("https://cdn.example/legacy-thumb.jpg", image.thumbUrl)
-            assertEquals(2.toByte(), image.host)
-            assertEquals(0, image.index)
-            assertEquals(Status.FINISHED, image.status)
-            assertEquals(1024L, image.size)
-            assertEquals(1024L, image.downloaded)
-            assertEquals("legacy.jpg", image.filename)
-
-            val metadata = app.data.findMetadataByPostEntityId(imported.id).orElseThrow()
-            assertEquals(listOf("Legacy Name"), metadata.data.resolvedNames)
-            assertEquals(listOf(CustomField("cf", "v")), metadata.data.customFields)
-
-            val thread = app.endpoint.getThreadState().items.single()
-            assertEquals(501L, thread.threadId)
-            assertEquals("Legacy Thread", thread.title)
-            assertEquals("https://vipergirls.to/threads/501", thread.link)
-            assertEquals(7, thread.total)
-
-            assertEquals("Nothing to do, everything was imported", app.endpoint.dbMigration())
-            assertEquals(1, app.endpoint.getPostState().posts.size)
-            assertEquals(1, app.endpoint.getThreadState().items.size)
-        } finally {
-            cleanupLegacyH2()
-        }
     }
 
     private fun legacyH2Url(ifExists: Boolean): String {

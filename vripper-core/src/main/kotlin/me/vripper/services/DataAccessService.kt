@@ -1,13 +1,10 @@
 package me.vripper.services
 
-import me.vripper.data.repositories.ImageRepository
-import me.vripper.data.repositories.MetadataRepository
-import me.vripper.data.repositories.PostActionRepository
-import me.vripper.data.repositories.PostRepository
-import me.vripper.data.repositories.SubscriptionRepository
-import me.vripper.data.repositories.ThreadRepository
+import me.vripper.exception.NotFoundException
+import me.vripper.data.repositories.*
 import me.vripper.entities.*
-import me.vripper.event.*
+import me.vripper.event.EventBus
+import me.vripper.event.PostCompletedEvent
 import me.vripper.model.StateSnapshot
 import me.vripper.vgapi.PostItem
 import java.util.*
@@ -349,6 +346,9 @@ internal class DataAccessService(
         return persistenceWriter.findAllPosts()
     }
 
+    override fun findPost(postEntityId: Long): PostEntity? =
+        persistenceWriter.findPost(postEntityId)
+
     suspend fun findAllPostsSnapshotAsync(): PostsSnapshot {
         val (revision, posts) = db.io { persistenceWriter.createPostStateSnapshot() }
         val metadata = db.dbQuery { metadataRepository.findAll() }
@@ -369,14 +369,14 @@ internal class DataAccessService(
 
     fun findPostByEntityId(id: Long): PostEntity {
         return persistenceWriter.findPost(id)
-            ?: throw NoSuchElementException("Post with id = $id does not exist")
+            ?: throw postNotFound(id)
     }
 
     suspend fun findPostByEntityIdAsync(id: Long): PostEntity {
         // The persistence writer overlays its dirty snapshots on top of SQLite, so this
         // read observes buffered download counters even before the next batch flush.
         val post = db.io { persistenceWriter.findPost(id) }
-            ?: throw NoSuchElementException("Post with id = $id does not exist")
+            ?: throw postNotFound(id)
         return post
     }
 
@@ -487,3 +487,9 @@ internal class DataAccessService(
     fun deletePostAction(postEntityId: Long, type: PostActionType? = null) =
         postActionStore.deletePostAction(postEntityId, type)
 }
+
+private fun postNotFound(id: Long): NotFoundException = NotFoundException(
+    "Post with id = $id does not exist",
+    resource = "post",
+    id = id.toString(),
+)

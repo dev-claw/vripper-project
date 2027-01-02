@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Viewer mode UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome — deliberately separate from the mocked app */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .proto-actions {
+            margin-left: 0;
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        /* Design board */
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+            background: var(--bg);
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        .desk-board {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 42%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        /* Shared fake OS window */
+        .os-window {
+            position: absolute;
+            left: 250px;
+            top: 105px;
+            width: 900px;
+            height: 650px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 26px 70px rgba(0, 0, 0, .38);
+        }
+
+        .win-titlebar {
+            height: 32px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 6px 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+            white-space: pre;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .win-app {
+            width: 15px;
+            height: 15px;
+            flex: none;
+            border-radius: 4px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #8fd3ff));
+            color: #fff;
+            font-size: 9px;
+            font-weight: 800;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+            flex: none;
+        }
+
+        .win-controls span {
+            width: 32px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .win-controls span.close {
+            font-size: 14px;
+        }
+
+        /* Shared viewer image */
+        .view-art {
+            position: absolute;
+            inset: -12%;
+            background-color: #17314c;
+            background-image: radial-gradient(circle at 68% 24%, rgba(255, 246, 214, .78) 0 3.2%, rgba(255, 246, 214, .28) 4.4%, transparent 8%),
+            radial-gradient(ellipse 74% 38% at 42% 104%, rgba(7, 16, 32, .82) 0 46%, transparent 47%),
+            radial-gradient(ellipse 66% 32% at 78% 96%, rgba(10, 25, 44, .72) 0 44%, transparent 45%),
+            linear-gradient(118deg, #10243c 0%, #1e4f6e 34%, #3f7fa3 54%, #9cc9cc 75%, #d3e6dc 100%);
+        }
+
+        .view-art::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            mix-blend-mode: screen;
+            background: radial-gradient(ellipse 60% 16% at 28% 34%, rgba(120, 255, 214, .28), transparent 62%),
+            radial-gradient(ellipse 52% 12% at 62% 42%, rgba(255, 170, 220, .14), transparent 64%);
+        }
+
+        /* Shared minimap (silhouette + viewport box) */
+        .minimap {
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            width: 180px;
+            height: 120px;
+            background: rgba(20, 20, 20, .45);
+            border: 1px solid rgba(255, 255, 255, .55);
+            border-radius: 4px;
+        }
+
+        .minimap .vp {
+            position: absolute;
+            background: rgba(255, 255, 255, .25);
+            border: 1px solid #fff;
+        }
+
+        .loading-strip {
+            height: 3px;
+            flex: none;
+            background: transparent;
+        }
+
+        /* Shared source chip */
+        .src-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 1px 6px;
+            border-radius: 8px;
+            background: rgba(128, 128, 128, .16);
+            color: var(--text-2);
+            font-size: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-toolbar {
+            height: 42px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 0 8px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--window);
+        }
+
+        .cur-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-toggle.selected {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .cur-tool-sep {
+            width: 1px;
+            height: 21px;
+            background: var(--border);
+            margin: 0 4px;
+            flex: none;
+        }
+
+        .cur-icon-btn {
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            flex: none;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel-2);
+            color: var(--text-2);
+        }
+
+        .cur-btn-text {
+            height: 28px;
+            padding: 0 10px;
+            display: inline-flex;
+            align-items: center;
+            flex: none;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .cur-slider {
+            width: 160px;
+            flex: none;
+            display: flex;
+            align-items: center;
+        }
+
+        .cur-slider .track {
+            flex: 1;
+            height: 4px;
+            border-radius: 99px;
+            background: var(--border);
+            position: relative;
+        }
+
+        .cur-slider .thumb {
+            position: absolute;
+            top: 50%;
+            left: 6%;
+            width: 12px;
+            height: 12px;
+            margin-top: -6px;
+            margin-left: -6px;
+            border-radius: 50%;
+            background: var(--text-2);
+            border: 1px solid var(--border);
+        }
+
+        .cur-canvas {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--bg);
+        }
+
+        .cur-statusbar {
+            height: 30px;
+            flex: none;
+            border-top: 1px solid rgba(128, 128, 128, .25);
+            background: var(--window);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cur-sb-bar {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: 10px;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            color: var(--text-2);
+        }
+
+        .cur-sb-left {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cur-sb-center {
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .cur-sb-right {
+            justify-self: end;
+            min-width: 0;
+            white-space: nowrap;
+        }
+
+        /* State insets shared column (right side of the board) */
+        .state-col {
+            position: absolute;
+            left: 1168px;
+            top: 105px;
+            width: 214px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 2;
+        }
+
+        .state-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            background: color-mix(in srgb, var(--panel) 78%, var(--window));
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .18);
+        }
+
+        .sc-head {
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 0 9px;
+            border-bottom: 1px solid var(--border-soft);
+            font-size: 9.5px;
+        }
+
+        .sc-head .k {
+            font-weight: 700;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--muted);
+            font-size: 8px;
+            white-space: nowrap;
+        }
+
+        .sc-head .n {
+            font-weight: 650;
+            color: var(--text-2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sc-canvas {
+            height: 214px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            padding: 10px;
+            background: var(--bg);
+            overflow: hidden;
+        }
+
+        .sc-foot {
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 0 9px;
+            border-top: 1px solid var(--border-soft);
+            font-size: 9.5px;
+            color: var(--muted);
+        }
+
+        .sc-file {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cur-empty-title {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+            line-height: 1.3;
+            padding: 0 6px;
+        }
+
+        /* ============================================================
+           PROPOSED
+           ============================================================ */
+        .prop-commandbar {
+            height: 44px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 8px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--window);
+            overflow: hidden;
+        }
+
+        .spacer {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .tool-sep {
+            width: 1px;
+            height: 22px;
+            background: var(--border);
+            flex: none;
+        }
+
+        .seg {
+            display: inline-flex;
+            flex: none;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--panel-2);
+        }
+
+        .seg-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 26px;
+            padding: 0 9px;
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            font-size: 11.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .seg-btn + .seg-btn {
+            border-left: 1px solid var(--border);
+        }
+
+        .seg-btn.on {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .nav-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            flex: none;
+        }
+
+        .icon-btn {
+            width: 28px;
+            height: 28px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-2);
+        }
+
+        .pos-chip {
+            height: 26px;
+            padding: 0 9px;
+            display: inline-flex;
+            align-items: center;
+            flex: none;
+            border: 1px solid var(--border-soft);
+            border-radius: 999px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 10.5px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .zoom-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            height: 28px;
+            padding: 0 4px;
+            flex: none;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--panel-2);
+        }
+
+        .zoom-group .icon-btn {
+            width: 24px;
+            height: 24px;
+            border: 0;
+        }
+
+        .zoom-slider {
+            width: 112px;
+            min-width: 64px;
+            flex: 0 1 112px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+        }
+
+        .zoom-slider .track {
+            flex: 1;
+            height: 4px;
+            border-radius: 99px;
+            background: var(--border);
+            position: relative;
+        }
+
+        .zoom-slider .fill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 6%;
+            border-radius: 99px;
+            background: var(--accent);
+        }
+
+        .zoom-slider .thumb {
+            position: absolute;
+            top: 50%;
+            left: 6%;
+            width: 12px;
+            height: 12px;
+            margin-top: -6px;
+            margin-left: -6px;
+            border-radius: 50%;
+            background: var(--text);
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+        }
+
+        .zoom-readout {
+            min-width: 34px;
+            text-align: right;
+            font-size: 10.5px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .film-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 27px;
+            padding: 0 8px;
+            flex: none;
+            white-space: nowrap;
+            border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+            border-radius: 7px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .prop-canvas {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            background: var(--bg);
+        }
+
+        .hint-pill {
+            position: absolute;
+            left: 12px;
+            bottom: 10px;
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(8, 12, 18, .58);
+            border: 1px solid rgba(255, 255, 255, .14);
+            color: rgba(255, 255, 255, .74);
+            font-size: 10px;
+            white-space: nowrap;
+            backdrop-filter: blur(6px);
+        }
+
+        .hint-pill b {
+            color: rgba(255, 255, 255, .9);
+            font-weight: 600;
+        }
+
+        .prop-filmstrip {
+            height: 82px;
+            flex: none;
+            display: flex;
+            padding: 7px 12px 6px;
+            position: relative;
+            overflow: hidden;
+            border-top: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+        }
+
+        .film-scroll {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .film-item {
+            width: 78px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .film-thumb {
+            position: relative;
+            width: 78px;
+            height: 50px;
+            flex: none;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            background: #223;
+        }
+
+        .film-item.active .film-thumb {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px var(--accent-soft);
+        }
+
+        .tile-art {
+            position: absolute;
+            inset: 0;
+        }
+
+        .film-item.downloaded .tile-art {
+            filter: none;
+        }
+
+        .film-item.downloading .tile-art {
+            filter: saturate(.72) brightness(.8);
+        }
+
+        .film-item.pending .tile-art, .film-item.error .tile-art {
+            filter: saturate(.35) brightness(.56);
+        }
+
+        .film-prog {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 4px;
+            background: rgba(8, 12, 18, .55);
+        }
+
+        .film-prog i {
+            display: block;
+            height: 100%;
+            width: 62%;
+            background: var(--accent);
+        }
+
+        .film-cap {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            min-width: 0;
+            font-size: 8px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .film-cap span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .film-cap i {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--success);
+            flex: none;
+        }
+
+        .film-item.active .film-cap {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .film-item.downloading .film-cap {
+            color: var(--accent);
+        }
+
+        .film-item.downloading .film-cap i {
+            background: var(--accent);
+        }
+
+        .film-item.pending .film-cap {
+            color: var(--warning);
+        }
+
+        .film-item.pending .film-cap i {
+            background: var(--warning);
+        }
+
+        .film-item.error .film-cap {
+            color: var(--danger);
+        }
+
+        .film-item.error .film-cap i {
+            background: var(--danger);
+        }
+
+        .film-fade {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            right: 0;
+            width: 34px;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--panel) 55%, var(--window)));
+        }
+
+        .prop-statusbar {
+            height: 30px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid var(--border);
+            background: var(--panel-2);
+        }
+
+        .prop-sb-bar {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 12px;
+            font-size: 10px;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .prop-sb-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .prop-sb-left b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .prop-sb-left span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .prop-sb-hints {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            font-size: 9.5px;
+            color: var(--muted);
+            opacity: .92;
+        }
+
+        .prop-sb-hints kbd {
+            font-family: var(--mono);
+            font-size: 8.5px;
+            color: var(--text-2);
+            background: color-mix(in srgb, var(--text) 7%, transparent);
+            border: 1px solid var(--border-soft);
+            border-radius: 3px;
+            padding: 0 3px;
+        }
+
+        /* Recovery cards in state insets */
+        .recovery {
+            width: 100%;
+            padding: 11px 10px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+            text-align: center;
+        }
+
+        .rec-ico {
+            width: 26px;
+            height: 26px;
+            margin: 0 auto;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .rec-ico.danger {
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .recovery b {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .recovery p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 9.5px;
+            line-height: 1.45;
+            text-align: left;
+        }
+
+        .rec-btn {
+            height: 23px;
+            padding: 0 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 9.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .rec-btn.primary {
+            border-color: var(--accent);
+            background: var(--accent);
+            color: #fff;
+        }
+
+        /* Shared illustrative thumbnails (same gradients as the post) */
+        .art {
+            background-color: #223;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .art::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            background: radial-gradient(circle at 72% 26%, rgba(255, 255, 255, .52) 0 8%, transparent 9%),
+            radial-gradient(ellipse at 36% 82%, rgba(255, 255, 255, .16) 0 26%, transparent 27%),
+            linear-gradient(200deg, transparent 42%, rgba(8, 10, 20, .28));
+        }
+
+        .art.a1 {
+            background: linear-gradient(140deg, #17314c 0%, #3f7fa3 46%, #b9d9d3 100%);
+        }
+
+        .art.a2 {
+            background: linear-gradient(135deg, #3d315d 0%, #9f5577 48%, #e6a06f 100%);
+        }
+
+        .art.a3 {
+            background: linear-gradient(140deg, #1e3a3a 0%, #3e8e7e 48%, #d8d6a0 100%);
+        }
+
+        .art.a4 {
+            background: linear-gradient(135deg, #2d314d 0%, #5d6c9a 48%, #d7d7e8 100%);
+        }
+
+        .art.a5 {
+            background: linear-gradient(140deg, #3d1f2b 0%, #9b3f52 50%, #e7a97a 100%);
+        }
+
+        .art.a6 {
+            background: linear-gradient(135deg, #173f53 0%, #2b8799 52%, #a8dccf 100%);
+        }
+
+        .art.a7 {
+            background: linear-gradient(140deg, #1f2a48 0%, #5c4f91 50%, #e2a8b8 100%);
+        }
+
+        .art.a8 {
+            background: linear-gradient(135deg, #12313b 0%, #3a7d82 46%, #c9ddb2 100%);
+        }
+
+        .art.a9 {
+            background: linear-gradient(140deg, #402b2b 0%, #965d4b 48%, #e5c58f 100%);
+        }
+
+        .art.a10 {
+            background: linear-gradient(135deg, #1b3340 0%, #467b8f 48%, #c7dfd6 100%);
+        }
+
+        /* Optional numbered callouts, shown when Notes are open */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 126px;
+            left: 262px;
+        }
+
+        .c2 {
+            top: 126px;
+            left: 790px;
+        }
+
+        .c3 {
+            top: 646px;
+            left: 430px;
+        }
+
+        .c4 {
+            top: 586px;
+            left: 274px;
+        }
+
+        .c5 {
+            top: 486px;
+            left: 1120px;
+        }
+
+        .c6 {
+            top: 712px;
+            left: 1036px;
+        }
+
+        .c7 {
+            top: 126px;
+            left: 1090px;
+        }
+
+        .c8 {
+            top: 112px;
+            left: 1354px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<!-- Inline icon sprite: 24px stroke icons, self-contained -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6" height="6" rx="1"/>
+        <rect x="14" y="4" width="6" height="6" rx="1"/>
+        <rect x="4" y="14" width="6" height="6" rx="1"/>
+        <rect x="14" y="14" width="6" height="6" rx="1"/>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/>
+        <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24">
+        <path d="M19 12H5m0 0 6-6m-6 6 6 6"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12h14m0 0-6-6m6 6-6 6"/>
+    </symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4M8 11h6"/>
+    </symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4M8 11h6m-3-3v6"/>
+    </symbol>
+    <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>
+    </symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24">
+        <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-hard-drive" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path d="M7 15h.01M11 15h.01M3 12h18"/>
+    </symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24">
+        <path d="M3 3l18 18M18.5 17.5H6.8A4.3 4.3 0 0 1 6 9a5.6 5.6 0 0 1 1.4-2.8M9.6 5.3A6 6 0 0 1 18 10a4 4 0 0 1 2.4 1.8"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Viewer mode</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Mockup view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Viewer mode</strong> — v7.6 reconstruction vs. proposed single-image viewer in the Post window.
+        </div>
+        <div class="right">Open format: single HTML + CSS + SVG · 900 × 650 window on the 1400 × 860 board</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current v7.6 Viewer mode reconstruction (labeled View)">
+            <div class="desk-board">
+                <div class="board-note"><strong>Current</strong><span class="pill">v7.6 reconstruction</span><span>v7.6 labels: View mode · 900 × 650</span>
+                </div>
+                <div class="board-note right"><span>Aurora — Morning Light · 24 images · image 1</span></div>
+
+                <div class="os-window">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span class="win-app">V</span><span>aurora_001.jpg  •  3840 × 2560  •  42%</span>
+                        </div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <!-- Window toolbar: mode switch + navigation + viewer zoom controls -->
+                    <div class="cur-toolbar">
+                        <span class="cur-toggle"><svg class="ico sm"><use href="#i-grid"/></svg>Overview</span>
+                        <span class="cur-toggle selected"><svg class="ico sm"><use href="#i-eye"/></svg>View</span>
+                        <span class="cur-tool-sep"></span>
+                        <span class="cur-icon-btn"><svg class="ico sm"><use href="#i-arrow-left"/></svg></span>
+                        <span class="cur-icon-btn"><svg class="ico sm"><use href="#i-arrow-right"/></svg></span>
+                        <span class="cur-tool-sep"></span>
+                        <span class="cur-btn-text">Fit</span>
+                        <span class="cur-icon-btn"><svg class="ico sm"><use href="#i-zoom-out"/></svg></span>
+                        <span class="cur-slider" aria-hidden="true"><span class="track"><span
+                                class="thumb"></span></span></span>
+                        <span class="cur-icon-btn"><svg class="ico sm"><use href="#i-zoom-in"/></svg></span>
+                        <span class="cur-btn-text">100%</span>
+                    </div>
+
+                    <!-- Zoomed image (42%), drag to pan; minimap appears only while zoomed -->
+                    <div class="cur-canvas">
+                        <div class="view-art" aria-hidden="true"></div>
+                        <div class="minimap" aria-hidden="true"><span class="vp"
+                                                                      style="left:34px;top:22px;width:100px;height:60px"></span>
+                        </div>
+                    </div>
+
+                    <!-- Status bar: file facts · position · source chip · 3 px loading strip -->
+                    <div class="cur-statusbar">
+                        <div class="cur-sb-bar">
+                            <span class="cur-sb-left">aurora_001.jpg  •  3840 × 2560  •  JPEG  •  2.4 MB</span>
+                            <span class="cur-sb-center">1 of 24</span>
+                            <span class="cur-sb-right"><span class="src-chip"><svg class="ico xs"><use
+                                    href="#i-hard-drive"/></svg>Downloaded · local</span></span>
+                        </div>
+                        <div class="loading-strip"></div>
+                    </div>
+                </div>
+
+                <!-- Extra states shown in-frame (not interchangeable with the main image) -->
+                <div class="state-col">
+                    <aside class="state-card">
+                        <div class="sc-head"><span class="k">State inset</span><span class="n">Not downloaded yet</span>
+                        </div>
+                        <div class="sc-canvas"><span class="cur-empty-title">Not downloaded yet</span></div>
+                        <div class="sc-foot"><span class="src-chip"><svg class="ico xs"><use href="#i-cloud-off"/></svg>Not downloaded</span><span
+                                class="sc-file">aurora_003.jpg</span></div>
+                    </aside>
+                    <aside class="state-card">
+                        <div class="sc-head"><span class="k">State inset</span><span class="n">Missing or moved</span>
+                        </div>
+                        <div class="sc-canvas"><span class="cur-empty-title">Downloaded file is missing or moved</span>
+                        </div>
+                        <div class="sc-foot"><span class="src-chip"><svg class="ico xs"><use href="#i-alert"/></svg>Missing or moved</span><span
+                                class="sc-file">aurora_007.jpg</span></div>
+                    </aside>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Viewer mode">
+            <div class="desk-board">
+                <div class="board-note"><strong>Proposed</strong><span class="pill">command bar + filmstrip</span><span>Same Post window · Viewer mode · 900 × 650</span>
+                </div>
+                <div class="board-note right"><span>Aurora — Morning Light · 24 images · image 1</span></div>
+
+                <div class="os-window">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span class="win-app">V</span><span>Aurora — Morning Light</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <!-- One command bar: mode | navigation | zoom | utilities -->
+                    <div class="prop-commandbar">
+                        <div class="seg" role="group" aria-label="Workspace mode">
+                            <button type="button" class="seg-btn">
+                                <svg class="ico sm">
+                                    <use href="#i-grid"/>
+                                </svg>
+                                Photos
+                            </button>
+                            <button type="button" class="seg-btn on">
+                                <svg class="ico sm">
+                                    <use href="#i-eye"/>
+                                </svg>
+                                Viewer
+                            </button>
+                        </div>
+                        <span class="tool-sep"></span>
+                        <div class="nav-group">
+                            <button type="button" class="icon-btn" aria-label="Previous image">
+                                <svg class="ico sm">
+                                    <use href="#i-arrow-left"/>
+                                </svg>
+                            </button>
+                            <span class="pos-chip" title="Position in post">1 of 24</span>
+                            <button type="button" class="icon-btn" aria-label="Next image">
+                                <svg class="ico sm">
+                                    <use href="#i-arrow-right"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <span class="spacer"></span>
+                        <div class="zoom-group">
+                            <button type="button" class="icon-btn" aria-label="Zoom out">
+                                <svg class="ico sm">
+                                    <use href="#i-zoom-out"/>
+                                </svg>
+                            </button>
+                            <span class="zoom-slider" aria-hidden="true"><span class="track"><span
+                                    class="fill"></span><span class="thumb"></span></span></span>
+                            <span class="zoom-readout">42%</span>
+                            <button type="button" class="icon-btn" aria-label="Zoom in">
+                                <svg class="ico sm">
+                                    <use href="#i-zoom-in"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="seg" role="group" aria-label="Zoom presets">
+                            <button type="button" class="seg-btn">Fit</button>
+                            <button type="button" class="seg-btn">100%</button>
+                        </div>
+                        <span class="tool-sep"></span>
+                        <button type="button" class="film-toggle">
+                            <svg class="ico sm">
+                                <use href="#i-film"/>
+                            </svg>
+                            Filmstrip
+                        </button>
+                        <button type="button" class="icon-btn" aria-label="Image info">
+                            <svg class="ico sm">
+                                <use href="#i-info"/>
+                            </svg>
+                        </button>
+                        <button type="button" class="icon-btn" aria-label="Fullscreen">
+                            <svg class="ico sm">
+                                <use href="#i-fullscreen"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Canvas: wheel zooms at pointer, drag pans, double-click toggles Fit/100% -->
+                    <div class="prop-canvas">
+                        <div class="view-art" aria-hidden="true"></div>
+                        <span class="hint-pill"><b>Scroll</b> zoom · <b>Drag</b> pan · <b>← →</b> browse</span>
+                        <div class="minimap" aria-hidden="true"><span class="vp"
+                                                                      style="left:34px;top:30px;width:100px;height:52px"></span>
+                        </div>
+                    </div>
+
+                    <!-- Filmstrip: neighbours and their download states always visible -->
+                    <div class="prop-filmstrip" aria-label="Image filmstrip">
+                        <div class="film-scroll">
+                            <div class="film-item downloaded active">
+                                <div class="film-thumb"><span class="tile-art art a1"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_001.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a2"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_002.jpg</span></div>
+                            </div>
+                            <div class="film-item downloading">
+                                <div class="film-thumb"><span class="tile-art art a3"></span><span
+                                        class="film-prog"><i></i></span></div>
+                                <div class="film-cap"><i></i><span>aurora_003.jpg</span></div>
+                            </div>
+                            <div class="film-item error">
+                                <div class="film-thumb"><span class="tile-art art a4"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_004.jpg</span></div>
+                            </div>
+                            <div class="film-item pending">
+                                <div class="film-thumb"><span class="tile-art art a5"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_005.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a6"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_006.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a7"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_007.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a8"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_008.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a9"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_009.jpg</span></div>
+                            </div>
+                            <div class="film-item downloaded">
+                                <div class="film-thumb"><span class="tile-art art a10"></span></div>
+                                <div class="film-cap"><i></i><span>aurora_010.jpg</span></div>
+                            </div>
+                        </div>
+                        <span class="film-fade" aria-hidden="true"></span>
+                    </div>
+
+                    <!-- Status bar: file facts · keyboard hints · source chip · loading strip -->
+                    <div class="prop-statusbar">
+                        <div class="prop-sb-bar">
+                            <span class="prop-sb-left"><b>aurora_001.jpg</b><span>· JPEG · 3840 × 2560 · 2.4 MB</span></span>
+                            <span class="spacer"></span>
+                            <span class="prop-sb-hints"><kbd>←</kbd><kbd>→</kbd> browse · <kbd>0</kbd> fit · <kbd>F11</kbd> fullscreen</span>
+                            <span class="src-chip"><svg class="ico xs"><use href="#i-hard-drive"/></svg>Downloaded · local</span>
+                        </div>
+                        <div class="loading-strip"></div>
+                    </div>
+                </div>
+
+                <!-- Extra states shown in-frame -->
+                <div class="state-col">
+                    <aside class="state-card">
+                        <div class="sc-head"><span class="k">State inset</span><span class="n">Not downloaded yet</span>
+                        </div>
+                        <div class="sc-canvas">
+                            <div class="recovery">
+                                <span class="rec-ico"><svg class="ico sm"><use href="#i-cloud-off"/></svg></span>
+                                <b>Not downloaded yet</b>
+                                <p>No local or server copy yet. Follow progress in Photos or jump to the next available
+                                    image.</p>
+                                <span class="rec-btn primary"><svg class="ico xs"><use href="#i-arrow-right"/></svg>Next downloaded image</span>
+                                <span class="rec-btn"><svg class="ico xs"><use href="#i-grid"/></svg>Open Photos</span>
+                            </div>
+                        </div>
+                        <div class="sc-foot"><span class="src-chip"><svg class="ico xs"><use href="#i-cloud-off"/></svg>Not downloaded</span><span
+                                class="sc-file">aurora_003.jpg</span></div>
+                    </aside>
+                    <aside class="state-card">
+                        <div class="sc-head"><span class="k">State inset</span><span class="n">Missing or moved</span>
+                        </div>
+                        <div class="sc-canvas">
+                            <div class="recovery">
+                                <span class="rec-ico danger"><svg class="ico sm"><use href="#i-alert"/></svg></span>
+                                <b>Missing or moved</b>
+                                <p>Downloaded before, but no longer available on this computer. It may have been moved,
+                                    renamed or deleted.</p>
+                                <span class="rec-btn primary"><svg class="ico xs"><use href="#i-refresh"/></svg>Retry load</span>
+                                <span class="rec-btn"><svg class="ico xs"><use href="#i-grid"/></svg>Open Photos</span>
+                            </div>
+                        </div>
+                        <div class="sc-foot"><span class="src-chip"><svg class="ico xs"><use href="#i-alert"/></svg>Missing or moved</span><span
+                                class="sc-file">aurora_007.jpg</span></div>
+                    </aside>
+                </div>
+
+                <!-- Numbered callouts, visible with Notes open -->
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+                <span class="callout c6" aria-hidden="true">6</span>
+                <span class="callout c7" aria-hidden="true">7</span>
+                <span class="callout c8" aria-hidden="true">8</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Viewer mode · review</div>
+    <h3>A viewer that<br>hides its own state</h3>
+    <p class="lede">Viewer mode already streams the downloaded copy, deep-zooms, preloads neighbours, pans and minimises
+        chrome ambiguity poorly: zoom state lives in the OS title bar, the toolbar is a raw row of mixed controls, and
+        unavailable images are dead ends.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Solid rendering · chrome and recovery need ownership
+    </div>
+
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>One window per post, remembered geometry, Photos/Viewer switching, Esc closes.
+            </li>
+            <li><span class="b"></span>View always shows the downloaded local/server copy (never the web thumbnail),
+                with an explicit source chip.
+            </li>
+            <li><span class="b"></span>Fit cap at 100%, zoom up to 400%, deep-zoom redraw, drag panning, minimap when
+                zoomed, 120 ms fade toggle.
+            </li>
+            <li><span class="b"></span>Left/Right wrap, Home/End, <code>+</code>/<code>-</code>/<code>0</code>,
+                neighbour preloading and configurable decoded/disk caches.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction in v7.6</h4>
+        <ul class="note-list">
+            <li><span class="b"></span><b>Raw toolbar, no hierarchy.</b> Mode switch, prev/next, plain <code>Fit</code>/<code>100%</code>
+                text buttons and an unlabeled 160 px slider sit in one row with mismatched weights and no grouping.
+            </li>
+            <li><span class="b"></span><b>Zoom state is hidden in the title bar.</b> The only percentage lives in <code>file
+                • W × H • 42%</code>; the slider has no readout, Fit/100% show no active state, and nothing indicates
+                fit = 21% here.
+            </li>
+            <li><span class="b"></span><b>No navigation context.</b> Only <code>1 of 24</code> in the status bar; you
+                cannot see that image 3 is still downloading, 4 errored and 5 is pending until you land on a blank
+                canvas.
+            </li>
+            <li><span class="b"></span><b>Dead-end empty states.</b> “Not downloaded yet” / “Downloaded file is missing
+                or moved” is centered on a blank canvas with no action — no retry, no jump to next available, no way to
+                Photos.
+            </li>
+            <li><span class="b"></span><b>Wheel navigates instead of zooming.</b> Scrolling the image jumps to the
+                next/previous file even when zoomed, with no hint; panning and wheel semantics are invisible.
+            </li>
+            <li><span class="b"></span><b>Duplicated metadata.</b> The window title repeats filename, dimensions and
+                zoom while the status bar repeats filename, dimensions, format and size; position is split off in the
+                center.
+            </li>
+            <li><span class="b"></span><b>No immersive viewing.</b> No fullscreen / chrome-less mode; the toolbar and
+                status bar always consume vertical space.
+            </li>
+            <li><span class="b"></span><b>Loading is a 3 px strip only.</b> It appears after 300 ms at the very bottom
+                edge, far from the toolbar where the user's attention sits when navigating.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Proposed direction</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>One command bar with three named clusters:</b> Photos/Viewer segmented switch
+                + prev / <code>1 of 24</code> / next on the left, zoom in the middle-right, Filmstrip / Info /
+                Fullscreen utilities at the far right. Mode switching matches the shipped Post window command bar.
+            </li>
+            <li><span class="n">2</span><b>Explicit zoom group:</b> <code>−</code> slider <code>+</code> in one bordered
+                control with a live <code>42%</code> readout; <code>Fit</code> / <code>100%</code> become a segmented
+                preset pair with active state. Slider shrinks first on narrow windows; tooltips keep
+                <code>+</code>/<code>−</code>/<code>0</code>.
+            </li>
+            <li><span class="n">3</span><b>Filmstrip of neighbours:</b> full-colour downloaded thumbs, desaturated
+                downloading/pending/error thumbs, a 62% progress bar and caption status dots — identical semantics to
+                the Photos mode tiles. Active image has the accent ring; click jumps. Toggle lives in the command bar
+                and persists under Viewing → Single-image viewer; default on.
+            </li>
+            <li><span class="n">4</span><b>Canvas gestures you can discover:</b> wheel zooms around the pointer,
+                Shift+wheel / horizontal trackpad scroll browses, drag pans, double-click toggles Fit ↔ 100%. A subtle
+                hint pill shows <code>Scroll zoom · Drag pan · ← → browse</code>; keyboard Left/Right, Home/End and
+                0/+/- remain unchanged. A new persisted <b>Mouse wheel</b> preference under Viewing → Single-image
+                viewer keeps the proposal's <i>Zoom at pointer</i> default and offers <i>Browse previous / next</i> to
+                restore the old wheel navigation (the hint pill follows the setting).
+            </li>
+            <li><span class="n">5</span><b>Minimap stays</b> bottom-right whenever zoomed past the viewport, now resting
+                above the filmstrip; drag to pan, no thumbnail clutter.
+            </li>
+            <li><span class="n">6</span><b>De-duplicated information:</b> window title stays the post title, position
+                moves to the navigation chip, and the status bar keeps file facts (<code>aurora_001.jpg · JPEG · 3840 ×
+                    2560 · 2.4 MB</code>), keyboard hints and the source chip. Loading strip stays reserved at 3 px with
+                the 300 ms debounce.
+            </li>
+            <li><span class="n">7</span><b>Info popover + fullscreen:</b> ⓘ opens a compact sheet with file, post,
+                position, dimensions, format, size, download status and the local/server explanation; F11 enters
+                fullscreen with chrome hidden until the pointer touches an edge (Esc exits fullscreen first, then
+                closes).
+            </li>
+            <li><span class="n">8</span><b>Recovery cards instead of blank canvases:</b> preserve the exact “Not
+                downloaded yet” vs “Missing or moved” (local/server) distinction, then offer <b>Next downloaded
+                    image</b> / <b>Retry load</b> and <b>Open Photos</b>. When no downloaded image exists, skip is
+                hidden and Photos remains.
+            </li>
+            <li><span class="b"></span><b>Kept reachable:</b> deep zoom, preloads and cache settings, fade toggle, fit
+                100% cap, 400% max, minimap drag, wheel/keys, wrap navigation, Photos switch, window geometry
+                persistence, Esc.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts 1–8 map to the proposed frame. Both main frames show the same image (<code>aurora_001.jpg</code>,
+            3840 × 2560, JPEG, 2.4 MB) at 42% zoom in the 900 × 650 window; the two state insets on the right show the
+            unavailable-image states that cannot share the main frame.</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Code anchors</h4>
+        <div class="anchor-list">
+            <div><code>.../components/fragments/PostWorkspaceFragment.kt</code><span>Post window title, toolbar, status bar, empty labels, wheel/Keys, fade, loading strip, mode switch.</span>
+            </div>
+            <div><code>.../components/fragments/ImageCanvasPane.kt</code><span>Image view, ScrollPane, empty label, drag/minimap, pointer-anchored zoom target, double-click.</span>
+            </div>
+            <div><code>.../components/fragments/ViewZoomController.kt</code><span>Fit/zoom state, readout, Fit/100% presets, min/max clamping.</span>
+            </div>
+            <div><code>.../components/fragments/DeepZoomController.kt</code><span>High-resolution swap while zoomed; unchanged behaviour.</span>
+            </div>
+            <div><code>.../components/fragments/ImageLoadPipeline.kt</code><span>Encoded info, source sizes, loading/preload/cache; filmstrip state reads existing data.</span>
+            </div>
+            <div><code>.../components/fragments/ImageSource.kt</code> · <code>ImageCacheManager.kt</code><span><code>downloaded</code> flag and cached thumbnails for the filmstrip and recovery actions.</span>
+            </div>
+            <div><code>.../model/settings/ImageViewerSettingsModel.kt</code> · <code>WidgetSettings.kt</code> · <code>ViewingSettingsFragment.kt</code><span>Add <code>filmstripVisible</code> (default true) and <code>wheelBehavior</code> (ZOOM default / NAVIGATE); existing cache/preload/fade settings stay.</span>
+            </div>
+            <div><code>.../components/fragments/WindowGeometryController.kt</code> · <code>fx/Component.kt</code><span>Geometry persistence, Esc close (and Esc-exits-fullscreen precedence).</span>
+            </div>
+            <div><code>.../components/IconGraphic.kt</code> · <code>utils/Typography.kt</code> ·
+                <code>typography.css</code><span>Semantic typography and font-icon colour helper for new controls.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+
+        /* The design board is 1400x860. Scale it down uniformly on narrower
+           viewports so the whole viewer window stays visible in one glance. */
+        const DESIGN_WIDTH = 1400;
+        const DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => {
+                tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next));
+            });
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => setView(tab.dataset.viewFor, true));
+        });
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            setTheme(html.dataset.theme === 'light' ? 'dark' : 'light');
+        });
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

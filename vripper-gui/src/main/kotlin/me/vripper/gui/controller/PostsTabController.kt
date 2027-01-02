@@ -1,5 +1,6 @@
 package me.vripper.gui.controller
 
+import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
 import javafx.collections.FXCollections
@@ -7,23 +8,19 @@ import javafx.scene.control.ButtonType
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
 import javafx.scene.control.SeparatorMenuItem
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import me.vripper.entities.Status
+import me.vripper.endpoint.EndpointResult
+import me.vripper.endpoint.getOrNull
 import me.vripper.gui.components.PostsPlaceholderState
 import me.vripper.gui.components.Shared
+import me.vripper.gui.components.fragments.BulkRenameReviewFragment
 import me.vripper.gui.components.fragments.PostWorkspaceFragment
-import me.vripper.gui.components.fragments.RenameFragment
-import me.vripper.entities.Status
+import me.vripper.gui.components.views.PostInfoView
 import me.vripper.gui.event.GuiEventBus
+import me.vripper.gui.fx.*
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.utils.UpdateBatcher
-import me.vripper.gui.utils.matchesStatus
-import me.vripper.gui.utils.openFileDirectory
-import me.vripper.gui.utils.openLink
+import me.vripper.gui.utils.*
 import me.vripper.model.Post
 import me.vripper.model.QueueRanks
 import me.vripper.services.download.MovePosition
@@ -31,15 +28,111 @@ import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import me.vripper.gui.fx.*
 
-enum class PostQuickFilter(val label: String) {
+enum class PostStatusFilter(val label: String) {
     ALL("All"),
     ACTIVE("Active"),
     DONE("Done"),
-    AUTOMATION("Automation"),
     PAUSED("Paused"),
     ERROR("Error"),
+}
+
+data class PostsSummary(
+    val totalPosts: Int = 0,
+    val downloading: Int = 0,
+    val queued: Int = 0,
+    val completed: Int = 0,
+    val paused: Int = 0,
+    val errors: Int = 0,
+    val doneImages: Int = 0,
+    val totalImages: Int = 0,
+) {
+    val activePosts: Int
+        get() = downloading + queued
+
+    val progress: Double
+        get() = if (totalImages <= 0) 0.0 else (doneImages.toDouble() / totalImages).coerceIn(0.0, 1.0)
+
+    val remainingImages: Int
+        get() = (totalImages - doneImages).coerceAtLeast(0)
+}
+
+internal fun postMatchesQuery(item: PostModel, query: String): Boolean =
+    query.isBlank() ||
+            item.title.contains(query, ignoreCase = true) ||
+            item.vgPostId.toString().contains(query) ||
+            item.vgThreadId.toString().contains(query) ||
+            item.hosts.contains(query, ignoreCase = true) ||
+            item.status.contains(query, ignoreCase = true) ||
+            item.actionState.contains(query, ignoreCase = true) ||
+            item.path.contains(query, ignoreCase = true)
+
+internal fun postMatchesQuickFilter(item: PostModel, filter: PostStatusFilter): Boolean =
+    when (filter) {
+        PostStatusFilter.ALL -> true
+        PostStatusFilter.ACTIVE -> item.status.matchesStatus(Status.PENDING) ||
+                item.status.matchesStatus(Status.DOWNLOADING)
+
+        PostStatusFilter.DONE -> item.status.matchesStatus(Status.FINISHED)
+        PostStatusFilter.ERROR -> item.status.matchesStatus(Status.ERROR)
+        PostStatusFilter.PAUSED -> item.status.matchesStatus(Status.STOPPED)
+    }
+
+internal fun countPostsByFilter(
+    posts: Iterable<PostModel>,
+    query: String = "",
+): Map<PostStatusFilter, Int> {
+    val normalized = query.trim()
+    val counts = PostStatusFilter.entries.associateWithTo(LinkedHashMap()) { 0 }.toMutableMap()
+    posts.forEach { post ->
+        if (!postMatchesQuery(post, normalized)) return@forEach
+        counts[PostStatusFilter.ALL] = counts.getValue(PostStatusFilter.ALL) + 1
+        val filter = quickFilterForStatus(parseStatus(post.status)) ?: return@forEach
+        counts[filter] = counts.getValue(filter) + 1
+    }
+    return counts
+}
+
+private fun quickFilterForStatus(status: Status?): PostStatusFilter? = when (status) {
+    Status.PENDING, Status.DOWNLOADING -> PostStatusFilter.ACTIVE
+    Status.FINISHED -> PostStatusFilter.DONE
+    Status.STOPPED -> PostStatusFilter.PAUSED
+    Status.ERROR -> PostStatusFilter.ERROR
+    null -> null
+}
+
+internal fun summarizePosts(posts: Iterable<PostModel>): PostsSummary {
+    var totalPosts = 0
+    var downloading = 0
+    var queued = 0
+    var completed = 0
+    var paused = 0
+    var errors = 0
+    var doneImages = 0
+    var totalImages = 0
+    posts.forEach { post ->
+        totalPosts++
+        doneImages += post.done
+        totalImages += post.total
+        when (parseStatus(post.status)) {
+            Status.PENDING -> queued++
+            Status.DOWNLOADING -> downloading++
+            Status.FINISHED -> completed++
+            Status.STOPPED -> paused++
+            Status.ERROR -> errors++
+            null -> {}
+        }
+    }
+    return PostsSummary(
+        totalPosts = totalPosts,
+        downloading = downloading,
+        queued = queued,
+        completed = completed,
+        paused = paused,
+        errors = errors,
+        doneImages = doneImages,
+        totalImages = totalImages,
+    )
 }
 
 /**
@@ -60,8 +153,15 @@ class PostsTabController : Controller() {
     val placeholderStateProperty = SimpleObjectProperty(PostsPlaceholderState.LOADING)
     var placeholderState: PostsPlaceholderState by placeholderStateProperty
     val emptyMessage = SimpleStringProperty("No posts yet")
-    val quickFilterProperty = SimpleObjectProperty(PostQuickFilter.ALL)
-    var quickFilter: PostQuickFilter by quickFilterProperty
+    val quickFilterProperty = SimpleObjectProperty(PostStatusFilter.ALL)
+    var quickFilter: PostStatusFilter by quickFilterProperty
+    val summaryProperty = SimpleObjectProperty(PostsSummary())
+    var summary: PostsSummary by summaryProperty
+    val filterCountsProperty = SimpleObjectProperty<Map<PostStatusFilter, Int>>(
+        PostStatusFilter.entries.associateWith { 0 }
+    )
+    val filterCounts: Map<PostStatusFilter, Int> get() = filterCountsProperty.get()
+    val canPauseSelectionProperty = SimpleBooleanProperty(false)
 
     private var sortRequest: (() -> Unit)? = null
     private val postsById = HashMap<Long, PostModel>()
@@ -69,6 +169,29 @@ class PostsTabController : Controller() {
     private val previewCache = ConcurrentHashMap<Long, List<String>>()
     private val previewRequests = ConcurrentHashMap<Long, Deferred<List<String>>>()
     private val previewGeneration = AtomicLong()
+
+    private var filterQuery: String? = null
+    private val matchedPostIds = HashSet<Long>()
+    private val matchedFilterCounts = PostStatusFilter.entries.associateWithTo(LinkedHashMap()) { 0 }
+    private val selectedPostIdsCache = LinkedHashSet<Long>()
+    private var selectedActiveCount = 0
+
+    private var summaryTotalPosts = 0
+    private var summaryDownloading = 0
+    private var summaryQueued = 0
+    private var summaryCompleted = 0
+    private var summaryPaused = 0
+    private var summaryErrors = 0
+    private var summaryDoneImages = 0
+    private var summaryTotalImages = 0
+
+    private data class PostAggregate(
+        val status: Status?,
+        val done: Int,
+        val total: Int,
+        val matched: Boolean,
+        val filterMatched: Boolean,
+    )
 
     init {
         Shared.postsSearchInput.addListener { _, _, _ -> applyFilters() }
@@ -79,37 +202,18 @@ class PostsTabController : Controller() {
 
     private fun applyFilters() {
         val query = Shared.postsSearchInput.get().orEmpty().trim()
-        val filter = quickFilterProperty.get() ?: PostQuickFilter.ALL
+        val filter = quickFilterProperty.get() ?: PostStatusFilter.ALL
         emptyMessage.set(
-            if (query.isBlank() && filter == PostQuickFilter.ALL) "No posts yet" else "No matching posts"
+            if (query.isBlank() && filter == PostStatusFilter.ALL) "No posts yet" else "No matching posts"
         )
         items.predicate = { item ->
-            matchesQuery(item, query) && matchesQuickFilter(item, filter)
+            postMatchesQuery(item, query) && postMatchesQuickFilter(item, filter)
+        }
+        if (query != filterQuery) {
+            filterQuery = query
+            rebuildQueryCounts(query)
         }
     }
-
-    private fun matchesQuery(item: PostModel, query: String): Boolean =
-        query.isBlank() ||
-                item.title.contains(query, ignoreCase = true) ||
-                item.vgPostId.toString().contains(query) ||
-                item.vgThreadId.toString().contains(query) ||
-                item.hosts.contains(query, ignoreCase = true) ||
-                item.status.contains(query, ignoreCase = true) ||
-                item.actionState.contains(query, ignoreCase = true) ||
-                item.path.contains(query, ignoreCase = true)
-
-    private fun matchesQuickFilter(item: PostModel, filter: PostQuickFilter): Boolean =
-        when (filter) {
-            PostQuickFilter.ALL -> true
-            PostQuickFilter.ACTIVE -> item.status.matchesStatus(Status.PENDING) ||
-                    item.status.matchesStatus(Status.DOWNLOADING)
-            PostQuickFilter.DONE -> item.status.matchesStatus(Status.FINISHED)
-            PostQuickFilter.AUTOMATION -> item.actionState.uppercase() in setOf(
-                "AWAITING_REVIEW", "READY", "RUNNING", "FAILED"
-            )
-            PostQuickFilter.ERROR -> item.status.matchesStatus(Status.ERROR)
-            PostQuickFilter.PAUSED -> item.status.matchesStatus(Status.STOPPED)
-        }
 
     /**
      * Lets the table provide the actual sort operation (its comparator is owned
@@ -141,59 +245,82 @@ class PostsTabController : Controller() {
         // Views can briefly publish models that were removed from the list while
         // JavaFX adjusts its selection model. Only track rows still owned by this controller.
         val resolved = resolveSelection(posts, active, postsById)
-        if (selectedPosts != resolved.posts) {
+        val selectionChanged = selectedPosts != resolved.posts
+        if (selectionChanged) {
             selectedPosts.setAll(resolved.posts)
         }
         if (activePost?.id != resolved.active?.id) {
             activePost = resolved.active
         }
-    }
-
-    fun updateActivePost(post: PostModel?) {
-        if (activePost?.id != post?.id) {
-            activePost = post
+        if (selectionChanged) {
+            updateSelectionMetrics(resolved.posts)
         }
     }
 
-    fun selectedPostIds(): Set<Long> = selectedPosts.mapTo(LinkedHashSet()) { it.id }
+    fun selectedPostIds(): Set<Long> = LinkedHashSet(selectedPostIdsCache)
 
     fun pruneSelection() {
-        val validIds = items.items.mapTo(HashSet()) { it.id }
-        val resolvedActive = pruneDeletedSelection(selectedPosts, activePost, validIds)
+        val resolvedActive = pruneDeletedSelection(selectedPosts, activePost, postsById.keys)
         if (activePost?.id != resolvedActive?.id) {
             activePost = resolvedActive
         }
+        updateSelectionMetrics(selectedPosts)
     }
 
     fun removePostsByIds(postIds: Collection<Long>) {
+        removePostsByIdsInternal(postIds)
+        publishAggregates()
+    }
+
+    private fun removePostsByIdsInternal(postIds: Collection<Long>) {
         val deletedIds = postIds.toSet()
         if (deletedIds.isEmpty()) return
         // Drop ownership before mutating the observable list so selection listeners
         // triggered by the removal cannot promote a deleted row.
-        deletedIds.forEach {
-            postsById.remove(it)
-            previewCache.remove(it)
-            previewRequests.remove(it)
+        deletedIds.forEach { id ->
+            postsById.remove(id)?.let(::removePostAggregate)
+            previewCache.remove(id)
+            previewRequests.remove(id)
         }
         items.items.removeIf { it.id in deletedIds }
         requestSort()
         pruneSelection()
     }
 
-    fun startSelected() {
-        val ids = selectedPostIds()
+    fun startPosts(posts: Collection<PostModel>) {
+        val ids = posts.mapTo(LinkedHashSet()) { it.id }
         if (ids.isEmpty()) return
         coroutineScope.launch {
             postController.start(ids.toList())
         }
     }
 
-    fun stopSelected() {
-        val ids = selectedPostIds()
+    fun stopPosts(posts: Collection<PostModel>) {
+        val ids = posts.mapTo(LinkedHashSet()) { it.id }
         if (ids.isEmpty()) return
         coroutineScope.launch {
             postController.stop(ids.toList())
         }
+    }
+
+    fun startPost(post: PostModel) = startPosts(listOf(post))
+
+    fun stopPost(post: PostModel) = stopPosts(listOf(post))
+
+    fun startSelected() = startPosts(selectedPosts)
+
+    fun stopSelected() = stopPosts(selectedPosts)
+
+    fun openFolderSelected() {
+        val post = activePost ?: selectedPosts.lastOrNull() ?: return
+        if (widgetsController.currentSettings.localSession) {
+            openFileDirectory(post.path)
+        }
+    }
+
+    fun renameSelected() {
+        val post = activePost ?: selectedPosts.lastOrNull() ?: return
+        rename(post)
     }
 
     fun deleteSelected() {
@@ -219,28 +346,30 @@ class PostsTabController : Controller() {
     }
 
     fun bulkRenameSelected() {
-        val ids = selectedPostIds()
-        if (ids.isEmpty()) return
-        coroutineScope.launch {
-            postController.renameToFirst(ids.toList())
+        val targets = selectedPosts.ifEmpty { listOfNotNull(activePost) }
+        if (targets.isEmpty()) return
+        if (targets.size == 1) {
+            val post = targets.single()
+            widgetsController.currentSettings.visibleInfoPanel = true
+            find<PostInfoView>().autoRenamePost(post)
+            return
+        }
+        val items = planBulkRenameForPosts(targets)
+        find<BulkRenameReviewFragment>(
+            mapOf(BulkRenameReviewFragment::items to items)
+        ).openModal()?.apply {
+            minWidth = 420.0
+            minHeight = 180.0
         }
     }
 
     fun rename(post: PostModel) {
-        find<RenameFragment>(
-            mapOf(
-                RenameFragment::id to post.id,
-                RenameFragment::name to post.folderName,
-                RenameFragment::altTitles to post.altTitles
-            )
-        ).openModal()?.apply {
-            minWidth = 100.0
-            minHeight = 100.0
-        }
+        widgetsController.currentSettings.visibleInfoPanel = true
+        find<PostInfoView>().focusRename(post)
     }
 
-    fun openOverview(post: PostModel) {
-        openViewer(post, 0, startInOverview = true)
+    fun openPostWindow(post: PostModel) {
+        openPostWindowInternal(post, 0, startInPhotos = true)
     }
 
     suspend fun findPreviews(postEntityId: Long): List<String> {
@@ -248,7 +377,7 @@ class PostsTabController : Controller() {
         previewRequests[postEntityId]?.takeIf { it.isActive }?.let { return it.await() }
         val generation = previewGeneration.get()
         val deferred = coroutineScope.async {
-            val previews = postController.findPreviews(postEntityId)
+            val previews = postController.findPreviews(postEntityId).getOrNull().orEmpty()
             if (previews.isNotEmpty() && previewGeneration.get() == generation) {
                 previewCache[postEntityId] = previews
             }
@@ -272,41 +401,43 @@ class PostsTabController : Controller() {
         previewRequests.clear()
     }
 
-    /**
-     * Opens the viewer on the image matching the preview currently shown in the
-     * grid tile. Falls back to the preview position when the thumbnail URL is
-     * not available on the image source.
-     */
-    fun openPreview(post: PostModel, previewIndex: Int) {
-        openViewer(post, previewIndex, startInOverview = false)
-    }
-
-    private fun openViewer(post: PostModel, previewIndex: Int, startInOverview: Boolean) {
+    private fun openPostWindowInternal(post: PostModel, previewIndex: Int, startInPhotos: Boolean) {
         coroutineScope.launch {
             val imageSources = postController.getImageSources(post)
-            if (imageSources.isEmpty()) return@launch
-            val targetIndex = if (startInOverview) {
+            if (imageSources is EndpointResult.Failure) {
+                runLater {
+                    me.vripper.gui.fx.alert(
+                        javafx.scene.control.Alert.AlertType.ERROR,
+                        "Unable to open post",
+                        me.vripper.gui.utils.GuiErrorReporter.message(imageSources.error),
+                    )
+                }
+                return@launch
+            }
+            val list = (imageSources as EndpointResult.Success).value
+            if (list.isEmpty()) return@launch
+            val targetIndex = if (startInPhotos) {
                 0
             } else {
                 val previewUrl = post.previewList.getOrNull(previewIndex)
                 val matched = if (previewUrl == null) {
                     -1
                 } else {
-                    imageSources.indexOfFirst { it.thumbUrl == previewUrl }
+                    list.indexOfFirst { it.thumbUrl == previewUrl }
                 }
-                if (matched >= 0) matched else previewIndex.coerceIn(0, imageSources.lastIndex)
+                if (matched >= 0) matched else previewIndex.coerceIn(0, list.lastIndex)
             }
             runLater {
                 PostWorkspaceFragment.openForPost(
                     post.id,
                     targetIndex,
-                    startInOverview = startInOverview
+                    startInPhotos = startInPhotos
                 ) {
                     find<PostWorkspaceFragment>(
                         mapOf(
-                            PostWorkspaceFragment::sources to imageSources,
+                            PostWorkspaceFragment::sources to list,
                             PostWorkspaceFragment::initialIndex to targetIndex,
-                            PostWorkspaceFragment::startInOverview to startInOverview,
+                            PostWorkspaceFragment::startInPhotos to startInPhotos,
                         )
                     )
                 }
@@ -315,66 +446,71 @@ class PostsTabController : Controller() {
     }
 
     fun buildContextMenu(contextPost: () -> PostModel?): ContextMenu {
-        val startItem = MenuItem("Start").apply {
+        fun menuIcon(feather: Feather): FontIcon = FontIcon.of(feather).apply {
+            iconSize = AppThemeManager.scaledIconSize(18.0)
+        }
+
+        val startItem = MenuItem("Start selected").apply {
             setOnAction { startSelected() }
-            graphic = FontIcon.of(Feather.PLAY)
+            graphic = menuIcon(Feather.PLAY)
         }
-        val stopItem = MenuItem("Stop").apply {
+        val stopItem = MenuItem("Stop selected").apply {
             setOnAction { stopSelected() }
-            graphic = FontIcon.of(Feather.SQUARE)
+            graphic = menuIcon(Feather.SQUARE)
         }
-        val renameItem = MenuItem("Rename").apply {
+        val renameItem = MenuItem("Rename post…").apply {
             setOnAction { contextPost()?.let { rename(it) } }
-            graphic = FontIcon.of(Feather.EDIT)
+            graphic = menuIcon(Feather.EDIT)
         }
-        val bulkRenameItem = MenuItem("Auto rename").apply {
+        val bulkRenameItem = MenuItem("Auto rename selected").apply {
             setOnAction { bulkRenameSelected() }
-            graphic = FontIcon.of(Feather.EDIT)
+            graphic = menuIcon(Feather.EDIT)
         }
-        val deleteItem = MenuItem("Delete").apply {
+        val deleteItem = MenuItem("Remove selected").apply {
             setOnAction { deleteSelected() }
-            graphic = FontIcon.of(Feather.TRASH)
+            graphic = menuIcon(Feather.TRASH)
         }
-        val locationItem = MenuItem("Open containing folder").apply {
+        val locationItem = MenuItem("Open folder for this post").apply {
             visibleWhen(widgetsController.currentSettings.localSessionProperty)
             setOnAction { contextPost()?.let { openFileDirectory(it.path) } }
-            graphic = FontIcon.of(Feather.FOLDER)
+            graphic = menuIcon(Feather.FOLDER)
         }
-        val urlItem = MenuItem("Open link").apply {
+        val urlItem = MenuItem("Open link for this post").apply {
             setOnAction { contextPost()?.let { openLink(it.url) } }
-            graphic = FontIcon.of(Feather.LINK)
+            graphic = menuIcon(Feather.LINK)
         }
-        val overviewItem = MenuItem("Open overview").apply {
-            setOnAction { contextPost()?.let { openOverview(it) } }
-            graphic = FontIcon.of(Feather.GRID)
+        val postWindowItem = MenuItem("Open post window").apply {
+            setOnAction { contextPost()?.let { openPostWindow(it) } }
+            graphic = menuIcon(Feather.GRID)
         }
-        val moveToTop = MenuItem("Move to top").apply {
+        val moveToTop = MenuItem("Move this post to top").apply {
             setOnAction { contextPost()?.let { move(it, MovePosition.TOP) } }
-            graphic = FontIcon.of(Feather.CHEVRONS_UP)
+            graphic = menuIcon(Feather.CHEVRONS_UP)
         }
-        val moveUp = MenuItem("Move up").apply {
+        val moveUp = MenuItem("Move this post up").apply {
             setOnAction { contextPost()?.let { move(it, MovePosition.UP) } }
-            graphic = FontIcon.of(Feather.CHEVRON_UP)
+            graphic = menuIcon(Feather.CHEVRON_UP)
         }
-        val moveDown = MenuItem("Move down").apply {
+        val moveDown = MenuItem("Move this post down").apply {
             setOnAction { contextPost()?.let { move(it, MovePosition.DOWN) } }
-            graphic = FontIcon.of(Feather.CHEVRON_DOWN)
+            graphic = menuIcon(Feather.CHEVRON_DOWN)
         }
-        val moveToBottom = MenuItem("Move to bottom").apply {
+        val moveToBottom = MenuItem("Move this post to bottom").apply {
             setOnAction { contextPost()?.let { move(it, MovePosition.BOTTOM) } }
-            graphic = FontIcon.of(Feather.CHEVRONS_DOWN)
+            graphic = menuIcon(Feather.CHEVRONS_DOWN)
         }
         return ContextMenu().apply {
+            AppThemeManager.stylePopup(this)
             items.addAll(
                 startItem,
                 stopItem,
-                renameItem,
                 bulkRenameItem,
                 deleteItem,
                 SeparatorMenuItem(),
+                renameItem,
                 locationItem,
                 urlItem,
-                overviewItem,
+                postWindowItem,
                 SeparatorMenuItem(),
                 moveToTop,
                 moveUp,
@@ -408,9 +544,16 @@ class PostsTabController : Controller() {
                     if (action.type != me.vripper.entities.PostActionType.TRIGGER) return@collect
                     runLater {
                         val postModel = postsById[action.postIdRef] ?: return@runLater
+                        val before = snapshotPost(postModel)
                         postModel.actionState = action.state.name
                         postModel.actionError = action.lastError
                         postModel.missingFields = FXCollections.observableArrayList(action.missingFields)
+                        val membershipChanged = applyPostMutation(postModel, before)
+                        // Search matches actionState, so refresh only this row when its visibility flips.
+                        if (membershipChanged) {
+                            items.refreshItem(postModel)
+                        }
+                        publishAggregates()
                         // The automation column may be the active sort key.
                         requestSort()
                     }
@@ -447,6 +590,9 @@ class PostsTabController : Controller() {
                         clearPreviewCache()
                         selectedPosts.clear()
                         activePost = null
+                        updateSelectionMetrics(emptyList())
+                        resetAggregates()
+                        publishAggregates()
                     }
 
                     is GuiEventBus.ConnectionFailure -> runLater {
@@ -466,29 +612,210 @@ class PostsTabController : Controller() {
     }
 
     private fun applyPostUpdates(updates: List<PostStateUpdate>) {
+        val membershipChanged = ArrayList<PostModel>()
         planPostUpdateOperations(updates).forEach { operation ->
             when (operation) {
-                is PostUpdateOperation.Remove -> removePostsByIds(operation.ids)
-                is PostUpdateOperation.Upsert -> operation.posts.forEach(::upsertPostModel)
+                is PostUpdateOperation.Remove -> removePostsByIdsInternal(operation.ids)
+                is PostUpdateOperation.Upsert -> {
+                    val added = ArrayList<PostModel>()
+                    operation.posts.forEach { post ->
+                        upsertPostModel(post, added)?.let(membershipChanged::add)
+                    }
+                    if (added.isNotEmpty()) {
+                        items.items.addAll(added)
+                    }
+                }
             }
         }
         if (updates.any { it.snapshot }) {
             placeholderState = PostsPlaceholderState.EMPTY
         }
+        membershipChanged.forEach { items.refreshItem(it) }
+        publishAggregates()
         // Sorting walks the whole list, so do it once per batch rather than once per post.
         requestSort()
     }
 
-    private fun upsertPostModel(post: Post) {
+    private fun rebuildQueryCounts(query: String) {
+        matchedPostIds.clear()
+        PostStatusFilter.entries.forEach { matchedFilterCounts[it] = 0 }
+        postsById.values.forEach { post ->
+            if (postMatchesQuery(post, query)) {
+                matchedPostIds.add(post.id)
+                adjustMatchedFilterCounts(parseStatus(post.status), 1)
+            }
+        }
+        publishFilterCounts()
+    }
+
+    private fun adjustMatchedFilterCounts(status: Status?, delta: Int) {
+        matchedFilterCounts[PostStatusFilter.ALL] =
+            (matchedFilterCounts[PostStatusFilter.ALL] ?: 0) + delta
+        quickFilterForStatus(status)?.let { filter ->
+            matchedFilterCounts[filter] = (matchedFilterCounts[filter] ?: 0) + delta
+        }
+    }
+
+    private fun resetAggregates() {
+        matchedPostIds.clear()
+        PostStatusFilter.entries.forEach { matchedFilterCounts[it] = 0 }
+        summaryTotalPosts = 0
+        summaryDownloading = 0
+        summaryQueued = 0
+        summaryCompleted = 0
+        summaryPaused = 0
+        summaryErrors = 0
+        summaryDoneImages = 0
+        summaryTotalImages = 0
+    }
+
+    private fun publishAggregates() {
+        publishSummary()
+        publishFilterCounts()
+    }
+
+    private fun publishSummary() {
+        val updated = PostsSummary(
+            totalPosts = summaryTotalPosts,
+            downloading = summaryDownloading,
+            queued = summaryQueued,
+            completed = summaryCompleted,
+            paused = summaryPaused,
+            errors = summaryErrors,
+            doneImages = summaryDoneImages,
+            totalImages = summaryTotalImages,
+        )
+        if (summaryProperty.get() != updated) {
+            summaryProperty.set(updated)
+        }
+    }
+
+    private fun publishFilterCounts() {
+        val counts = PostStatusFilter.entries.associateWith { matchedFilterCounts[it] ?: 0 }
+        if (filterCountsProperty.get() != counts) {
+            filterCountsProperty.set(counts)
+        }
+    }
+
+    private fun snapshotPost(post: PostModel): PostAggregate = PostAggregate(
+        status = parseStatus(post.status),
+        done = post.done,
+        total = post.total,
+        matched = post.id in matchedPostIds,
+        filterMatched = postMatchesQuickFilter(
+            post,
+            quickFilterProperty.get() ?: PostStatusFilter.ALL,
+        ),
+    )
+
+    private fun addSummaryPost(post: PostModel, status: Status? = parseStatus(post.status)) {
+        summaryTotalPosts++
+        summaryDoneImages += post.done
+        summaryTotalImages += post.total
+        adjustSummaryStatus(status, 1)
+    }
+
+    private fun removeSummaryPost(post: PostModel, status: Status? = parseStatus(post.status)) {
+        summaryTotalPosts--
+        summaryDoneImages -= post.done
+        summaryTotalImages -= post.total
+        adjustSummaryStatus(status, -1)
+    }
+
+    private fun adjustSummaryStatus(status: Status?, delta: Int) {
+        when (status) {
+            Status.PENDING -> summaryQueued += delta
+            Status.DOWNLOADING -> summaryDownloading += delta
+            Status.FINISHED -> summaryCompleted += delta
+            Status.STOPPED -> summaryPaused += delta
+            Status.ERROR -> summaryErrors += delta
+            null -> {}
+        }
+    }
+
+    private fun addPostAggregate(post: PostModel) {
+        addSummaryPost(post)
+        val matches = postMatchesQuery(post, filterQuery.orEmpty())
+        if (matches) {
+            matchedPostIds.add(post.id)
+            adjustMatchedFilterCounts(parseStatus(post.status), 1)
+        }
+    }
+
+    private fun removePostAggregate(post: PostModel) {
+        removeSummaryPost(post)
+        if (matchedPostIds.remove(post.id)) {
+            adjustMatchedFilterCounts(parseStatus(post.status), -1)
+        }
+    }
+
+    /**
+     * Applies the aggregate delta for an in-place [PostModel] mutation and returns
+     * whether the post's membership in the active search or quick filter changed.
+     */
+    private fun applyPostMutation(post: PostModel, before: PostAggregate): Boolean {
+        val afterStatus = parseStatus(post.status)
+        val nowFilterMatched = postMatchesQuickFilter(
+            post,
+            quickFilterProperty.get() ?: PostStatusFilter.ALL,
+        )
+        summaryDoneImages += post.done - before.done
+        summaryTotalImages += post.total - before.total
+        if (before.status != afterStatus) {
+            adjustSummaryStatus(before.status, -1)
+            adjustSummaryStatus(afterStatus, 1)
+        }
+        if (before.matched) {
+            matchedPostIds.remove(post.id)
+            adjustMatchedFilterCounts(before.status, -1)
+        }
+        val nowMatched = postMatchesQuery(post, filterQuery.orEmpty())
+        if (nowMatched) {
+            matchedPostIds.add(post.id)
+            adjustMatchedFilterCounts(afterStatus, 1)
+        }
+        if (post.id in selectedPostIdsCache) {
+            val wasActive = isActiveStatus(before.status)
+            val nowActive = isActiveStatus(afterStatus)
+            if (wasActive != nowActive) {
+                selectedActiveCount += if (nowActive) 1 else -1
+                canPauseSelectionProperty.set(selectedActiveCount > 0)
+            }
+        }
+        return before.matched != nowMatched || before.filterMatched != nowFilterMatched
+    }
+
+    private fun isActiveStatus(status: Status?): Boolean =
+        status == Status.PENDING || status == Status.DOWNLOADING
+
+    private fun updateSelectionMetrics(posts: List<PostModel>) {
+        selectedPostIdsCache.clear()
+        var active = 0
+        posts.forEach { post ->
+            selectedPostIdsCache.add(post.id)
+            if (isActiveStatus(parseStatus(post.status))) active++
+        }
+        selectedActiveCount = active
+        canPauseSelectionProperty.set(active > 0)
+    }
+
+    /**
+     * Inserts a new post model into [added] or mutates the existing one in place.
+     * Returns the existing model when its filter membership flipped so the
+     * caller can refresh just that row.
+     */
+    private fun upsertPostModel(post: Post, added: MutableList<PostModel>): PostModel? {
         val existing = postsById[post.id]
         if (existing == null) {
             val model = postController.toModel(post).also {
                 it.order = postController.queueRanks.value.rankOf(post.id) ?: -1L
             }
             postsById[post.id] = model
-            items.items.add(model)
-            return
+            added += model
+            addPostAggregate(model)
+            return null
         }
+        val before = snapshotPost(existing)
         existing.vgPostId = post.postId
         existing.vgThreadId = post.threadId
         existing.title = post.postTitle
@@ -501,6 +828,7 @@ class PostsTabController : Controller() {
         existing.progress = postController.progress(post.total, post.done)
         existing.path = post.getDownloadFolder()
         existing.folderName = post.folderName
+        return if (applyPostMutation(existing, before)) existing else null
     }
 
     private fun updateQueueRanks(ranks: QueueRanks) {

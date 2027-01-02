@@ -2,22 +2,19 @@ package me.vripper.gui.services
 
 import io.grpc.ConnectivityState
 import io.grpc.ManagedChannel
-import io.grpc.ManagedChannelBuilder
-import io.grpc.Status as GrpcStatus
+import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import me.vripper.entities.ActionState
-import me.vripper.entities.ArtifactType
-import me.vripper.entities.CustomField
-import me.vripper.entities.MetadataEntity
-import me.vripper.entities.PostActionEntity
-import me.vripper.entities.PostActionType
-import me.vripper.entities.PostProcessingAction
-import me.vripper.entities.ProcessingState
-import me.vripper.entities.Status
-import me.vripper.entities.TaskEntity
+import me.vripper.endpoint.EndpointException
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointFailure.Tls
+import me.vripper.endpoint.EndpointGrpc
+import me.vripper.entities.*
 import me.vripper.event.ThreadNewPostsEvent
+import me.vripper.gui.tls.*
 import me.vripper.model.*
 import me.vripper.model.DownloadRequest
 import me.vripper.model.DownloadSpeed
@@ -31,15 +28,21 @@ import me.vripper.model.ThreadPostId
 import me.vripper.proto.*
 import me.vripper.proto.EndpointServiceOuterClass.*
 import me.vripper.proto.LogOuterClass.Log
+import me.vripper.services.IAppEndpointService
 import me.vripper.services.IPostCommandEndpoint
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskPostRef
 import me.vripper.tasks.TaskStatus
+import me.vripper.tls.CertificateInspector
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 
-internal class GrpcEndpointService : IGrpcEndpointService {
+internal class GrpcEndpointService(
+    private val connectTimeoutMillis: Long = DEFAULT_CONNECT_TIMEOUT_MS,
+    private val trustStoreProvider: () -> TrustedAuthoritiesStore = { TrustedAuthoritiesStore.default() },
+) : IAppEndpointService {
 
     @Volatile
     private var channel: ManagedChannel? = null
@@ -49,11 +52,12 @@ internal class GrpcEndpointService : IGrpcEndpointService {
 
     private val stub: EndpointServiceGrpcKt.EndpointServiceCoroutineStub
         get() = endpointServiceCoroutineStub
-            ?: throw IllegalStateException("gRPC endpoint is not connected")
+            ?: throw EndpointException(EndpointFailure.Unavailable("gRPC endpoint is not connected"))
 
-    private companion object {
-        const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
-        const val MIN_SUPPORTED_VERSION = "6.6.0"
+    internal companion object {
+        private const val MAX_INBOUND_MESSAGE_SIZE = 64 * 1024 * 1024
+        private const val DEFAULT_CONNECT_TIMEOUT_MS = 5_000L
+        private const val CONNECT_POLL_MILLIS = 25L
     }
 
     override suspend fun scanLinks(postLinks: String, origin: IPostCommandEndpoint.ScanOrigin) {
@@ -107,8 +111,17 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     }
 
     override suspend fun findPostAction(postEntityId: Long): PostActionEntity? {
-        val action = stub.findPostAction(Id.newBuilder().setId(postEntityId).build())
-        return if (action.id == 0L) null else mapper(action)
+        return try {
+            mapper(stub.findPostAction(Id.newBuilder().setId(postEntityId).build()))
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (throwable: Throwable) {
+            if (EndpointGrpc.fromThrowable(throwable) is EndpointFailure.NotFound) {
+                null
+            } else {
+                throw throwable
+            }
+        }
     }
 
     override suspend fun findAllPostActions(): List<PostActionEntity> =
@@ -194,10 +207,11 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         stub.onThreadNewPosts(EmptyRequest.getDefaultInstance())
             .map(::mapper)
             .catch { throwable ->
-                if (GrpcStatus.fromThrowable(throwable).code == GrpcStatus.Code.UNIMPLEMENTED) {
+                val failure = EndpointGrpc.fromThrowable(throwable)
+                if (failure is EndpointFailure.Unsupported) {
                     return@catch
                 }
-                throw throwable
+                throw EndpointException(failure, throwable)
             }
 
     override suspend fun threadRemove(threadIdList: List<Long>) {
@@ -307,14 +321,16 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     override suspend fun loggedInUser(): String =
         stub.loggedInUser(EmptyRequest.getDefaultInstance()).user
 
-    override suspend fun getVersion(): String =
-        stub.getVersion(EmptyRequest.getDefaultInstance()).version
+    override suspend fun getVersion(): VersionInfo =
+        stub.getVersion(EmptyRequest.getDefaultInstance()).let {
+            VersionInfo(
+                version = it.version,
+                protocolVersion = it.protocolVersion,
+            )
+        }
 
     override suspend fun getServerInfo(): ServerInfo =
-        mapper(endpointServiceCoroutineStub!!.getServerInfo(EmptyRequest.getDefaultInstance()))
-
-    override suspend fun dbMigration(): String =
-        stub.dbMigration(EmptyRequest.getDefaultInstance()).message
+        mapper(stub.getServerInfo(EmptyRequest.getDefaultInstance()))
 
     override fun downloadImage(downloadRequest: DownloadRequest): Flow<ImageChunk> =
         stub.downloadImage(
@@ -350,6 +366,12 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             processors = info.processors,
             gcCount = info.gcCount,
             gcTimeMillis = info.gcTimeMillis,
+            tlsEnabled = info.tlsEnabled,
+            tlsCertificateSubject = info.tlsCertificateSubject,
+            tlsCertificateIssuer = info.tlsCertificateIssuer,
+            tlsCertificateNotAfter = info.tlsCertificateNotAfter,
+            tlsCertificateFingerprint = info.tlsCertificateFingerprint,
+            tlsCertificateSans = info.tlsCertificateSansList,
         )
 
     private fun mapper(notification: EndpointServiceOuterClass.ThreadNewPosts): ThreadNewPostsEvent =
@@ -400,9 +422,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             maxGlobalConcurrent = settings.connectionSettings.maxGlobalConcurrent,
             timeout = settings.connectionSettings.timeout,
             maxAttempts = settings.connectionSettings.maxAttempts,
-            proxyType = runCatching {
-                ProxyType.valueOf(settings.connectionSettings.proxyType.ifBlank { ProxyType.NONE.name })
-            }.getOrDefault(ProxyType.NONE),
+            proxyType = decodeEnum(settings.connectionSettings.proxyType, ProxyType.NONE, "proxy type"),
             proxyHost = settings.connectionSettings.proxyHost,
             proxyPort = settings.connectionSettings.proxyPort,
         ),
@@ -411,35 +431,39 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             enableClipboardMonitoring = settings.systemSettings.enableClipboardMonitoring,
             clipboardPollingRate = settings.systemSettings.clipboardPollingRate,
             maxEventLog = settings.systemSettings.maxEventLog,
-            logLevel = runCatching {
-                LogLevel.valueOf(settings.systemSettings.logLevel)
-            }.getOrDefault(LogLevel.INFO),
+            logLevel = decodeEnum(settings.systemSettings.logLevel, LogLevel.INFO, "log level"),
         ),
         automationSettings = AutomationSettings(
             enabled = settings.automationSettings.enabled,
-            mode = AutomationMode.valueOf(settings.automationSettings.mode.ifBlank { AutomationMode.REVIEW.name }),
+            mode = decodeEnum(settings.automationSettings.mode, AutomationMode.REVIEW, "automation mode"),
             compress = settings.automationSettings.compress,
-            action = runCatching {
-                TriggerAction.valueOf(settings.automationSettings.action.ifBlank { TriggerAction.NONE.name })
-            }.getOrDefault(TriggerAction.NONE),
+            action = decodeEnum(settings.automationSettings.action, TriggerAction.NONE, "trigger action"),
             moveDestination = settings.automationSettings.moveDestination,
             moveOverride = settings.automationSettings.moveOverride,
             webhookUrl = settings.automationSettings.webhookUrl,
-            webhookMethod = WebhookMethod.valueOf(settings.automationSettings.webhookMethod.ifBlank { WebhookMethod.POST.name }),
+            webhookMethod = decodeEnum(settings.automationSettings.webhookMethod, WebhookMethod.POST, "webhook method"),
             webhookPayload = settings.automationSettings.webhookPayload,
             scriptPath = settings.automationSettings.scriptPath,
             scriptArguments = settings.automationSettings.scriptArguments,
             requiredCustomFields = settings.automationSettings.requiredCustomFieldsList,
         ),
         hostSettings = settings.hostSettingsMap.entries.associate {
-            val host = HostName.valueOf(it.key)
+            val host = decodeEnum<HostName>(it.key, null, "host name")
             val hostSettings = it.value.settingsMap.entries.associate { hostSettingsEntry ->
-                val settingKey = HostSettingKey.valueOf(hostSettingsEntry.key)
+                val settingKey = decodeEnum<HostSettingKey>(hostSettingsEntry.key, null, "host setting key")
                 settingKey to hostSettingsEntry.value
             }
             host to hostSettings
         }
     )
+
+    private inline fun <reified T : Enum<T>> decodeEnum(value: String, default: T?, label: String): T {
+        val raw = value.ifBlank { default?.name ?: value }
+        return enumValues<T>().firstOrNull { it.name == raw }
+            ?: throw EndpointException(
+                EndpointFailure.Internal("Server returned an invalid $label: '$value'"),
+            )
+    }
 
 
     private fun Settings.toProto(): SettingsOuterClass.Settings {
@@ -542,13 +566,13 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             downloadDirectory = postEntity.downloadDirectory,
             addedOn = LocalDateTime.parse(postEntity.addedOn, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
             folderName = postEntity.folderName,
-            status = Status.valueOf(postEntity.status),
+            status = decodeEnum<Status>(postEntity.status, null, "post status"),
             done = postEntity.done,
             size = postEntity.size,
             downloaded = postEntity.downloaded,
             resolvedNames = postEntity.resolvedNamesList.toList(),
             customFields = postEntity.customFieldsList.map { CustomField(it.name, it.value) },
-            actionState = if (postEntity.actionState.isBlank()) ActionState.NONE else ActionState.valueOf(postEntity.actionState),
+            actionState = decodeEnum(postEntity.actionState, ActionState.NONE, "post action state"),
             actionError = postEntity.actionError,
             missingFields = postEntity.missingFieldsList.toList(),
             author = postEntity.author,
@@ -569,7 +593,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             postEntityId = image.postIdRef,
             size = image.size,
             downloaded = image.downloaded,
-            status = Status.valueOf(image.status),
+            status = decodeEnum<Status>(image.status, null, "image status"),
             filename = image.filename,
         )
     }
@@ -585,33 +609,28 @@ internal class GrpcEndpointService : IGrpcEndpointService {
     }
 
     private fun mapper(action: EndpointServiceOuterClass.PostAction): PostActionEntity {
-        val type = runCatching { PostActionType.valueOf(action.type) }
-            .getOrDefault(PostActionType.TRIGGER)
+        val type = decodeEnum<PostActionType>(action.type, null, "post action type")
         return PostActionEntity(
             id = action.id,
             postIdRef = action.postId,
             type = type,
             action = if (type == PostActionType.TRIGGER) {
-                runCatching { TriggerAction.valueOf(action.action.ifBlank { TriggerAction.NONE.name }) }
-                    .getOrDefault(TriggerAction.NONE)
+                decodeEnum<TriggerAction>(action.action, null, "trigger action")
             } else {
                 TriggerAction.NONE
             },
             state = if (type == PostActionType.TRIGGER) {
-                runCatching { ActionState.valueOf(action.state.ifBlank { ActionState.NONE.name }) }
-                    .getOrDefault(ActionState.NONE)
+                decodeEnum<ActionState>(action.state, null, "trigger action state")
             } else {
                 ActionState.NONE
             },
             processingAction = if (type == PostActionType.POST_PROCESSING) {
-                runCatching { PostProcessingAction.valueOf(action.action) }
-                    .getOrDefault(PostProcessingAction.NONE)
+                decodeEnum<PostProcessingAction>(action.action, null, "post-processing action")
             } else {
                 PostProcessingAction.NONE
             },
             processingState = if (type == PostActionType.POST_PROCESSING) {
-                runCatching { ProcessingState.valueOf(action.state) }
-                    .getOrDefault(ProcessingState.NONE)
+                decodeEnum<ProcessingState>(action.state, null, "post-processing state")
             } else {
                 ProcessingState.NONE
             },
@@ -620,7 +639,7 @@ internal class GrpcEndpointService : IGrpcEndpointService {
             missingFields = action.missingFieldsList.toList(),
             artifactPath = action.artifactPath,
             artifactType = action.artifactType.takeIf { it.isNotBlank() }
-                ?.let { runCatching { ArtifactType.valueOf(it) }.getOrNull() },
+                ?.let { decodeEnum<ArtifactType>(it, null, "artifact type") },
             updatedAt = if (action.updatedAt.isBlank()) java.time.LocalDateTime.now() else LocalDateTime.parse(action.updatedAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
         )
     }
@@ -713,9 +732,9 @@ internal class GrpcEndpointService : IGrpcEndpointService {
                 )
             },
             name = task.name,
-            taskCategory = TaskCategory.valueOf(task.category),
+            taskCategory = decodeEnum<TaskCategory>(task.category, null, "task category"),
             description = task.description,
-            status = TaskStatus.valueOf(task.status),
+            status = decodeEnum<TaskStatus>(task.status, null, "task status"),
             result = task.result,
             createdAt = LocalDateTime.parse(task.createdAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
             updatedAt = LocalDateTime.parse(task.updatedAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME),
@@ -789,61 +808,135 @@ internal class GrpcEndpointService : IGrpcEndpointService {
         )
     }
 
-    @Synchronized
-    override fun connect(host: String, port: Int, passPhrase: String) {
-        disconnect()
-        val newChannel = ManagedChannelBuilder.forAddress(host, port)
-            .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
-            .usePlaintext()
-            .intercept(ClientE2eEncryptingInterceptor(passPhrase))
-            .build()
-        channel = newChannel
-        endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(newChannel)
+    override suspend fun connect(
+        host: String,
+        port: Int,
+        passPhrase: String,
+        transport: RemoteTransport,
+    ) {
+        val targetHost = host.trim().removeSurrounding("[", "]")
+        var tlsContext: TlsClientContext? = null
+        val newChannel = synchronized(this) {
+            disconnectLocked()
+            val builder = NettyChannelBuilder.forAddress(targetHost, port)
+                .maxInboundMessageSize(MAX_INBOUND_MESSAGE_SIZE)
+            if (transport == RemoteTransport.TLS) {
+                val context = TlsClientSupport.prepare(trustStoreProvider())
+                tlsContext = context
+                builder.sslContext(context.sslContext)
+            } else {
+                builder.usePlaintext()
+            }
+            val created = builder
+                .intercept(ClientAuthInterceptor(passPhrase))
+                .intercept(ClientE2eEncryptingInterceptor(passPhrase))
+                .build()
+            channel = created
+            endpointServiceCoroutineStub = EndpointServiceGrpcKt.EndpointServiceCoroutineStub(created)
+            created
+        }
+        val context = tlsContext
+        try {
+            awaitReady(newChannel, targetHost, context)
+            authenticate(newChannel)
+            if (transport == RemoteTransport.TLS && context != null) {
+                TlsClientSupport.recordConnection(targetHost, port, context)
+                    ?.let(TlsSessionRegistry::set)
+            }
+        } catch (failure: Throwable) {
+            synchronized(this) {
+                if (channel === newChannel) disconnectLocked()
+            }
+            if (context != null) recordTlsFailure(targetHost, port, context, failure)
+            throw failure
+        }
     }
 
-    @Synchronized
-    override fun disconnect() {
+    private fun recordTlsFailure(host: String, port: Int, context: TlsClientContext, failure: Throwable) {
+        val endpointFailure = when (failure) {
+            is EndpointException -> failure.failure
+            else -> EndpointGrpc.fromThrowable(failure)
+        }
+        val reason = (endpointFailure as? Tls)?.reason ?: return
+        val chain = context.diagnostics.chain.map { CertificateInspector.info(it) }
+        TlsSessionRegistry.recordFailure(
+            TlsFailedAttempt(
+                host = host,
+                port = port,
+                reason = reason,
+                message = endpointFailure.message,
+                chain = chain,
+                attemptedAt = java.time.Instant.now(),
+            )
+        )
+    }
+
+    private suspend fun awaitReady(target: ManagedChannel, host: String, tlsContext: TlsClientContext?) {
+        val deadline = System.nanoTime() + connectTimeoutMillis * 1_000_000
+        while (true) {
+            when (target.getState(true)) {
+                ConnectivityState.READY -> return
+                ConnectivityState.TRANSIENT_FAILURE -> {
+                    if (tlsContext != null) {
+                        val probeFailure = probeFailure(target)
+                        if (probeFailure == null) {
+                            // The channel recovered while probing; re-check its state instead of
+                            // classifying a null failure against the populated certificate chain.
+                            if (target.getState(false) == ConnectivityState.READY) return
+                        } else {
+                            val classified = TlsFailureClassifier.classify(host, tlsContext, probeFailure)
+                            throw EndpointException(classified, probeFailure)
+                        }
+                    } else {
+                        throw EndpointException(EndpointFailure.Unavailable("Connection failed"))
+                    }
+                }
+
+                ConnectivityState.SHUTDOWN ->
+                    throw EndpointException(EndpointFailure.Unavailable("Connection closed"))
+
+                ConnectivityState.IDLE, ConnectivityState.CONNECTING -> Unit
+            }
+            val remainingNanos = deadline - System.nanoTime()
+            if (remainingNanos <= 0) {
+                throw EndpointException(EndpointFailure.Unavailable("Connection timed out"))
+            }
+            delay(minOf(CONNECT_POLL_MILLIS, (remainingNanos / 1_000_000).coerceAtLeast(1)))
+        }
+    }
+
+    private suspend fun probeFailure(target: ManagedChannel): Throwable? = try {
+        EndpointServiceGrpcKt.EndpointServiceCoroutineStub(target)
+            .withDeadlineAfter(connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .getVersion(EmptyRequest.getDefaultInstance())
+        null
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (throwable: Throwable) {
+        throwable
+    }
+
+    private suspend fun authenticate(target: ManagedChannel) {
+        EndpointServiceGrpcKt.EndpointServiceCoroutineStub(target)
+            .withDeadlineAfter(connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .getVersion(EmptyRequest.getDefaultInstance())
+    }
+
+    override suspend fun disconnect() {
+        synchronized(this) {
+            disconnectLocked()
+        }
+    }
+
+    private fun disconnectLocked() {
         val currentChannel = channel
         channel = null
         endpointServiceCoroutineStub = null
+        TlsSessionRegistry.clear()
         try {
             currentChannel?.shutdownNow()
         } catch (_: Exception) {
-
         }
-    }
-
-    override suspend fun versionCheck(): Boolean? {
-        val result = runCatching {
-            isAtLeastWithAlphaBeta(getVersion(), MIN_SUPPORTED_VERSION)
-        }
-        return result.getOrNull()
-    }
-
-    fun isAtLeastWithAlphaBeta(actual: String, min: String): Boolean {
-        val (actualCore, actualSuffix) = parseVersion(actual) ?: return false
-        val (minCore, minSuffix) = parseVersion(min) ?: return false
-
-        val maxLen = maxOf(actualCore.size, minCore.size)
-        for (i in 0 until maxLen) {
-            val a = actualCore.getOrElse(i) { 0 }
-            val m = minCore.getOrElse(i) { 0 }
-            if (a != m) return a > m
-        }
-
-        return when {
-            actualSuffix == null -> true
-            minSuffix == null -> false
-            else -> actualSuffix.compareTo(minSuffix) >= 0
-        }
-    }
-
-    private fun parseVersion(version: String): Pair<List<Int>, String?>? {
-        val core = version.substringBefore('-').trim()
-        if (core.isEmpty()) return null
-        val parts = core.split('.').map { it.toIntOrNull() ?: return null }
-        val suffix = version.substringAfter('-', "").trim().ifEmpty { null }
-        return parts to suffix
     }
 
     override fun connectionState(): String = channel?.getState(false)?.name ?: ConnectivityState.SHUTDOWN.name

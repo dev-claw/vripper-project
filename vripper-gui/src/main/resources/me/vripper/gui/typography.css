@@ -1,0 +1,51 @@
+/*
+ * VRipper desktop typography tokens.
+ *
+ * Keep this file and me.vripper.gui.utils.Typography in sync. All sizes are
+ * relative to the root font size set by AppThemeManager from user settings.
+ * Do not add fixed px sizes here; AppThemeManager owns the root font size.
+ */
+
+.vripper-type-page-title {
+    -fx-font-size: 1.5em;
+    -fx-font-weight: 700;
+}
+
+.vripper-type-heading {
+    -fx-font-size: 1.15em;
+    -fx-font-weight: 700;
+}
+
+.vripper-type-item-title {
+    -fx-font-size: 1em;
+    -fx-font-weight: 700;
+}
+
+.vripper-type-secondary {
+    -fx-font-size: 0.9em;
+}
+
+.vripper-type-meta {
+    -fx-font-size: 0.8em;
+}
+
+.vripper-type-caption {
+    -fx-font-size: 0.75em;
+}
+
+.vripper-type-overline {
+    -fx-font-size: 0.75em;
+    -fx-font-weight: 700;
+}
+
+.vripper-weight-semibold {
+    -fx-font-weight: 600;
+}
+
+.vripper-weight-bold {
+    -fx-font-weight: 700;
+}
+
+.vripper-font-mono {
+    -fx-font-family: monospace;
+}

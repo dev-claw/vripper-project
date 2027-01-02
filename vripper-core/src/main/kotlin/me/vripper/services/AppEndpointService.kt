@@ -7,21 +7,23 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.time.sample
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import me.vripper.endpoint.EndpointException
+import me.vripper.endpoint.EndpointFailure
 import me.vripper.entities.*
 import me.vripper.event.*
-import me.vripper.exception.PostParseException
 import me.vripper.model.*
 import me.vripper.services.download.DownloadService
 import me.vripper.services.download.MovePosition
 import me.vripper.tasks.TaskFactory
+import me.vripper.tasks.TaskStatus
+import me.vripper.tls.ServerTlsRuntime
 import me.vripper.utilities.ApplicationProperties
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
+import me.vripper.utilities.ProtocolVersion
 import me.vripper.utilities.extractBaseUrl
-import org.h2.jdbc.JdbcSQLNonTransientConnectionException
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
-import java.sql.DriverManager
 import java.time.Duration
 import kotlin.io.path.Path
 import kotlin.io.path.exists
@@ -138,7 +140,11 @@ internal class AppEndpointService(
                     ?: settingsService.settings.viperSettings.host
                 val threadLookupResult = threadCacheService.loadThenCache(threadId, siteProxy)
                 if (threadLookupResult.error.isNotBlank()) {
-                    throw PostParseException("Error occurred for threadId = $threadId, ${threadLookupResult.error}")
+                    throw EndpointException(
+                        EndpointFailure.Precondition(
+                            "Error occurred for threadId = $threadId, ${threadLookupResult.error}"
+                        )
+                    )
                 }
                 threadLookupResult.postItemList.map { postItem ->
                     PostSelection(
@@ -158,10 +164,15 @@ internal class AppEndpointService(
                         postItem.edited,
                     )
                 }.ifEmpty {
-                    throw PostParseException(
-                        "Nothing found for threadId = $threadId"
+                    throw EndpointException(
+                        EndpointFailure.Precondition(
+                            "Nothing found for threadId = $threadId"
+                        )
                     )
                 }
+            } catch (e: EndpointException) {
+                log.error(e.message)
+                throw e
             } catch (e: Exception) {
                 log.error(e.message)
                 throw e
@@ -191,7 +202,33 @@ internal class AppEndpointService(
     }
 
     override suspend fun rename(postEntityId: Long, newName: String) {
-        taskFactory.submit(taskFactory.rename(postEntityId, newName))
+        if (newName.isBlank()) {
+            throw EndpointException(
+                EndpointFailure.Validation("Folder name cannot be empty", field = "name")
+            )
+        }
+        if (!dataAccessService.exists(postEntityId)) {
+            throw postNotFound(postEntityId)
+        }
+        val result = taskService.submitForResult(taskFactory.rename(postEntityId, newName)).await()
+        when (result.status) {
+            TaskStatus.SUCCESS -> Unit
+            TaskStatus.WARNING -> throw EndpointException(
+                EndpointFailure.NotFound(
+                    result.result.ifBlank { "Post with id = $postEntityId does not exist" },
+                    resource = "post",
+                    id = postEntityId.toString(),
+                )
+            )
+
+            TaskStatus.FAILURE -> throw EndpointException(
+                EndpointFailure.Precondition(
+                    result.result.ifBlank { "Failed to rename post #$postEntityId" }
+                )
+            )
+
+            else -> Unit
+        }
     }
 
     override suspend fun findPostAction(postEntityId: Long): PostActionEntity? =
@@ -409,7 +446,11 @@ internal class AppEndpointService(
 
     override suspend fun loggedInUser(): String = vgAuthService.loggedUser
 
-    override suspend fun getVersion(): String = ApplicationProperties.VERSION
+    override suspend fun getVersion(): VersionInfo =
+        VersionInfo(
+            version = ApplicationProperties.VERSION,
+            protocolVersion = ProtocolVersion.CURRENT,
+        )
 
     override suspend fun getServerInfo(): ServerInfo {
         val appDir = VRIPPER_DIR
@@ -445,6 +486,12 @@ internal class AppEndpointService(
             processors = runtime.availableProcessors(),
             gcCount = gcBeans.sumOf { it.collectionCount.coerceAtLeast(0) },
             gcTimeMillis = gcBeans.sumOf { it.collectionTime.coerceAtLeast(0) },
+            tlsEnabled = ServerTlsRuntime.certificate != null,
+            tlsCertificateSubject = ServerTlsRuntime.certificate?.subject.orEmpty(),
+            tlsCertificateIssuer = ServerTlsRuntime.certificate?.issuer.orEmpty(),
+            tlsCertificateNotAfter = ServerTlsRuntime.certificate?.notAfter?.toEpochMilli() ?: 0L,
+            tlsCertificateFingerprint = ServerTlsRuntime.certificate?.fingerprintSha256.orEmpty(),
+            tlsCertificateSans = ServerTlsRuntime.certificate?.subjectAltNames.orEmpty(),
         )
     }
 
@@ -457,7 +504,15 @@ internal class AppEndpointService(
 
     override fun downloadImage(downloadRequest: DownloadRequest): Flow<ImageChunk> = flow {
         val imageEntity = dataAccessService.findImageByIdAsync(downloadRequest.imageId)
-            .orElseThrow { NoSuchElementException("Image with id = ${downloadRequest.imageId} does not exist") }
+            .orElseThrow {
+                EndpointException(
+                    EndpointFailure.NotFound(
+                        "Image with id = ${downloadRequest.imageId} does not exist",
+                        resource = "image",
+                        id = downloadRequest.imageId.toString(),
+                    )
+                )
+            }
         val postEntity = dataAccessService.findPostByEntityIdAsync(imageEntity.postEntityId)
         val filePath = Path(postEntity.downloadDirectory)
             .resolve(postEntity.folderName)
@@ -517,146 +572,21 @@ internal class AppEndpointService(
         }
     }
 
-    override suspend fun dbMigration(): String = withContext(Dispatchers.IO) {
-
-        val conn = try {
-            DriverManager.getConnection("jdbc:h2:file:$VRIPPER_DIR/vripper;DB_CLOSE_DELAY=-1;IFEXISTS=TRUE")
-        } catch (_: JdbcSQLNonTransientConnectionException) {
-            return@withContext "Old database not found, nothing to do"
-        }
-
-        var postsCount = 0
-        var threadCount = 0
-
-        conn.use { conn ->
-            conn.prepareStatement("select * from post").use { statement ->
-                statement.executeQuery().use { resultSet ->
-                    while (resultSet.next()) {
-                        val done = resultSet.getInt("DONE")
-                        val hosts = resultSet.getString("HOSTS")
-                        val outputPath = resultSet.getString("OUTPUT_PATH")
-                        val postId = resultSet.getLong("POST_ID")
-                        val status = resultSet.getString("STATUS")
-                        val threadId = resultSet.getLong("THREAD_ID")
-                        val postTitle = resultSet.getString("POST_TITLE")
-                        val threadTitle = resultSet.getString("THREAD_TITLE")
-                        val forum = resultSet.getString("FORUM")
-                        val total = resultSet.getInt("TOTAL")
-                        val size = resultSet.getLong("SIZE")
-                        val downloaded = resultSet.getLong("DOWNLOADED")
-                        val url = resultSet.getString("URL")
-                        val token = resultSet.getString("TOKEN")
-                        val addedAt = resultSet.getTimestamp("ADDED_AT")
-                        val folderName = resultSet.getString("FOLDER_NAME") ?: ""
-
-                        val exists = dataAccessService.existsPostIdAsync(postId)
-                        if (exists) {
-                            continue
-                        }
-
-                        val post = PostEntity(
-                            postTitle = postTitle,
-                            threadTitle = threadTitle,
-                            forum = forum,
-                            url = url,
-                            token = token,
-                            vgPostId = postId,
-                            vgThreadId = threadId,
-                            total = total,
-                            hosts = hosts.split(";").dropLastWhile { it.isEmpty() }.toSet(),
-                            downloadDirectory = outputPath,
-                            addedOn = addedAt.toLocalDateTime(),
-                            folderName = folderName,
-                            status = Status.valueOf(status),
-                            done = done,
-                            size = size,
-                            downloaded = downloaded,
-                        )
-
-                        val images = mutableListOf<ImageEntity>()
-
-                        // load images
-                        conn.prepareStatement("select * from image where post_id = ?").use { statement ->
-                            statement.setLong(1, postId)
-                            statement.executeQuery().use { set ->
-                                while (set.next()) {
-                                    val downloaded = set.getLong("DOWNLOADED")
-                                    val host = set.getByte("HOST")
-                                    val index = set.getInt("INDEX")
-                                    val status = Status.valueOf(set.getString("STATUS"))
-                                    val size = set.getLong("SIZE")
-                                    val url = set.getString("URL")
-                                    val thumbUrl = set.getString("THUMB_URL")
-                                    val fileName = set.getString("FILENAME") ?: ""
-
-                                    ImageEntity(
-                                        url = url,
-                                        thumbUrl = thumbUrl,
-                                        host = host,
-                                        index = index,
-                                        size = size,
-                                        downloaded = downloaded,
-                                        status = status,
-                                        filename = fileName,
-                                    ).also { images.add(it) }
-                                }
-                            }
-                        }
-
-                        val savedPost = dataAccessService.saveAndNotifyAsync(post, images)
-
-                        //load meta
-                        conn.prepareStatement("select * from metadata where post_id = ?").use { statement ->
-                            statement.setLong(1, postId)
-                            statement.executeQuery().use { set ->
-                                if (set.next()) {
-                                    val data = json.decodeFromString(set.getString("DATA")) as MetadataEntity.Data
-                                    val metadata = MetadataEntity(
-                                        postIdRef = savedPost.id, data = data
-                                    )
-                                    dataAccessService.saveMetadataAsync(metadata)
-                                }
-                            }
-                        }
-                        postsCount++
-                    }
-                }
-            }
-
-            conn.prepareStatement("select * from thread").use { statement ->
-                statement.executeQuery().use { set ->
-                    while (set.next()) {
-                        val total = set.getInt("TOTAL")
-                        val url = set.getString("URL")
-                        val threadId = set.getLong("THREAD_ID")
-                        val title = set.getString("TITLE")
-
-                        if (dataAccessService.findThreadByThreadIdAsync(threadId).isPresent) {
-                            continue
-                        }
-
-                        val threadEntity = ThreadEntity(
-                            title = title,
-                            link = url,
-                            threadId = threadId,
-                            total = total,
-                        )
-
-                        dataAccessService.saveThreadAsync(threadEntity)
-                        threadCount++
-                    }
-                }
-            }
-        }
-
-        if (postsCount == 0 && threadCount == 0) {
-            "Nothing to do, everything was imported"
-        } else {
-            "Successfully imported $postsCount posts and $threadCount threads"
-        }
-    }
-
     override fun connectionState(): String {
         return ""
+    }
+
+    private fun postNotFound(postEntityId: Long): EndpointException = EndpointException(
+        EndpointFailure.NotFound(
+            "Post with id = $postEntityId does not exist",
+            resource = "post",
+            id = postEntityId.toString(),
+        )
+    )
+
+    override suspend fun connect(host: String, port: Int, passPhrase: String, transport: RemoteTransport) {
+    }
+
+    override suspend fun disconnect() {
     }
 }

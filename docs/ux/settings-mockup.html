@@ -1,0 +1,2020 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Settings dialog UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button, input, select {
+            font: inherit;
+            color: inherit;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        /* Design board 1400 × 860 */
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+            background: var(--bg);
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        .desk-board {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        /* Mocked app window behind the modal */
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--window);
+            opacity: .38;
+            filter: saturate(.8);
+        }
+
+        .fake-app-bar {
+            height: 42px;
+            border-bottom: 1px solid var(--border-soft);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 14px;
+        }
+
+        .fake-pill {
+            width: 120px;
+            height: 10px;
+            border-radius: 99px;
+            background: var(--panel-2);
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 214px;
+            border-right: 1px solid var(--border-soft);
+            padding: 14px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .fake-side i {
+            display: block;
+            height: 9px;
+            border-radius: 99px;
+            background: var(--panel-2);
+        }
+
+        .fake-side i:nth-child(1), .fake-side i:nth-child(5) {
+            width: 62%;
+        }
+
+        .fake-side i:nth-child(2), .fake-side i:nth-child(6) {
+            width: 84%;
+        }
+
+        .fake-side i:nth-child(3) {
+            width: 72%;
+        }
+
+        .fake-side i:nth-child(4) {
+            width: 90%;
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .fake-main .row {
+            height: 36px;
+            border-radius: 8px;
+            background: color-mix(in srgb, var(--panel) 70%, var(--window));
+            border: 1px solid var(--border-soft);
+        }
+
+        .fake-main .row.short {
+            width: 58%;
+        }
+
+        /* OS dialog frame 940 × 620 */
+        .os-window {
+            position: absolute;
+            left: 230px;
+            top: 120px;
+            width: 940px;
+            height: 620px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 26px 70px rgba(0, 0, 0, .42);
+        }
+
+        .win-titlebar {
+            height: 34px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 6px 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .win-title img {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+            flex: none;
+        }
+
+        .win-controls span {
+            width: 32px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .win-controls span.close {
+            font-size: 14px;
+        }
+
+        /* Shared control primitives */
+        .control {
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--window);
+            padding: 0 8px;
+            color: var(--text);
+            font-size: 12px;
+            min-width: 0;
+        }
+
+        .control.wide {
+            width: 100%;
+        }
+
+        .control.select::after {
+            content: "⌄";
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .control.spinner {
+            width: 86px;
+            justify-content: space-between;
+            padding: 0 2px 0 8px;
+        }
+
+        .control.spinner .steps {
+            display: inline-flex;
+            flex-direction: column;
+            line-height: .8;
+            color: var(--muted);
+            font-size: 8px;
+            padding-right: 4px;
+        }
+
+        .control.muted {
+            color: var(--muted);
+        }
+
+        .btn {
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0 11px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent-2);
+            color: #fff;
+        }
+
+        .btn.ghost {
+            border-color: transparent;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .btn.small {
+            height: 26px;
+            padding: 0 8px;
+            font-size: 11px;
+        }
+
+        .check {
+            width: 15px;
+            height: 15px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            display: inline-grid;
+            place-items: center;
+            flex: none;
+        }
+
+        .check.on {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .switch {
+            width: 32px;
+            height: 18px;
+            border-radius: 99px;
+            background: var(--accent);
+            position: relative;
+            flex: none;
+        }
+
+        .switch::after {
+            content: "";
+            position: absolute;
+            right: 2px;
+            top: 2px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fff;
+        }
+
+        .swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            flex: none;
+        }
+
+        .swatch.selected {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .current-dialog {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .current-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .current-side {
+            width: 205px;
+            min-width: 185px;
+            max-width: 230px;
+            flex: none;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: color-mix(in srgb, var(--panel) 55%, var(--sidebar));
+            border-right: 1px solid var(--border-soft);
+        }
+
+        .current-nav-item {
+            height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 10px;
+            border-radius: 6px;
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .current-nav-item .ico {
+            color: var(--muted);
+        }
+
+        .current-nav-item.active {
+            background: color-mix(in srgb, var(--text) 8%, transparent);
+            color: var(--text);
+        }
+
+        .current-content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 18px 18px 8px;
+            gap: 12px;
+        }
+
+        .current-title {
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin: 0;
+            letter-spacing: -.02em;
+        }
+
+        .current-scroll {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-right: 4px;
+        }
+
+        .current-fieldset {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .current-fieldset-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .current-grid {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            column-gap: 12px;
+            row-gap: 8px;
+            align-items: center;
+        }
+
+        .current-grid .label {
+            font-size: 12px;
+            color: var(--text);
+            min-width: 92px;
+        }
+
+        .current-grid .val {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .current-grid .control.select {
+            width: 240px;
+        }
+
+        .current-footer {
+            border-top: 1px solid var(--border-soft);
+            padding: 12px 18px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            flex: none;
+        }
+
+        /* ============================================================
+           PROPOSED — structured settings workspace
+           ============================================================ */
+        .proposed-dialog {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .proposed-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+        }
+
+        .proposed-side {
+            width: 214px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border-soft);
+            padding: 12px 10px 10px;
+        }
+
+        .side-head {
+            padding: 0 8px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .side-head .glyph {
+            width: 26px;
+            height: 26px;
+            border-radius: 7px;
+            display: grid;
+            place-items: center;
+            background: var(--accent-soft);
+            color: var(--accent);
+            flex: none;
+        }
+
+        .side-head strong {
+            font-size: 13px;
+            font-weight: 700;
+            display: block;
+            line-height: 1.15;
+        }
+
+        .side-head small {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .nav-group {
+            margin: 8px 8px 4px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .nav-group:first-of-type {
+            margin-top: 6px;
+        }
+
+        .nav-item {
+            height: 32px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 9px;
+            border-radius: 7px;
+            color: var(--text-2);
+            font-size: 12.5px;
+            margin-bottom: 2px;
+            position: relative;
+        }
+
+        .nav-item .ico {
+            color: var(--muted);
+        }
+
+        .nav-item.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-weight: 650;
+        }
+
+        .nav-item.active .ico {
+            color: var(--accent);
+        }
+
+        .nav-item .dirty-dot {
+            margin-left: auto;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .side-foot {
+            margin-top: auto;
+            padding: 9px 9px 2px;
+            border-top: 1px solid var(--border-soft);
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .side-foot b {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .proposed-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--window);
+        }
+
+        .settings-head {
+            flex: none;
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 16px 20px 13px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .settings-head .titles {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .settings-head h1 {
+            margin: 0;
+            font-size: 20px;
+            line-height: 1.2;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .settings-head p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .search-box {
+            width: 280px;
+            flex: none;
+            height: 31px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--window);
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        .search-box input {
+            border: 0;
+            outline: 0;
+            background: transparent;
+            width: 100%;
+            color: var(--text);
+            font-size: 11.5px;
+        }
+
+        .search-box input::placeholder {
+            color: var(--muted);
+        }
+
+        .search-box kbd {
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 0 4px;
+            font-size: 9.5px;
+            color: var(--muted);
+            background: var(--panel-2);
+            font-family: var(--sans);
+        }
+
+        .settings-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 16px 20px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: color-mix(in srgb, var(--panel) 62%, var(--window));
+            padding: 13px 14px 12px;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 9px;
+        }
+
+        .card-head h2 {
+            margin: 0;
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+        }
+
+        .card-head span {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .card-rows {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .srow {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.05fr);
+            gap: 16px;
+            align-items: center;
+            padding: 8px 0;
+        }
+
+        .srow + .srow {
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .srow .slabel {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .srow .shint {
+            color: var(--muted);
+            font-size: 10.8px;
+            margin-top: 2px;
+            line-height: 1.4;
+        }
+
+        .srow .scontrol {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .srow .scontrol .control.select {
+            flex: 1;
+            min-width: 150px;
+            max-width: 230px;
+        }
+
+        .theme-current {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 8px 4px 5px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--window);
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .theme-chip {
+            width: 28px;
+            height: 19px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: linear-gradient(135deg, #10151d 50%, #f4f7fb 50%);
+            flex: none;
+        }
+
+        .accent-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .accent-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            display: grid;
+            place-items: center;
+            padding: 0;
+        }
+
+        .accent-btn .swatch {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .reset-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--window);
+            display: inline-grid;
+            place-items: center;
+            color: var(--muted);
+        }
+
+        .type-preview {
+            margin-top: 2px;
+            border: 1px dashed var(--border);
+            border-radius: 7px;
+            padding: 9px 11px;
+            background: var(--window);
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .type-preview strong {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+        }
+
+        .type-preview span {
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .type-preview small {
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .readonly-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            border-radius: 7px;
+            background: var(--accent-soft);
+            color: var(--text-2);
+            padding: 8px 10px;
+            font-size: 10.8px;
+            line-height: 1.45;
+        }
+
+        .readonly-note .ico {
+            color: var(--accent);
+            margin-top: 1px;
+        }
+
+        .settings-footer {
+            flex: none;
+            border-top: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 45%, var(--window));
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dirty-state {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--text-2);
+            font-size: 11.5px;
+        }
+
+        .dirty-dot-inline {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .dirty-state small {
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .footer-spacer {
+            flex: 1;
+        }
+
+        .footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        /* Numbered callouts (proposed only, visible with Notes open) */
+        .callout {
+            position: absolute;
+            z-index: 5;
+            width: 21px;
+            height: 21px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 10.5px;
+            font-weight: 750;
+            background: var(--accent);
+            color: #fff;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.55);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 360px;
+            z-index: 60;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            padding: 22px 20px 30px;
+            overflow-y: auto;
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            box-shadow: -18px 0 48px rgba(0, 0, 0, .24);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 980px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 5px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 10px;
+            margin-bottom: 15px;
+            border: 1px solid color-mix(in srgb, var(--warning) 34%, var(--border));
+            background: var(--warning-soft);
+            color: var(--warning);
+            border-radius: 7px;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .note-block {
+            margin-bottom: 16px;
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 12px;
+            font-weight: 750;
+            letter-spacing: .01em;
+        }
+
+        .note-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .note-list li {
+            display: flex;
+            gap: 8px;
+            color: var(--text-2);
+            font-size: 11.2px;
+            line-height: 1.5;
+        }
+
+        .note-list .n {
+            flex: none;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            margin-top: 1px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+            display: grid;
+            place-items: center;
+        }
+
+        .note-list b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list code, .anchor-table code {
+            font-family: var(--mono);
+            font-size: 10px;
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 0 4px;
+            color: var(--text-2);
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 9px;
+            line-height: 1.5;
+        }
+
+        .anchor-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10.3px;
+        }
+
+        .anchor-table th {
+            text-align: left;
+            color: var(--muted);
+            font-weight: 650;
+            padding: 0 6px 5px 0;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .anchor-table td {
+            padding: 5px 6px 5px 0;
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            vertical-align: top;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-save" viewBox="0 0 24 24">
+        <path d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/>
+    </symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24">
+        <path d="M4 4v6h6M20 20v-6h-6"/>
+        <path d="M20 8A8 8 0 0 0 6 6L4 10M4 16a8 8 0 0 0 14 2l2-4"/>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>
+        <circle cx="16" cy="6" r="2"/>
+        <circle cx="10" cy="12" r="2"/>
+        <circle cx="18" cy="18" r="2"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>
+    </symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24">
+        <rect x="6" y="4" width="12" height="17" rx="2"/>
+        <path d="M9 4V3h6v1M9 10h6M9 14h6"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M8 5v14l11-7z"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 14a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 0 0-5.7-5.7L11 7"/>
+        <path d="M14 10a4 4 0 0 0-5.7 0L6 12.3a4 4 0 0 0 5.7 5.7L13 17"/>
+    </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="m21 15-5-5L5 21"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6" height="6" rx="1"/>
+        <rect x="14" y="4" width="6" height="6" rx="1"/>
+        <rect x="4" y="14" width="6" height="6" rx="1"/>
+        <rect x="14" y="14" width="6" height="6" rx="1"/>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Settings dialog</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Settings</strong> — 940 × 620 modal dialog; same Appearance data in both views.</div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Settings dialog reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.6 reconstruction</strong><span class="pill">settings dialog · default section</span>
+                </div>
+                <div class="board-note right"><span class="pill">940 × 620</span></div>
+
+                <div class="os-window">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Settings</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="current-dialog">
+                        <div class="current-body">
+                            <aside class="current-side" aria-label="Settings sections">
+                                <div class="current-nav-item active">
+                                    <svg class="ico">
+                                        <use href="#i-sun"/>
+                                    </svg>
+                                    Appearance
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-folder"/>
+                                    </svg>
+                                    Downloads
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-activity"/>
+                                    </svg>
+                                    Connection
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-clipboard"/>
+                                    </svg>
+                                    System
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-play"/>
+                                    </svg>
+                                    Automation
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-link"/>
+                                    </svg>
+                                    Viper
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-image"/>
+                                    </svg>
+                                    Hosts
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-grid"/>
+                                    </svg>
+                                    Posts
+                                </div>
+                                <div class="current-nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-eye"/>
+                                    </svg>
+                                    Viewers
+                                </div>
+                            </aside>
+                            <div class="current-content">
+                                <h1 class="current-title">Appearance</h1>
+                                <div class="current-scroll">
+                                    <div class="current-fieldset">
+                                        <div class="current-fieldset-title">Theme</div>
+                                        <div class="current-grid">
+                                            <span class="label">Color theme</span>
+                                            <div class="val">
+                                                <div class="control select" style="max-width:240px">Cupertino Dark</div>
+                                            </div>
+                                            <span class="label">Accent color</span>
+                                            <div class="val">
+                                                <div class="accent-row">
+                                                    <span class="swatch" style="background:#007aff" title="Blue"></span>
+                                                    <span class="swatch" style="background:#8250df"
+                                                          title="Purple"></span>
+                                                    <span class="swatch" style="background:#bf3989" title="Pink"></span>
+                                                    <span class="swatch" style="background:#c4432b"
+                                                          title="Coral"></span>
+                                                    <span class="swatch" style="background:#1a7f37"
+                                                          title="Green"></span>
+                                                    <span class="swatch" style="background:#bc4c00"
+                                                          title="Orange"></span>
+                                                </div>
+                                                <div class="control" style="width:86px"><span class="swatch"
+                                                                                              style="background:#007aff;width:14px;height:14px"></span>#007aff
+                                                </div>
+                                                <span class="reset-icon"><svg class="ico sm"><use
+                                                        href="#i-rotate"/></svg></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="current-fieldset">
+                                        <div class="current-fieldset-title">Typography</div>
+                                        <div class="current-grid">
+                                            <span class="label">Font family</span>
+                                            <div class="val">
+                                                <div class="control select" style="max-width:240px">System default</div>
+                                            </div>
+                                            <span class="label">Font size</span>
+                                            <div class="val">
+                                                <div class="control spinner">14<span class="steps">▴<br>▾</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="current-footer">
+                            <button type="button" class="btn primary">
+                                <svg class="ico sm">
+                                    <use href="#i-save"/>
+                                </svg>
+                                Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — structured settings workspace
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Settings dialog">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Proposed · grouped settings workspace</strong><span class="pill">search · scope-aware nav · staged save</span>
+                </div>
+                <div class="board-note right"><span class="pill">940 × 620</span></div>
+
+                <div class="os-window">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Settings</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="proposed-dialog">
+                        <div class="proposed-body">
+                            <aside class="proposed-side" aria-label="Settings sections">
+                                <div class="side-head">
+                                    <span class="glyph"><svg class="ico"><use href="#i-sliders"/></svg></span>
+                                    <span><strong>Settings</strong><small>VRipper 7.6</small></span>
+                                </div>
+                                <div class="nav-group">This device</div>
+                                <div class="nav-item active">
+                                    <svg class="ico">
+                                        <use href="#i-sun"/>
+                                    </svg>
+                                    Appearance<span class="dirty-dot"></span></div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-eye"/>
+                                    </svg>
+                                    Viewing
+                                </div>
+                                <div class="nav-group">Server</div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-folder"/>
+                                    </svg>
+                                    Downloads
+                                </div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-activity"/>
+                                    </svg>
+                                    Connection
+                                </div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-clipboard"/>
+                                    </svg>
+                                    System
+                                </div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-play"/>
+                                    </svg>
+                                    Automation
+                                </div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-link"/>
+                                    </svg>
+                                    Viper
+                                </div>
+                                <div class="nav-item">
+                                    <svg class="ico">
+                                        <use href="#i-image"/>
+                                    </svg>
+                                    Hosts
+                                </div>
+                                <div class="side-foot">
+                                    <b>This device</b> preferences stay local.<br>
+                                    <b>Server</b> changes are sent when you save.
+                                </div>
+                            </aside>
+
+                            <div class="proposed-main">
+                                <header class="settings-head">
+                                    <div class="titles">
+                                        <h1>Appearance</h1>
+                                        <p>Theme, accent color and typography for this device.</p>
+                                    </div>
+                                    <div class="search-box" role="search">
+                                        <svg class="ico sm">
+                                            <use href="#i-search"/>
+                                        </svg>
+                                        <input type="search" placeholder="Search settings…"
+                                               aria-label="Search settings">
+                                        <kbd>/</kbd>
+                                    </div>
+                                </header>
+
+                                <div class="settings-scroll">
+                                    <section class="card" aria-label="Theme">
+                                        <div class="card-head"><h2>Theme</h2><span>Window chrome and base palette</span>
+                                        </div>
+                                        <div class="card-rows">
+                                            <div class="srow">
+                                                <div>
+                                                    <div class="slabel">Color theme</div>
+                                                    <div class="shint">Selects the light or dark variant of the
+                                                        interface.
+                                                    </div>
+                                                </div>
+                                                <div class="scontrol">
+                                                    <div class="control select">Cupertino Dark</div>
+                                                    <span class="theme-current"><span class="theme-chip"></span>Dark preview</span>
+                                                </div>
+                                            </div>
+                                            <div class="srow">
+                                                <div>
+                                                    <div class="slabel">Accent color</div>
+                                                    <div class="shint">Used for selected rows, primary buttons and focus
+                                                        rings.
+                                                    </div>
+                                                </div>
+                                                <div class="scontrol">
+                                                    <div class="accent-row">
+                                                        <button type="button" class="accent-btn" title="Blue"
+                                                                aria-label="Blue"><span class="swatch selected"
+                                                                                        style="background:#007aff"></span>
+                                                        </button>
+                                                        <button type="button" class="accent-btn" title="Purple"
+                                                                aria-label="Purple"><span class="swatch"
+                                                                                          style="background:#8250df"></span>
+                                                        </button>
+                                                        <button type="button" class="accent-btn" title="Pink"
+                                                                aria-label="Pink"><span class="swatch"
+                                                                                        style="background:#bf3989"></span>
+                                                        </button>
+                                                        <button type="button" class="accent-btn" title="Coral"
+                                                                aria-label="Coral"><span class="swatch"
+                                                                                         style="background:#c4432b"></span>
+                                                        </button>
+                                                        <button type="button" class="accent-btn" title="Green"
+                                                                aria-label="Green"><span class="swatch"
+                                                                                         style="background:#1a7f37"></span>
+                                                        </button>
+                                                        <button type="button" class="accent-btn" title="Orange"
+                                                                aria-label="Orange"><span class="swatch"
+                                                                                          style="background:#bc4c00"></span>
+                                                        </button>
+                                                    </div>
+                                                    <div class="control" style="width:88px"><span class="swatch"
+                                                                                                  style="background:#007aff;width:14px;height:14px"></span>#007aff
+                                                    </div>
+                                                    <span class="reset-icon" title="Use the theme's default accent"><svg
+                                                            class="ico sm"><use href="#i-rotate"/></svg></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section class="card" aria-label="Typography">
+                                        <div class="card-head"><h2>Typography</h2><span>Applies to every screen and table</span>
+                                        </div>
+                                        <div class="card-rows">
+                                            <div class="srow">
+                                                <div>
+                                                    <div class="slabel">Font family</div>
+                                                    <div class="shint">Choose any installed family, or keep the platform
+                                                        default.
+                                                    </div>
+                                                </div>
+                                                <div class="scontrol">
+                                                    <div class="control select">System default</div>
+                                                </div>
+                                            </div>
+                                            <div class="srow">
+                                                <div>
+                                                    <div class="slabel">Font size</div>
+                                                    <div class="shint">Base size (8–28). Tables, lists and dialogs scale
+                                                        in relative steps.
+                                                    </div>
+                                                </div>
+                                                <div class="scontrol">
+                                                    <div class="control spinner">14<span class="steps">▴<br>▾</span>
+                                                    </div>
+                                                    <div class="type-preview" aria-hidden="true">
+                                                        <strong>Page title</strong>
+                                                        <span>Item title</span>
+                                                        <small>Meta caption</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <div class="readonly-note">
+                                        <svg class="ico sm">
+                                            <use href="#i-info"/>
+                                        </svg>
+                                        <span>Appearance changes preview immediately. <b>Save</b> keeps them; <b>Cancel</b> restores the previous look.</span>
+                                    </div>
+                                </div>
+
+                                <footer class="settings-footer">
+                                    <div class="dirty-state">
+                                        <span class="dirty-dot-inline"></span>
+                                        <span><b>1 unsaved change</b> <small>· Appearance</small></span>
+                                    </div>
+                                    <button type="button" class="btn ghost small">
+                                        <svg class="ico sm">
+                                            <use href="#i-rotate"/>
+                                        </svg>
+                                        Reset section
+                                    </button>
+                                    <span class="footer-spacer"></span>
+                                    <div class="footer-actions">
+                                        <button type="button" class="btn">Cancel</button>
+                                        <button type="button" class="btn primary">
+                                            <svg class="ico sm">
+                                                <use href="#i-save"/>
+                                            </svg>
+                                            Save changes
+                                        </button>
+                                    </div>
+                                </footer>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Numbered callouts, visible with Notes open -->
+                <span class="callout" style="left: 846px; top: 145px" aria-hidden="true">1</span>
+                <span class="callout" style="left: 1043px; top: 150px" aria-hidden="true">2</span>
+                <span class="callout" style="left: 1013px; top: 206px" aria-hidden="true">3</span>
+                <span class="callout" style="left: 1018px; top: 356px" aria-hidden="true">4</span>
+                <span class="callout" style="left: 1038px; top: 512px" aria-hidden="true">5</span>
+                <span class="callout" style="left: 1043px; top: 750px" aria-hidden="true">6</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Settings dialog · review</div>
+    <h3>Nine peer sections,<br>one Save button</h3>
+    <p class="lede">Settings works, but the dialog treats device preferences and server configuration as nine equal
+        lists, hides scope and consequences, and gives no feedback before Save.</p>
+    <div class="verdict">
+        <svg class="ico sm">
+            <use href="#i-alert"/>
+        </svg>
+        Solid controls · weak information architecture
+    </div>
+
+    <div class="note-block">
+        <h4>Current friction in v7.6</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Nine flat sections mix two scopes.</b> Appearance / Posts / Viewers are
+                client-side; Downloads / Connection / System / Automation / Viper / Hosts are server settings. Nothing
+                says where a value lives or who receives it.
+            </li>
+            <li><span class="n">2</span><b>No search or grouping.</b> Users must remember which section owns a setting;
+                “Hosts” is dynamic, long, and easy to miss.
+            </li>
+            <li><span class="n">3</span><b>No Cancel or dirty state.</b> The footer only has Save. Closing the dialog
+                discards silently, while Appearance and Post/Viewer preferences behave differently (immediate vs
+                staged).
+            </li>
+            <li><span class="n">4</span><b>Form chrome is thin and inconsistent.</b> Fieldsets are plain bordered boxes
+                with mixed casing (Title Case vs sentence case), no descriptions, and a fixed max-content label column
+                that jumps between sections.
+            </li>
+            <li><span class="n">5</span><b>Large empty canvas.</b> At 940 × 620 the Appearance section uses a small
+                top-left corner; long sections (Automation, Hosts) become dense walls with no grouping rhythm.
+            </li>
+            <li><span class="n">6</span><b>No reset or preview.</b> Accent swatches are unlabeled dots with tooltips,
+                font size shows no preview, and there is no way to restore a section or return to theme defaults besides
+                the tiny reset icon.
+            </li>
+        </ul>
+    </div>
+
+    <div class="note-block">
+        <h4>Proposed response</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Scope-aware navigation.</b> Group sections into <b>This device</b>
+                (Appearance,
+                Viewing) and the session target — <b>Server</b> in remote sessions, <b>Application</b> in local sessions
+                —
+                for Downloads, Connection, System, Automation, Viper and Hosts, with a footer note explaining
+                persistence.
+            </li>
+            <li><span class="n">•</span><b>One place per setting.</b> Layout, density, tile size, preview popups and
+                filmstrip controls live on the surfaces they affect (Downloads view options, Post window command bar,
+                Viewer
+                toolbar) instead of editing the same value from Settings. The empty Posts section is removed; Viewing
+                keeps
+                only non-contextual tuning (fade, mouse wheel, caches, preloading) plus the Post window geometry reset.
+            </li>
+            <li><span class="n">2</span><b>Search across settings.</b> Shared 280 × 31 settings search box filters
+                sections and individual rows, jumping to the matching section.
+            </li>
+            <li><span class="n">3</span><b>Section header context.</b> Page title plus one-sentence description of what
+                the section controls; replaces the bare title with actionable framing.
+            </li>
+            <li><span class="n">4</span><b>Consistent setting cards.</b> Every fieldset becomes a card with a heading
+                and short subtitle. Each row has label + helper text on the left and control on the right, with wrapped
+                controls for long rows.
+            </li>
+            <li><span class="n">5</span><b>Unified staged Save.</b> All sections stage edits uniformly and show a
+                per-section dirty dot; Appearance previews live. Footer shows dirty summary, <b>Reset section</b>, <b>Cancel</b>,
+                and <b>Save changes</b> (disabled while clean). Esc = Cancel, Enter = Save when valid.
+            </li>
+            <li><span class="n">6</span><b>Readable feedback.</b> Labeled accent presets with a selected ring, live
+                font-size specimen in the row, and an explicit note that previews revert on Cancel.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts 1–6 map to the proposed frame. Both views show the same Appearance state
+            (Cupertino Dark, Blue accent, System default, 14).</p>
+    </div>
+
+    <div class="note-block">
+        <h4>Code anchors</h4>
+        <table class="anchor-table">
+            <thead>
+            <tr>
+                <th>Area</th>
+                <th>File</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>Dialog shell, sidebar, footer, save/commit</td>
+                <td><code>.../fragments/SettingsFragment.kt</code></td>
+            </tr>
+            <tr>
+                <td>Appearance fields, theme/accent/font controls</td>
+                <td><code>.../fragments/AppearanceSettingsFragment.kt</code></td>
+            </tr>
+            <tr>
+                <td>Post window geometry reset, wheel/fade/cache tuning</td>
+                <td><code>.../fragments/ViewingSettingsFragment.kt</code></td>
+            </tr>
+            <tr>
+                <td>Downloads view options (density, preview, tile size)</td>
+                <td><code>.../components/views/PostsView.kt</code></td>
+            </tr>
+            <tr>
+                <td>Server sections &amp; host settings</td>
+                <td><code>.../fragments/*SettingsFragment.kt</code></td>
+            </tr>
+            <tr>
+                <td>Form grid / fieldset DSL</td>
+                <td><code>.../fx/Forms.kt</code></td>
+            </tr>
+            <tr>
+                <td>Theme, accent and font scaling</td>
+                <td><code>.../utils/AppThemeManager.kt</code>, <code>.../utils/WidgetSettings.kt</code></td>
+            </tr>
+            <tr>
+                <td>Settings save transport</td>
+                <td><code>.../controller/SettingsController.kt</code></td>
+            </tr>
+            <tr>
+                <td>Shared search box &amp; page styles</td>
+                <td><code>.../components/SearchField.kt</code>, <code>.../resources/me/vripper/gui/controls.css</code>
+                </td>
+            </tr>
+            <tr>
+                <td>Semantic typography tokens</td>
+                <td><code>.../utils/Typography.kt</code>, <code>.../resources/me/vripper/gui/typography.css</code></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const DESIGN_WIDTH = 1400;
+        const DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+
+        function setView(view, updateHash) {
+            body.dataset.view = view;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === view)));
+            if (updateHash) history.replaceState(null, '', '#' + view);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+
+        function setTheme(theme) {
+            document.documentElement.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+        });
+
+        const notesToggle = document.getElementById('notesToggle');
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+
+        if (location.hash === '#current') setView('current', false);
+        else if (location.hash === '#proposed') setView('proposed', false);
+        else setView('proposed', false);
+    })();
+</script>
+</body>
+</html>

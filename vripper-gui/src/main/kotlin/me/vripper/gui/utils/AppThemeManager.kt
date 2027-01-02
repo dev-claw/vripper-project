@@ -1,25 +1,18 @@
 package me.vripper.gui.utils
 
-import atlantafx.base.theme.CupertinoDark
-import atlantafx.base.theme.CupertinoLight
-import atlantafx.base.theme.Dracula
-import atlantafx.base.theme.NordDark
-import atlantafx.base.theme.NordLight
-import atlantafx.base.theme.PrimerDark
-import atlantafx.base.theme.PrimerLight
-import atlantafx.base.theme.Theme
+import atlantafx.base.theme.*
 import javafx.application.Application
 import javafx.application.Platform
 import javafx.collections.ListChangeListener
 import javafx.css.PseudoClass
 import javafx.scene.Parent
 import javafx.scene.Scene
+import javafx.scene.control.PopupControl
 import javafx.scene.paint.Color
 import javafx.stage.Window
 import me.vripper.gui.model.WidgetsViewModel
 import java.nio.charset.StandardCharsets
-import java.util.Base64
-import java.util.Locale
+import java.util.*
 import kotlin.math.roundToInt
 
 object AppThemeManager {
@@ -40,12 +33,21 @@ object AppThemeManager {
     const val MIN_FONT_SIZE = 8
     const val MAX_FONT_SIZE = 28
 
+    private const val TYPOGRAPHY_STYLESHEET = "/me/vripper/gui/typography.css"
+    private const val CONTROLS_STYLESHEET = "/me/vripper/gui/controls.css"
+
     private val DARK = PseudoClass.getPseudoClass("dark")
     private val USER_CUSTOM = PseudoClass.getPseudoClass("user-custom")
+    private val typographyStylesheet: String? =
+        AppThemeManager::class.java.getResource(TYPOGRAPHY_STYLESHEET)?.toExternalForm()
+    private val controlsStylesheet: String? =
+        AppThemeManager::class.java.getResource(CONTROLS_STYLESHEET)?.toExternalForm()
 
     private val SCALED_ICON_CLASSES = mapOf(
         "vripper-icon-thumb" to 22.0,
         "vripper-icon-status" to 11.0,
+        "vripper-icon-row-action" to 14.0,
+        "vripper-icon-table-menu" to 14.0,
         "vripper-icon-meta" to 10.0,
         "vripper-icon-empty" to 44.0,
         "vripper-icon-nav" to 15.0,
@@ -62,6 +64,18 @@ object AppThemeManager {
     private var appliedTheme: String? = null
     private var appliedDarkMode: Boolean? = null
     private var windowListenerInstalled = false
+
+    // Every window scene we have styled, including hidden popup scenes. JavaFX
+    // reuses ContextMenu scenes, and only copies the owner scene stylesheets
+    // when the popup scene has none. Tracking scenes lets a font/theme change
+    // refresh popups that were shown earlier without waiting for them to open.
+    private val trackedScenes: MutableSet<Scene> =
+        Collections.newSetFromMap(WeakHashMap())
+
+    // Context menus are built once and reused, so their inline font style must
+    // follow Appearance changes while they are hidden as well as while shown.
+    private val trackedPopups: MutableSet<PopupControl> =
+        Collections.newSetFromMap(WeakHashMap())
 
     fun prepare(settings: WidgetsViewModel) {
         updateState(settings)
@@ -82,13 +96,48 @@ object AppThemeManager {
         installWindowListener()
         applyThemeIfNeeded()
 
-        val roots = linkedSetOf<Parent>()
-        scene?.root?.let(roots::add)
-        Window.getWindows().forEach { window ->
-            window.scene?.root?.let(roots::add)
+        val popupStyle = menuItemStyle()
+        trackedPopups.toList().forEach { popup ->
+            if (popup.style != popupStyle) {
+                popup.style = popupStyle
+            }
         }
-        roots.forEach(::applyToRoot)
+
+        val scenes = linkedSetOf<Scene>()
+        scene?.let(scenes::add)
+        Window.getWindows().forEach { window ->
+            window.scene?.let(scenes::add)
+        }
+        scenes.addAll(trackedScenes.toList())
+        scenes.forEach { trackedScene ->
+            trackedScene.root?.let(::applyToRoot)
+        }
     }
+
+    fun stylePopup(popup: PopupControl) {
+        trackedPopups.add(popup)
+        popup.style = menuItemStyle()
+    }
+
+    /**
+     * Inline font style for [PopupControl] instances (context menus). Context
+     * menus are built once and reused, so the current family/size is also
+     * pushed on every [apply] call instead of going stale after Appearance
+     * changes. Menu bar popups and nested submenus use the `.context-menu`
+     * scene stylesheet rules instead.
+     */
+    fun menuItemStyle(
+        family: String = fontFamily,
+        size: Int = fontSize,
+    ): String = buildList {
+        if (family.isNotBlank()) {
+            add("-fx-font-family: ${cssString(family)}")
+        }
+        add("-fx-font-size: ${size}px")
+    }.joinToString("; ", postfix = ";")
+
+    fun scaledIconSize(baseSize: Double): Int =
+        (baseSize * fontSize / DEFAULT_FONT_SIZE).roundToInt()
 
     private fun installWindowListener() {
         if (windowListenerInstalled) return
@@ -122,6 +171,7 @@ object AppThemeManager {
     private fun applyToRoot(root: Parent) {
         root.pseudoClassStateChanged(DARK, darkMode)
         applyCustomizations(root)
+        root.scene?.let(trackedScenes::add)
     }
 
     private fun updateState(settings: WidgetsViewModel) {
@@ -146,17 +196,24 @@ object AppThemeManager {
             }
         }
 
+        // Menu bar popups and nested submenus are separate ContextMenu scenes.
+        // They copy the owner scene's stylesheets before measuring, so the
+        // custom font must be available through the scene stylesheets and match
+        // the `.context-menu` content root as well as the regular window root.
+        // Otherwise a popup first lays out at the theme default (14 px) and
+        // shifts/clips after the window-listener styling is applied.
         val css = buildString {
-            append(".root:user-custom {\n")
+            append(".root:user-custom,\n.context-menu {\n")
             declarations.forEach { (name, value) ->
                 append("    ").append(name).append(": ").append(value).append(";\n")
             }
             append("}\n")
-            append(".root:user-custom .ikonli-font-icon {\n")
+            append(".root:user-custom .ikonli-font-icon,\n.context-menu .ikonli-font-icon {\n")
             append("    -fx-icon-size: ").append(fontSize + 2).append("px;\n")
             append("}\n")
             SCALED_ICON_CLASSES.forEach { (styleClass, baseSize) ->
-                append(".root:user-custom .ikonli-font-icon.").append(styleClass).append(" {\n")
+                append(".root:user-custom .ikonli-font-icon.").append(styleClass).append(",\n")
+                append(".context-menu .ikonli-font-icon.").append(styleClass).append(" {\n")
                 append("    -fx-icon-size: ")
                     .append((baseSize * fontSize / DEFAULT_FONT_SIZE).roundToInt())
                     .append("px;\n")
@@ -164,11 +221,28 @@ object AppThemeManager {
             }
         }
 
-        root.stylesheets.removeIf { it.startsWith("data:text/css") }
-        root.stylesheets.add(
-            "data:text/css;base64," +
+        val sheets = root.scene?.stylesheets ?: root.stylesheets
+        listOfNotNull(typographyStylesheet, controlsStylesheet).forEach { sheet ->
+            while (sheets.count { it == sheet } > 1) {
+                sheets.remove(sheet)
+            }
+            if (sheet !in sheets) {
+                sheets.add(sheet)
+            }
+        }
+        val dataSheet = "data:text/css;base64," +
                 Base64.getEncoder().encodeToString(css.toByteArray(StandardCharsets.UTF_8))
-        )
+        sheets.removeIf { it.startsWith("data:text/css") && it != dataSheet }
+        if (dataSheet !in sheets) {
+            sheets.add(dataSheet)
+        }
+        if (root.scene != null) {
+            // Keep the scene as the single source of truth so popups that copy
+            // its stylesheets always receive the current customisations.
+            root.stylesheets.removeIf {
+                it == typographyStylesheet || it == controlsStylesheet || it.startsWith("data:text/css")
+            }
+        }
         root.pseudoClassStateChanged(USER_CUSTOM, true)
     }
 

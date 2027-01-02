@@ -4,7 +4,6 @@ import javafx.beans.value.ObservableValue
 import javafx.collections.FXCollections
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
-import javafx.collections.transformation.FilteredList
 import javafx.collections.transformation.SortedList
 import javafx.event.EventTarget
 import javafx.scene.control.ListView
@@ -14,13 +13,12 @@ import javafx.util.Callback
 import me.vripper.gui.utils.TableId
 import me.vripper.gui.utils.TableLayouts
 import java.util.IdentityHashMap
-import java.util.function.Predicate
 import kotlin.reflect.KProperty1
 
 class SortedFilteredList<T>(
     val items: ObservableList<T> = FXCollections.observableArrayList(),
     initialPredicate: (T) -> Boolean = { true },
-    val filteredItems: FilteredList<T> = FilteredList(items, Predicate { initialPredicate(it) }),
+    val filteredItems: IncrementalFilteredList<T> = IncrementalFilteredList(items, initialPredicate),
     val sortedItems: SortedList<T> = SortedList(filteredItems),
 ) : ObservableList<T> by sortedItems {
 
@@ -28,9 +26,16 @@ class SortedFilteredList<T>(
         set(value) {
             field = value
             if (value != null) {
-                filteredItems.predicate = Predicate { value(it) }
+                filteredItems.setPredicate(value)
             }
         }
+
+    /**
+     * Re-evaluates a single item against the current predicate after an
+     * in-place mutation whose fields affect the filter. Unrelated rows are
+     * untouched; a change is emitted only when the item's visibility flips.
+     */
+    fun refreshItem(item: T): Boolean = filteredItems.refreshItem(item)
 
     fun bindTo(tableView: TableView<T>): SortedFilteredList<T> = apply {
         // The TableView must receive the actual SortedList, not this wrapper.

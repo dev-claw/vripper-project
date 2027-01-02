@@ -3,45 +3,48 @@ package me.vripper.gui.components.fragments
 import atlantafx.base.theme.Styles
 import javafx.animation.FadeTransition
 import javafx.animation.PauseTransition
-import javafx.beans.binding.Bindings
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.beans.property.SimpleIntegerProperty
+import javafx.beans.value.ChangeListener
 import javafx.geometry.Insets
-import javafx.geometry.Orientation
 import javafx.geometry.Pos
 import javafx.scene.Node
 import javafx.scene.control.*
 import javafx.scene.image.Image
-import javafx.scene.input.KeyCode
-import javafx.scene.input.KeyEvent
-import javafx.scene.input.MouseEvent
-import javafx.scene.input.ScrollEvent
-import javafx.scene.layout.BorderPane
-import javafx.scene.layout.Region
-import javafx.scene.layout.VBox
+import javafx.scene.input.*
+import javafx.scene.layout.*
+import javafx.scene.text.TextAlignment
 import javafx.stage.Stage
 import javafx.util.Duration
 import kotlinx.coroutines.*
 import me.vripper.entities.Status
+import me.vripper.endpoint.getOrNull
+import me.vripper.gui.components.iconGraphic
+import me.vripper.gui.components.withIconColor
 import me.vripper.gui.controller.ImageController
 import me.vripper.gui.controller.PostController
 import me.vripper.gui.controller.WidgetsController
 import me.vripper.gui.event.GuiEventBus
+import me.vripper.gui.fx.FX
+import me.vripper.gui.fx.Fragment
+import me.vripper.gui.fx.addClass
+import me.vripper.gui.fx.runLater
 import me.vripper.gui.model.ImageModel
+import me.vripper.gui.model.settings.ImageViewerSettingsModel
 import me.vripper.gui.utils.AppEndpointManager
 import me.vripper.gui.utils.ImageDecodeUtils
+import me.vripper.gui.utils.Typography
 import me.vripper.gui.utils.WidgetSettings
 import me.vripper.utilities.LoggerDelegate
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.FX
-import me.vripper.gui.fx.Fragment
-import me.vripper.gui.fx.runLater
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Aggregate in-memory cache usage of the open post workspace windows. */
+/** Aggregate in-memory cache usage of the open Post windows. */
 data class WorkspaceCacheStats(
     val windows: Int = 0,
     val decodedFrames: Int = 0,
@@ -51,21 +54,27 @@ data class WorkspaceCacheStats(
     val thumbnailBytes: Long = 0L,
 )
 
-class PostWorkspaceFragment : Fragment("Image Viewer") {
+class PostWorkspaceFragment : Fragment("Post window") {
 
     val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val sources: List<ImageSource> by param()
     val initialIndex: Int by param()
 
-    // Opened from the post list: start on the overview instead of the view.
-    val startInOverview: Boolean by param(false)
+    // Opened from the post list: start on Photos instead of Viewer.
+    val startInPhotos: Boolean by param(false)
 
     // Used by the refresh action to re-query the current download state.
     private val imageController: ImageController by inject()
     private val postController: PostController by inject()
     private val widgetsController: WidgetsController by inject()
     private val logger by LoggerDelegate()
+
+    // Shared live state for this post, consumed by the filmstrip and Photos mode.
+    private val workspaceState: PostWorkspaceState? = sources.firstOrNull()
+        ?.postEntityId
+        ?.takeIf { it >= 0 }
+        ?.let { PostWorkspaceState(it, imageController, postController) }
 
     private val indexProperty = SimpleIntegerProperty(
         initialIndex.coerceIn(0, (sources.size - 1).coerceAtLeast(0))
@@ -86,7 +95,6 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     // directly.
     private val canvas = ImageCanvasPane()
     private val imageView = canvas.imageView
-    private val emptyLabel = canvas.emptyLabel
 
     // Client-side viewer preferences (memory bounds and preloading).
     private val viewerSettings = WidgetSettings.loadSettings().imageViewerSettings
@@ -119,23 +127,22 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         currentIndex = { indexProperty.get() },
         missingPlaceholder = { missingPlaceholder },
         availableSize = {
-            val toolbarH = toolbar.layoutBounds.height
-            val statusH = statusBar.layoutBounds.height
+            val toolbarH = if (toolbar.isVisible) toolbar.layoutBounds.height else 0.0
+            val statusH = if (statusBar.isVisible) statusBar.layoutBounds.height else 0.0
+            val filmstripH = if (filmstrip.root.isVisible && filmstrip.root.isManaged) {
+                ViewFilmstrip.HEIGHT
+            } else {
+                0.0
+            }
             (root.width - SCROLLBAR_ALLOWANCE) to
-                    (root.height - toolbarH - statusH - SCROLLBAR_ALLOWANCE)
+                    (root.height - toolbarH - statusH - filmstripH - SCROLLBAR_ALLOWANCE)
         },
         outputScale = { root.scene?.window?.outputScaleX?.takeIf { it > 0.0 } ?: 1.0 },
         maxZoom = MAX_ZOOM,
         onZoomControls = { z, f ->
             // While browsing, the slider drives the thumbnail size; an async
             // image decode must not push the view zoom back into it.
-            if (!browseMode) {
-                updatingZoomControls = true
-                zoomSlider.min = f * 100.0
-                zoomSlider.max = MAX_ZOOM * 100.0
-                zoomSlider.value = z * 100.0
-                updatingZoomControls = false
-            }
+            if (!browseMode) updateZoomDisplay(z, f)
         },
         onTitleRefresh = { refreshTitle() },
         onZoomApplied = { immediate ->
@@ -145,27 +152,109 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         }
     )
 
-    private var toolbar: ToolBar
+    private val infoPanel = ViewInfoPanel { setInfoVisible(false) }
+
+    // Filmstrip lives under the canvas while Viewer mode is active. It reuses
+    // the same download-state semantics as the Photos tiles.
+    private val filmstrip = ViewFilmstrip(
+        sources = sources,
+        scope = coroutineScope,
+        workspaceState = workspaceState,
+        onSelect = { sourceIndex ->
+            if (sourceIndex == indexProperty.get() && imageView.image === missingPlaceholder) {
+                reloadCurrent()
+            } else {
+                navigateTo(sourceIndex)
+            }
+        },
+        onModelUpdated = { source, model -> onSourceModelUpdated(source, model) },
+    )
+    private val viewColumn = VBox(canvas.centerStack, filmstrip.root).apply {
+        VBox.setVgrow(canvas.centerStack, Priority.ALWAYS)
+    }
+    private val viewArea = StackPane(viewColumn, infoPanel.node).apply {
+        StackPane.setAlignment(infoPanel.node, Pos.TOP_RIGHT)
+        StackPane.setMargin(infoPanel.node, Insets(12.0, 12.0, 0.0, 0.0))
+    }
+    private val recoveryUi = buildRecoveryUi()
+
+    private var toolbar: HBox
     private val scrollPane = canvas.scrollPane
-    private val centerStack = canvas.centerStack
     private var zoomSlider: Slider
     private var zoomOutButton: Button
     private var zoomInButton: Button
-    private var fitButton: Button
-    private var fillButton: Button
-    private var statusLabel: Label
-    private var indexLabel: Label
+    private var zoomReadout: Label
+    private var fitButton: ToggleButton
+    private var fillButton: ToggleButton
+    private var viewControls: HBox
+    private var viewSpacer: Region
+    private var positionLabel: Label
+    private var filmstripToggle: ToggleButton
+    private var infoToggle: ToggleButton
+    private var fullscreenButton: Button
+    private var hintLabel: Label
+    private var statusFileNameLabel: Label
+    private var statusFactsLabel: Label
+    private var statusSummaryLabel: Label
+    private var statusHintsLabel: Label
+    private var statusViewBox: HBox
+    private var statusLeftStack: StackPane
     private var sourceLabel: Label
     private var statusBar: VBox
     private var progressBar: ProgressBar
+    private var postTitle = ""
+    private var recoveryWasDownloaded = false
+    private var attachedStage: Stage? = null
+    private var chromeHidden = false
+    private var pointerNearEdge = false
+    private var fullscreenActive = false
+    private var expectingFullscreenExit = false
+    private var nativeFullscreenExitAt = Long.MIN_VALUE
+    private val fullscreenHideTransition = PauseTransition(Duration.millis(1600.0)).apply {
+        setOnFinished {
+            if (attachedStage?.isFullScreen == true && !pointerNearEdge) {
+                setChromeHidden(true)
+            }
+        }
+    }
+    private val fullScreenListener = ChangeListener<Boolean> { _, _, isFullscreen ->
+        onFullScreenChanged(isFullscreen)
+    }
+    private val filmstripSettingListener = ChangeListener<Boolean> { _, _, visible ->
+        filmstripToggle.isSelected = visible
+        updateFilmstripVisibility()
+    }
+    private val wheelBehaviorListener = ChangeListener<String> { _, _, _ ->
+        updateHintText()
+    }
 
-    // Overview mode: a read-only details panel plus a virtualized grid or a
-    // table of every image. Double-clicking an entry switches back to view mode
-    // focused on that image. Built lazily on first use.
+    private data class RecoveryUi(
+        val card: VBox,
+        val iconBox: StackPane,
+        val icon: FontIcon,
+        val title: Label,
+        val body: Label,
+        val retryButton: Button,
+        val nextButton: Button,
+        val photosButton: Button,
+    )
+
+    private data class SourcePresentation(
+        val icon: Feather,
+        val text: String,
+        val explanation: String,
+    )
+
+    // Photos mode: a read-only details panel plus a virtualized grid or a
+    // table of every image. Double-clicking an entry switches back to Viewer
+    // mode focused on that image. Built lazily on first use.
     private var viewToggle: ToggleButton
     private var browseToggle: ToggleButton
+    private var browseSlot: HBox? = null
+    private var browseSeparator: Region? = null
     private var workspacePane: PostWorkspacePane? = null
     private var browseMode = false
+    private var browseSummary = ""
 
     // Guards the zoom slider against feedback loops while it is updated
     // programmatically.
@@ -201,132 +290,258 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     override val root = BorderPane().apply {
-        center = canvas.centerStack
-        BorderPane.setAlignment(canvas.centerStack, Pos.CENTER)
+        center = viewArea
+        BorderPane.setAlignment(viewArea, Pos.CENTER)
 
-        val modeGroup = ToggleGroup()
-        viewToggle = ToggleButton("View").apply {
-            graphic = FontIcon.of(Feather.EYE)
-            toggleGroup = modeGroup
-            isSelected = true
-            tooltip = Tooltip("View the image")
-            setOnAction {
-                if (!isSelected) {
-                    isSelected = true
-                } else {
-                    setMode(browse = false)
+        fun toolSeparator() = Region().apply {
+            addClass("vripper-tool-sep")
+        }
+
+        fun segmentedBox(buttons: List<ToggleButton>): HBox {
+            val group = ToggleGroup()
+            buttons.forEachIndexed { index, button ->
+                button.toggleGroup = group
+                button.addClass("vripper-seg-btn")
+                if (index == 0) button.addClass("vripper-seg-first")
+                if (index == buttons.lastIndex) button.addClass("vripper-seg-last")
+                button.minWidth = Region.USE_PREF_SIZE
+                button.minHeight = 26.0
+                button.prefHeight = 26.0
+                button.maxHeight = 26.0
+                button.contentDisplay = ContentDisplay.LEFT
+                button.graphicTextGap = 5.0
+            }
+            return HBox().apply {
+                addClass("vripper-seg")
+                alignment = Pos.CENTER_LEFT
+                buttons.forEachIndexed { index, button ->
+                    if (index > 0) {
+                        children += Region().apply { addClass("vripper-seg-divider") }
+                    }
+                    children += button
                 }
             }
         }
-        browseToggle = ToggleButton("Overview").apply {
-            graphic = FontIcon.of(Feather.GRID)
-            toggleGroup = modeGroup
-            tooltip = Tooltip("Overview: details and all images")
-            setOnAction {
-                if (!isSelected) {
-                    isSelected = true
-                } else {
-                    setMode(browse = true)
+
+        fun modeToggle(text: String, feather: Feather, tooltipText: String, action: () -> Unit) =
+            ToggleButton(text, iconGraphic(FontIcon.of(feather).apply { iconSize = 14 })).apply {
+                addClass(Typography.META, Typography.WEIGHT_SEMIBOLD)
+                tooltip = Tooltip(tooltipText)
+                setOnAction {
+                    if (!isSelected) {
+                        isSelected = true
+                    } else {
+                        action()
+                    }
                 }
             }
+
+        browseToggle = modeToggle(
+            "Photos",
+            Feather.GRID,
+            "Photos: details and all images",
+        ) { setMode(browse = true) }
+        viewToggle = modeToggle(
+            "Viewer",
+            Feather.EYE,
+            "Single-image viewer",
+        ) { setMode(browse = false) }.apply { isSelected = true }
+        val modeBox = segmentedBox(listOf(browseToggle, viewToggle))
+
+        fun iconButton(feather: Feather, tooltipText: String, action: () -> Unit) =
+            Button("", iconGraphic(FontIcon.of(feather).apply { iconSize = 14 })).apply {
+                addClass("vripper-icon-btn")
+                tooltip = Tooltip(tooltipText)
+                setOnAction { action() }
+            }
+
+        val prevButton = iconButton(Feather.ARROW_LEFT, "Previous image [Left]") { navigate(-1) }
+        val nextButton = iconButton(Feather.ARROW_RIGHT, "Next image [Right]") { navigate(1) }
+
+        positionLabel = Label().apply {
+            addClass("vripper-pos-chip", Typography.CAPTION, Typography.WEIGHT_SEMIBOLD)
+            alignment = Pos.CENTER
+            minWidth = Region.USE_PREF_SIZE
+            maxWidth = Region.USE_PREF_SIZE
         }
 
-        val prevButton = Button().apply {
-            graphic = FontIcon.of(Feather.ARROW_LEFT)
-            styleClass.add(Styles.BUTTON_ICON)
-            setOnAction { navigate(-1) }
-        }
-
-        val nextButton = Button().apply {
-            graphic = FontIcon.of(Feather.ARROW_RIGHT)
-            styleClass.add(Styles.BUTTON_ICON)
-            setOnAction { navigate(1) }
-        }
-
-        zoomOutButton = Button().apply {
-            graphic = FontIcon.of(Feather.ZOOM_OUT)
-            styleClass.add(Styles.BUTTON_ICON)
-            setOnAction { zoomOut() }
-        }
-
+        zoomOutButton = iconButton(Feather.ZOOM_OUT, "Zoom out [−]") { zoomOut() }
         zoomSlider = Slider(viewZoom.fitZoom * 100.0, MAX_ZOOM * 100.0, viewZoom.zoom * 100.0).apply {
-            prefWidth = 160.0
+            addClass("vripper-zoom-slider")
+            minWidth = 64.0
+            prefWidth = 112.0
+            maxWidth = 112.0
             blockIncrement = 10.0
         }
-
-        zoomInButton = Button().apply {
-            graphic = FontIcon.of(Feather.ZOOM_IN)
-            styleClass.add(Styles.BUTTON_ICON)
-            setOnAction { zoomIn() }
+        zoomReadout = Label().apply {
+            addClass("vripper-zoom-readout", Typography.CAPTION, Typography.WEIGHT_BOLD)
+            alignment = Pos.CENTER_RIGHT
+            text = "${(viewZoom.zoom * 100.0).roundToInt()}%"
+        }
+        zoomInButton = iconButton(Feather.ZOOM_IN, "Zoom in [+]") { zoomIn() }
+        val zoomBox = HBox(4.0, zoomOutButton, zoomSlider, zoomReadout, zoomInButton).apply {
+            addClass("vripper-zoom-group")
+            alignment = Pos.CENTER
         }
 
-        fitButton = Button("Fit").apply {
-            tooltip = Tooltip("Fit to window")
+        fitButton = ToggleButton("Fit").apply {
+            addClass(Typography.META, Typography.WEIGHT_SEMIBOLD)
+            tooltip = Tooltip("Fit to window [0]")
             setOnAction { viewZoom.setZoom(viewZoom.fitZoom) }
         }
-
-        fillButton = Button("100%").apply {
+        fillButton = ToggleButton("100%").apply {
+            addClass(Typography.META, Typography.WEIGHT_SEMIBOLD)
+            tooltip = Tooltip("Actual size (100%)")
             setOnAction { viewZoom.setZoom(1.0) }
         }
+        val presetBox = segmentedBox(listOf(fitButton, fillButton))
 
-        toolbar = ToolBar(
-            browseToggle,
-            viewToggle,
-            Separator(Orientation.VERTICAL),
-            prevButton,
-            nextButton,
-            Separator(Orientation.VERTICAL),
-            fitButton,
-            zoomOutButton,
-            zoomSlider,
-            zoomInButton,
-            fillButton
-        )
-        top = toolbar
-
-        // Bottom status bar: image information on the left, centred position.
-        // The info label is capped so it never runs into the centred index.
-        statusLabel = Label().apply {
-            minWidth = 0.0
-            alignment = Pos.CENTER_LEFT
-            textOverrun = OverrunStyle.CENTER_ELLIPSIS
-            // Image details have no meaning while browsing the grid.
-            visibleProperty().bind(browseModeProperty.not())
-            managedProperty().bind(browseModeProperty.not())
+        filmstripToggle = ToggleButton(
+            "Filmstrip",
+            iconGraphic(FontIcon.of(Feather.FILM).apply { iconSize = 14 }),
+        ).apply {
+            addClass("vripper-film-toggle", Typography.META, Typography.WEIGHT_SEMIBOLD)
+            contentDisplay = ContentDisplay.LEFT
+            graphicTextGap = 5.0
+            minWidth = Region.USE_PREF_SIZE
+            isSelected = widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisible
+            tooltip = Tooltip("Show or hide the image filmstrip")
+            setOnAction {
+                widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisible = isSelected
+                WidgetSettings.update(widgetsController.currentSettings)
+                updateFilmstripVisibility()
+            }
         }
-        indexLabel = Label().apply {
-            maxWidth = Region.USE_PREF_SIZE
-            alignment = Pos.CENTER
-            textProperty().bind(
-                Bindings.createStringBinding(
-                    {
-                        if (browseModeProperty.get()) {
-                            if (sources.size == 1) "1 photo" else "${sources.size} photos"
-                        } else {
-                            "${indexProperty.get() + 1} of ${sources.size}"
-                        }
-                    },
-                    browseModeProperty,
-                    indexProperty
-                )
+        infoToggle = ToggleButton("", iconGraphic(FontIcon.of(Feather.INFO).apply { iconSize = 14 })).apply {
+            addClass("vripper-icon-btn")
+            tooltip = Tooltip("Image info [I]")
+            setOnAction { setInfoVisible(isSelected) }
+        }
+        fullscreenButton = Button(
+            "",
+            iconGraphic(FontIcon.of(Feather.MAXIMIZE).apply { iconSize = 14 }),
+        ).apply {
+            addClass("vripper-icon-btn")
+            tooltip = Tooltip("Fullscreen [F11]")
+            setOnAction { toggleFullScreen() }
+        }
+
+        viewControls = HBox(
+            8.0,
+            zoomBox,
+            presetBox,
+            toolSeparator(),
+            filmstripToggle,
+            infoToggle,
+            fullscreenButton,
+        ).apply {
+            alignment = Pos.CENTER_LEFT
+        }
+        viewSpacer = Region().apply {
+            minWidth = 0.0
+            HBox.setHgrow(this, Priority.ALWAYS)
+        }
+
+        val slotSeparator = toolSeparator()
+        browseSeparator = slotSeparator
+        val slot = HBox(8.0, slotSeparator).apply {
+            alignment = Pos.CENTER_LEFT
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+            HBox.setHgrow(this, Priority.ALWAYS)
+            isVisible = false
+            isManaged = false
+        }
+        browseSlot = slot
+
+        toolbar = HBox(8.0).apply {
+            addClass("vripper-cmd-bar")
+            alignment = Pos.CENTER_LEFT
+            children.addAll(
+                modeBox,
+                toolSeparator(),
+                HBox(2.0, prevButton, positionLabel, nextButton).apply {
+                    alignment = Pos.CENTER_LEFT
+                },
+                slot,
+                viewSpacer,
+                viewControls,
             )
         }
-        // Source indicator: reassures the user that the displayed pixels come
-        // from the downloaded file (local disk or server), never from the
-        // web-hosted image. Hidden in browse mode, where tiles are thumbnails.
-        sourceLabel = Label().apply {
+        top = toolbar
+
+        hintLabel = Label().apply {
+            addClass(Typography.CAPTION, "vripper-hint-pill")
+            isMouseTransparent = true
+        }
+        updateHintText()
+        canvas.centerStack.children.add(hintLabel)
+        StackPane.setAlignment(hintLabel, Pos.BOTTOM_LEFT)
+        StackPane.setMargin(hintLabel, Insets(0.0, 0.0, 10.0, 12.0))
+
+        statusFileNameLabel = Label().apply {
+            addClass(Typography.CAPTION, Typography.WEIGHT_SEMIBOLD)
+            minWidth = 0.0
+            maxWidth = 260.0
+            textOverrun = OverrunStyle.ELLIPSIS
+        }
+        statusFactsLabel = Label().apply {
+            addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+            textOverrun = OverrunStyle.ELLIPSIS
+            HBox.setHgrow(this, Priority.ALWAYS)
+        }
+        statusViewBox = HBox(6.0, statusFileNameLabel, statusFactsLabel).apply {
+            alignment = Pos.CENTER_LEFT
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+        }
+        statusSummaryLabel = Label().apply {
+            addClass(Typography.CAPTION)
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+            textOverrun = OverrunStyle.ELLIPSIS
+            isVisible = false
+            isManaged = false
+        }
+        statusLeftStack = StackPane(statusViewBox, statusSummaryLabel).apply {
+            alignment = Pos.CENTER_LEFT
+            StackPane.setAlignment(statusViewBox, Pos.CENTER_LEFT)
+            StackPane.setAlignment(statusSummaryLabel, Pos.CENTER_LEFT)
+            minWidth = 0.0
+            maxWidth = Double.MAX_VALUE
+            HBox.setHgrow(this, Priority.ALWAYS)
+        }
+        statusHintsLabel = Label(VIEW_HINTS).apply {
+            addClass(Typography.CAPTION, Styles.TEXT_MUTED)
+            minWidth = Region.USE_PREF_SIZE
             maxWidth = Region.USE_PREF_SIZE
+        }
+        sourceLabel = Label().apply {
+            addClass(Typography.CAPTION, Typography.WEIGHT_SEMIBOLD, "vripper-source-chip")
+            minWidth = Region.USE_PREF_SIZE
+            maxWidth = Region.USE_PREF_SIZE
+            contentDisplay = ContentDisplay.LEFT
+        }
+        val statusRight = HBox(8.0, statusHintsLabel, sourceLabel).apply {
             alignment = Pos.CENTER_RIGHT
-            style = "-fx-padding: 1 6 1 6; -fx-background-radius: 8; " +
-                    "-fx-background-color: rgba(128,128,128,0.16);"
-            visibleProperty().bind(browseModeProperty.not())
-            managedProperty().bind(browseModeProperty.not())
+            minWidth = Region.USE_PREF_SIZE
+        }
+        val bar = HBox(10.0, statusLeftStack, statusRight).apply {
+            addClass("vripper-status-row")
+        }
+        bar.widthProperty().addListener { _, _, width ->
+            val showHints = width.toDouble() >= HINTS_MIN_BAR_WIDTH
+            statusHintsLabel.isVisible = showHints
+            statusHintsLabel.isManaged = showHints
         }
         // Thin indeterminate bar pinned to the very bottom of the window (below
         // the status info), shown only while an image is taking a while to load
         // (not for quick loads). Its 3px height is always reserved so
         // showing/hiding it never resizes the viewer.
         progressBar = ProgressBar().apply {
+            addClass("vripper-loading-strip")
             isVisible = false
             // Stretch to the window width, but keep the *preferred* width
             // finite: a MAX_VALUE pref width propagates up through the VBox and
@@ -336,58 +551,23 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             minHeight = 3.0
             prefHeight = 3.0
             maxHeight = 3.0
-            style = "-fx-padding: 0;"
         }
-        // Lay the three parts out in separate regions instead of stacking them:
-        // the image info on the left, the position counter in the middle and
-        // the source chip on the right can then never overlap, no matter how
-        // narrow the window is or how long the file name is.
-        val bar = BorderPane().apply {
-            padding = Insets(4.0, 10.0, 4.0, 10.0)
-            left = statusLabel
-            center = indexLabel
-            right = sourceLabel
-        }
-        BorderPane.setAlignment(indexLabel, Pos.CENTER)
-        BorderPane.setAlignment(sourceLabel, Pos.CENTER_RIGHT)
-        statusLabel.maxWidthProperty().bind(
-            Bindings.createDoubleBinding(
-                {
-                    // Reserve room for the counter and the chip; the info text
-                    // ellipsizes when it does not fit.
-                    max(0.0, bar.width - indexLabel.width - sourceLabel.width - 60.0)
-                },
-                bar.widthProperty(),
-                indexLabel.widthProperty(),
-                sourceLabel.widthProperty()
-            )
-        )
         val bottomBar = VBox(bar, progressBar).apply {
-            style = "-fx-border-color: rgba(128,128,128,0.25); -fx-border-width: 1 0 0 0;"
+            addClass("vripper-status-bar")
         }
         bottom = bottomBar
         statusBar = bottomBar
 
         zoomSlider.valueProperty().addListener { _, _, value ->
-            if (updatingZoomControls) return@addListener
-            if (browseMode) {
-                setThumbSize(value.toDouble())
-            } else {
-                viewZoom.setZoom(value.toDouble() / 100.0)
-            }
+            if (updatingZoomControls || browseMode) return@addListener
+            viewZoom.setZoom(value.toDouble() / 100.0)
         }
 
-        fun scheduleResize() {
-            runLater {
-                updateDecodeTarget()
-                viewZoom.recomputeFit(resetToFit = false)
-            }
-        }
-
-        // Re-evaluate whenever container size or toolbar size changes
+        // Re-evaluate whenever container size or chrome size changes.
         layoutBoundsProperty().addListener { _, _, _ -> scheduleResize() }
         toolbar.layoutBoundsProperty().addListener { _, _, _ -> scheduleResize() }
         statusBar.layoutBoundsProperty().addListener { _, _, _ -> scheduleResize() }
+        filmstrip.root.layoutBoundsProperty().addListener { _, _, _ -> scheduleResize() }
 
         // Re-evaluate whenever the image changes (so it works on prev/next)
         imageView.imageProperty().addListener { _, _, _ -> scheduleResize() }
@@ -397,6 +577,12 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         scrollPane.vvalueProperty().addListener { _, _, _ -> viewZoom.refreshMinimapViewport() }
         scrollPane.viewportBoundsProperty().addListener { _, _, _ -> viewZoom.refreshMinimapViewport() }
         imageView.boundsInParentProperty().addListener { _, _, _ -> viewZoom.refreshMinimapViewport() }
+
+        indexProperty.addListener { _, _, newIndex ->
+            updatePositionLabel()
+            filmstrip.setActive(newIndex.toInt())
+            updateHintVisibility()
+        }
 
         isFocusTraversable = true
 
@@ -440,23 +626,101 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
                     event.consume()
                 }
 
+                KeyCode.ENTER -> {
+                    if (browseMode) {
+                        workspacePane?.activateSelected()
+                        event.consume()
+                    }
+                }
+
+                KeyCode.SLASH -> {
+                    if (browseMode && scene?.focusOwner !is TextInputControl) {
+                        workspacePane?.focusSearch()
+                        event.consume()
+                    }
+                }
+
+                KeyCode.I -> {
+                    if (!browseMode) {
+                        setInfoVisible(!infoPanel.isShown)
+                        event.consume()
+                    }
+                }
+
+                KeyCode.F11 -> {
+                    if (!browseMode) {
+                        toggleFullScreen()
+                        event.consume()
+                    }
+                }
+
                 else -> {}
             }
         }
 
-        // Scroll wheel / trackpad over the image: up -> next, down -> previous.
-        // Intercepting on the root (and skipping the toolbar) makes sure the
-        // ScrollPane never steals the event so navigation stays consistent
-        // regardless of zoom; pan while zoomed via drag.
+        // Scroll wheel / trackpad over the image. In the default Zoom mode,
+        // wheel zooms around the pointer and Shift+wheel (or horizontal
+        // scrolling) browses; in Navigate mode the wheel browses previous/next.
+        // Gestures over the chrome and the filmstrip are left to those controls.
         addEventFilter(ScrollEvent.SCROLL) { event ->
-            // In browse mode the scroll goes to the thumbnail grid.
             if (browseMode) return@addEventFilter
-            if (isWithin(event.target, toolbar)) return@addEventFilter
-            when {
-                event.deltaY > 0 -> navigate(-1)
-                event.deltaY < 0 -> navigate(1)
+            if (isWithin(event.target, toolbar) ||
+                isWithin(event.target, statusBar) ||
+                isWithin(event.target, filmstrip.root) ||
+                isWithin(event.target, infoPanel.node)
+            ) return@addEventFilter
+
+            if (!wheelZooms()) {
+                val delta = event.deltaY.takeIf { it != 0.0 } ?: event.deltaX
+                when {
+                    delta > 0 -> navigate(-1)
+                    delta < 0 -> navigate(1)
+                }
+                event.consume()
+                return@addEventFilter
+            }
+
+            val horizontal = abs(event.deltaX) > abs(event.deltaY)
+            if (event.isShiftDown || horizontal) {
+                val delta = if (event.isShiftDown) {
+                    event.deltaY.takeIf { it != 0.0 } ?: event.deltaX
+                } else {
+                    event.deltaX
+                }
+                when {
+                    delta > 0 -> navigate(-1)
+                    delta < 0 -> navigate(1)
+                }
+            } else if (event.deltaY != 0.0) {
+                val factor = exp(event.deltaY * WHEEL_ZOOM_SENSITIVITY).coerceIn(0.5, 2.0)
+                viewZoom.setZoomAt(viewZoom.zoom * factor, event.sceneX, event.sceneY)
             }
             event.consume()
+        }
+
+        // Double-click toggles between fit and actual size (100%).
+        scrollPane.addEventFilter(MouseEvent.MOUSE_CLICKED) { event ->
+            if (browseMode || event.button != MouseButton.PRIMARY || event.clickCount != 2) return@addEventFilter
+            if (imageView.image == null || imageView.image === missingPlaceholder) return@addEventFilter
+            if (viewZoom.isAtFit()) viewZoom.setZoom(1.0) else viewZoom.setZoom(viewZoom.fitZoom)
+            event.consume()
+        }
+
+        // In fullscreen the chrome hides until the pointer touches the top or
+        // bottom edge; leaving the edge hides it again after a short pause.
+        addEventFilter(MouseEvent.MOUSE_MOVED) { event ->
+            val stage = attachedStage
+            if (stage?.isFullScreen != true) return@addEventFilter
+            val height = scene?.height ?: layoutBounds.height
+            val nearEdge = event.sceneY <= EDGE_REVEAL || event.sceneY >= height - EDGE_REVEAL
+            if (nearEdge) {
+                pointerNearEdge = true
+                fullscreenHideTransition.stop()
+                if (chromeHidden) setChromeHidden(false)
+            } else if (pointerNearEdge) {
+                pointerNearEdge = false
+                if (!chromeHidden) fullscreenHideTransition.playFromStart()
+            }
         }
 
         // Stop speculative preloading while the user is dragging (panning), so a
@@ -464,6 +728,11 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         // make panning stutter. Preloading resumes on release.
         scrollPane.addEventFilter(MouseEvent.MOUSE_PRESSED) { suspendPreloads() }
         scrollPane.addEventFilter(MouseEvent.MOUSE_RELEASED) { resumePreloads() }
+
+        updatePositionLabel()
+        filmstrip.setActive(indexProperty.get())
+        configureZoomControls(browse = false)
+        updateHintVisibility()
     }
 
     private fun suspendPreloads() {
@@ -477,6 +746,9 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     init {
+        // Applied after `root` has been assigned: visibility changes schedule a
+        // layout/fit refresh that reads the root pane.
+        updateFilmstripVisibility()
         // The scene has not been laid out yet. Start from the default decode
         // size rather than the full display, which would keep every image
         // decoded at (e.g.) 4K even in a small window. The first layout pass
@@ -511,7 +783,25 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
                 }
             }
         }
-        if (startInOverview) {
+        workspaceState?.let { state ->
+            state.postModel.addListener { _, _, model ->
+                val loaded = model?.run { title.ifBlank { folderName } }.orEmpty()
+                if (loaded.isNotBlank()) {
+                    postTitle = loaded
+                    if (browseMode) {
+                        workspacePane?.let { pane ->
+                            val postWindowTitle = pane.postWindowTitle()
+                            if (title != postWindowTitle) title = postWindowTitle
+                        }
+                    } else {
+                        refreshTitle()
+                        refreshInfoPanel()
+                    }
+                }
+            }
+            state.start()
+        }
+        if (startInPhotos) {
             setMode(browse = true)
         }
     }
@@ -571,7 +861,7 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             // fetch the file name if it was not known yet. Run it alongside the
             // image load so navigation is not delayed.
             val modelDeferred = if (source.fileName().isBlank()) {
-                async { modelsById()[source.imageId] }
+                async { modelById(source.imageId) }
             } else {
                 null
             }
@@ -606,19 +896,18 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     /**
-     * Shows the overview and highlights [index], switching modes if the window
-     * is currently displaying a single image.
+     * Shows Photos and highlights [index], switching modes if the window is
+     * currently displaying the single-image Viewer.
      */
-    private fun showOverview(index: Int) {
+    private fun showPhotos(index: Int) {
         if (sources.isEmpty()) return
         setMode(browse = true)
-        configureZoomControls(browse = true)
         workspacePane?.selectSourceIndex(index.coerceIn(0, sources.lastIndex))
     }
 
     /**
-     * Shows the single-image view at [index], leaving the overview first when
-     * that is the mode currently displayed.
+     * Shows the single-image Viewer at [index], leaving Photos first when that
+     * is the mode currently displayed.
      */
     private fun showViewerAt(index: Int) {
         if (sources.isEmpty()) return
@@ -636,8 +925,8 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     /**
-     * Switches between the single-image view mode and the workspace overview
-     * (browse) mode.
+     * Switches between the single-image Viewer mode and the Photos (browse)
+     * mode.
      */
     private fun setMode(browse: Boolean) {
         if (browseMode == browse) return
@@ -646,41 +935,55 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         viewToggle.isSelected = !browse
         browseToggle.isSelected = browse
         if (browse) {
+            setInfoVisible(false)
+            attachedStage?.let { stage ->
+                if (stage.isFullScreen) setFullScreen(stage, false)
+            }
             val pane = workspacePane ?: PostWorkspacePane(
                 sources = sources,
                 scope = coroutineScope,
                 widgetsController = widgetsController,
-                imageController = imageController,
+                workspaceState = workspaceState,
                 postController = postController,
                 stage = currentStage!!,
                 onActivate = { sourceIndex -> chooseFromBrowse(sourceIndex) },
                 onLayoutChanged = {
                     if (browseMode) configureZoomControls(browse = true)
                 },
-                onThumbSizeChanged = { size ->
-                    updatingZoomControls = true
-                    zoomSlider.value = size
-                    updatingZoomControls = false
+                onThumbSizeChanged = {},
+                onTitleChanged = { updatedTitle ->
+                    if (browseMode && title != updatedTitle) title = updatedTitle
                 },
-                onOverviewTitleChanged = { overviewTitle ->
-                    if (browseMode && title != overviewTitle) title = overviewTitle
+                onSummaryChanged = { summary ->
+                    browseSummary = summary
+                    if (browseMode) statusSummaryLabel.text = summary
                 }
             ).also { workspacePane = it }
             pane.selectSourceIndex(indexProperty.get().coerceIn(0, max(0, sources.size - 1)))
             viewZoom.hideMinimap()
             root.center = pane.root
             configureZoomControls(browse = true)
-            title = pane.overviewTitle()
+            configureStatusBar(browse = true)
+            title = pane.postWindowTitle()
+            updateHintVisibility()
         } else {
             val target = workspacePane?.browseIndex ?: indexProperty.get()
-            root.center = centerStack
+            root.center = viewArea
             configureZoomControls(browse = false)
+            configureStatusBar(browse = false)
             if (target in sources.indices && target != indexProperty.get()) {
                 imageView.image = null
-                emptyLabel.isVisible = false
+                setRecoveryVisible(false)
                 navigateTo(target)
-                // The new image is still loading; show its name right away.
-                title = sources[target].fileName().ifBlank { "Image Viewer" }
+                refreshTitle()
+            } else if (imageView.image === missingPlaceholder &&
+                sources.getOrNull(target)?.downloaded == true &&
+                !recoveryWasDownloaded
+            ) {
+                // The download finished while Photos was open: reload the
+                // file instead of keeping the stale "Not downloaded yet" card.
+                reloadCurrent()
+                refreshTitle()
             } else if (pipeline.targetOutgrewCache()) {
                 // The window was enlarged while browsing and the rebuild was
                 // deferred; re-decode now that an image is displayed again.
@@ -690,42 +993,43 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
                 viewZoom.refreshMinimapSize()
                 refreshTitle()
             }
+            refreshStatusBar()
+            updateHintVisibility()
+            updateFilmstripVisibility()
         }
     }
 
     /**
-     * Points the zoom controls at the current mode: the image zoom while
-     * viewing, or the thumbnail size while browsing the grid. Fit/fill have no
-     * meaning on the grid, and the thumbnail zoom has no meaning on the table
-     * layout, so the irrelevant controls are hidden.
+     * The command bar shows the Viewer controls only in Viewer mode. In Photos
+     * mode the browse controls (Grid/Table, search, Details) take their place;
+     * tile sizing lives beside the status filters instead.
      */
     private fun configureZoomControls(browse: Boolean) {
-        updatingZoomControls = true
-        val gridLayout = browse && workspacePane?.layout != "TABLE"
-        zoomSlider.isVisible = !browse || gridLayout
-        zoomSlider.isManaged = zoomSlider.isVisible
-        zoomOutButton.isVisible = !browse || gridLayout
-        zoomOutButton.isManaged = zoomOutButton.isVisible
-        zoomInButton.isVisible = !browse || gridLayout
-        zoomInButton.isManaged = zoomInButton.isVisible
-        if (browse) {
-            zoomSlider.min = PostWorkspacePane.MIN_THUMB_SIZE
-            zoomSlider.max = PostWorkspacePane.MAX_THUMB_SIZE
-            zoomSlider.value = workspacePane?.thumbSize ?: PostWorkspacePane.THUMB_SIZE
-            fitButton.isVisible = false
-            fitButton.isManaged = false
-            fillButton.isVisible = false
-            fillButton.isManaged = false
-        } else {
-            zoomSlider.min = viewZoom.fitZoom * 100.0
-            zoomSlider.max = MAX_ZOOM * 100.0
-            zoomSlider.value = viewZoom.zoom * 100.0
-            fitButton.isVisible = true
-            fitButton.isManaged = true
-            fillButton.isVisible = true
-            fillButton.isManaged = true
+        val showViewerControls = !browse
+        listOf<Node>(viewControls, viewSpacer, positionLabel).forEach { control ->
+            control.isVisible = showViewerControls
+            control.isManaged = showViewerControls
         }
-        updatingZoomControls = false
+        browseSlot?.let { slot ->
+            slot.isVisible = browse
+            slot.isManaged = browse
+            if (browse) {
+                workspacePane?.let { pane ->
+                    if (slot.children.lastOrNull() !== pane.commandControls) {
+                        val separator = browseSeparator
+                        if (separator != null) {
+                            slot.children.setAll(separator, pane.commandControls)
+                        } else {
+                            slot.children.setAll(pane.commandControls)
+                        }
+                        HBox.setHgrow(pane.commandControls, Priority.ALWAYS)
+                    }
+                }
+            }
+        }
+        if (!browse) {
+            updateZoomDisplay(viewZoom.zoom, viewZoom.fitZoom)
+        }
     }
 
     private fun zoomIn() {
@@ -755,15 +1059,17 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     /**
-     * Re-reads the current images from the backend, keyed by image id. Used when
-     * the viewer needs file names / download state that changed meanwhile.
+     * Returns the current model for [imageId], preferring the shared live state
+     * and falling back to a query before that state has loaded.
      */
-    private suspend fun modelsById(): Map<Long, ImageModel> {
-        if (sources.isEmpty()) return emptyMap()
+    private suspend fun modelById(imageId: Long): ImageModel? {
+        workspaceState?.imageById(imageId)?.let { return it }
+        if (sources.isEmpty()) return null
         val postId = sources.first().postEntityId
-        if (postId < 0) return emptyMap()
-        val models = runCatching { imageController.findImages(postId) }.getOrNull() ?: return emptyMap()
-        return models.associateBy { it.id }
+        if (postId < 0) return null
+        return imageController.findImages(postId)
+            .getOrNull()
+            ?.firstOrNull { it.id == imageId }
     }
 
     /**
@@ -817,17 +1123,12 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         pipeline.pin(index)
         val displayed = deepZoom.displayedImage(index, image)
         imageView.image = displayed
-        // Show a readable message instead of a blank transparent placeholder,
-        // distinguishing "not downloaded yet" from a downloaded file that has
-        // since been deleted, moved or renamed.
-        val missing = displayed === missingPlaceholder
-        emptyLabel.isVisible = missing
-        emptyLabel.text = when {
-            !missing -> ""
-            sources.getOrNull(index)?.downloaded == true -> "Downloaded file is missing or moved"
-            else -> "Not downloaded yet"
-        }
         indexProperty.set(index)
+        // Show a recovery card instead of a blank canvas, distinguishing "not
+        // downloaded yet" from a downloaded file that has since been deleted,
+        // moved or renamed.
+        val missing = displayed === missingPlaceholder
+        updateRecoveryCard(missing)
         viewZoom.refreshMinimapSize()
         // Title and zoom are refreshed once the display size is known.
         viewZoom.recomputeFit(resetToFit = resetZoom, immediateDeepZoom = immediateDeepZoom)
@@ -845,46 +1146,33 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     /**
-     * Sets the window title from the currently displayed image: file name, its
-     * real resolution and the zoom percentage. Reading the source resolution
-     * was already done on a background thread while loading, so this is cheap
-     * and always matches the image currently on screen.
+     * Sets the Post window title from the current post. The image facts live in
+     * the status bar and the zoom in the command bar instead.
      */
     private fun refreshTitle() {
-        // While browsing, the title describes the post, not the last image.
+        // While browsing, the title comes from the Photos pane.
         if (browseMode) return
-        val index = indexProperty.get()
-        val fileName = sources.getOrNull(index)?.fileName().orEmpty()
-        if (imageView.image === missingPlaceholder) {
-            title = fileName.ifBlank { "Image Viewer" }
-            return
-        }
-        val size = viewZoom.currentSourceSize()
-        if (size == null || fileName.isBlank()) {
-            title = fileName.ifBlank { "Image Viewer" }
-            return
-        }
-        val (sourceWidth, sourceHeight) = size
-        val percent = (viewZoom.zoom * 100.0).roundToInt()
-        title = "$fileName  •  $sourceWidth × $sourceHeight  •  $percent%"
+        title = postTitle.ifBlank { "Post window" }
     }
 
     /**
-     * Updates the bottom status bar with the current image's name, dimensions,
-     * format and file size.
+     * Updates the bottom status bar with the current image's name, format,
+     * dimensions and file size.
      */
     private fun refreshStatusBar() {
+        if (browseMode) return
         refreshSourceLabel()
+        refreshInfoPanel()
         val index = indexProperty.get()
-        val fileName = sources.getOrNull(index)?.fileName()
-        if (fileName.isNullOrBlank()) {
-            statusLabel.text = ""
-            return
-        }
-        // With no image there is nothing meaningful to report beyond the name;
-        // the source chip already explains why it is unavailable.
-        if (imageView.image === missingPlaceholder) {
-            statusLabel.text = fileName
+        val fileName = sources.getOrNull(index)?.fileName().orEmpty()
+        statusFileNameLabel.text = fileName
+        val missing = imageView.image === missingPlaceholder
+        if (fileName.isBlank() || missing) {
+            // With no image there is nothing meaningful to report beyond the
+            // name; the recovery card and source chip explain why.
+            statusFactsLabel.text = ""
+            statusFactsLabel.isVisible = false
+            statusFactsLabel.isManaged = false
             return
         }
         val size = viewZoom.currentSourceSize()
@@ -896,7 +1184,44 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         val info = pipeline.encodedInfo(index)
         val format = info?.format ?: "?"
         val byteSize = info?.byteSize?.let { ImageDecodeUtils.formatSize(it) } ?: "?"
-        statusLabel.text = "$fileName  •  $dimensions  •  $format  •  $byteSize"
+        statusFactsLabel.text = "· $format · $dimensions · $byteSize"
+        statusFactsLabel.isVisible = true
+        statusFactsLabel.isManaged = true
+    }
+
+    private fun configureStatusBar(browse: Boolean) {
+        statusViewBox.isVisible = !browse
+        statusViewBox.isManaged = !browse
+        statusSummaryLabel.isVisible = browse
+        statusSummaryLabel.isManaged = browse
+        sourceLabel.isVisible = !browse
+        sourceLabel.isManaged = !browse
+        statusHintsLabel.text = if (browse) BROWSE_HINTS else VIEW_HINTS
+        if (browse) statusSummaryLabel.text = browseSummary
+    }
+
+    private fun updatePositionLabel() {
+        positionLabel.text = if (sources.isEmpty()) {
+            "0 of 0"
+        } else {
+            "${indexProperty.get().coerceIn(0, sources.lastIndex) + 1} of ${sources.size}"
+        }
+    }
+
+    private fun updateZoomDisplay(zoom: Double, fitZoom: Double) {
+        updatingZoomControls = true
+        zoomSlider.min = fitZoom * 100.0
+        zoomSlider.max = MAX_ZOOM * 100.0
+        zoomSlider.value = zoom * 100.0
+        zoomReadout.text = "${(zoom * 100.0).roundToInt()}%"
+        val atFit = abs(zoom - fitZoom) < 1e-6
+        val actual = viewZoom.isActualSize()
+        fitButton.isSelected = atFit
+        fillButton.isSelected = !atFit && actual
+        if (!fitButton.isSelected && !fillButton.isSelected) {
+            fitButton.toggleGroup?.selectToggle(null)
+        }
+        updatingZoomControls = false
     }
 
     /**
@@ -908,6 +1233,21 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     private fun refreshSourceLabel() {
         val source = sources.getOrNull(indexProperty.get())
         val missing = imageView.image === missingPlaceholder
+        val presentation = sourcePresentation(source, missing)
+        if (sourceLabel.text != presentation.text) {
+            sourceLabel.text = presentation.text
+            val icon = FontIcon.of(presentation.icon).apply { iconSize = 12 }
+            icon.withIconColor(
+                if (missing && source?.downloaded == true) "-color-danger-emphasis" else null
+            )
+            sourceLabel.graphic = iconGraphic(icon)
+        }
+        if (sourceLabel.tooltip?.text != presentation.explanation) {
+            sourceLabel.tooltip = Tooltip(presentation.explanation)
+        }
+    }
+
+    private fun sourcePresentation(source: ImageSource?, missing: Boolean): SourcePresentation {
         // `downloaded` mirrors the persisted status: true means the download
         // completed at some point. If the bytes are nevertheless unavailable,
         // the file has been deleted or moved since then, which is a different
@@ -915,34 +1255,301 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         val wasDownloaded = source?.downloaded == true
         val local = AppEndpointManager.currentAppState() != GuiEventBus.RemoteSession
         val location = if (local) "on this computer" else "on the server"
-        val icon: Feather
-        val text: String
-        val explanation: String
-        if (missing && wasDownloaded) {
-            icon = Feather.ALERT_TRIANGLE
-            text = "Missing or moved"
-            explanation = "This image was downloaded, but the file is no longer " +
-                    "available $location. It may have been deleted, moved or renamed."
-        } else if (missing) {
-            icon = Feather.CLOUD_OFF
-            text = "Not downloaded"
-            explanation = "This image has not been downloaded yet, so there is no " +
-                    "local or server copy to show. The web-hosted image is not used here."
-        } else if (local) {
-            icon = Feather.HARD_DRIVE
-            text = "Downloaded · local"
-            explanation = "Viewing the downloaded file stored on this computer, " +
-                    "not the image hosted on the web."
-        } else {
-            icon = Feather.SERVER
-            text = "Downloaded · server"
-            explanation = "Viewing the file downloaded on the server and streamed " +
-                    "over gRPC, not the image hosted on the web."
+        return when {
+            missing && wasDownloaded -> SourcePresentation(
+                Feather.ALERT_TRIANGLE,
+                "Missing or moved",
+                "This image was downloaded, but the file is no longer available $location. " +
+                        "It may have been deleted, moved or renamed.",
+            )
+
+            missing -> SourcePresentation(
+                Feather.CLOUD_OFF,
+                "Not downloaded",
+                "This image has not been downloaded yet, so there is no " +
+                        "local or server copy to show. The web-hosted image is not used here.",
+            )
+
+            local -> SourcePresentation(
+                Feather.HARD_DRIVE,
+                "Downloaded · local",
+                "Viewing the downloaded file stored on this computer, " +
+                        "not the image hosted on the web.",
+            )
+
+            else -> SourcePresentation(
+                Feather.SERVER,
+                "Downloaded · server",
+                "Viewing the file downloaded on the server and streamed " +
+                        "over gRPC, not the image hosted on the web.",
+            )
         }
-        if (sourceLabel.text == text) return
-        sourceLabel.text = text
-        sourceLabel.graphic = FontIcon(icon).apply { iconSize = 12 }
-        sourceLabel.tooltip = Tooltip(explanation)
+    }
+
+    private fun refreshInfoPanel() {
+        if (!infoPanel.isShown) return
+        val index = indexProperty.get()
+        val source = sources.getOrNull(index)
+        val missing = imageView.image === missingPlaceholder
+        val presentation = sourcePresentation(source, missing)
+        val size = if (missing) null else viewZoom.currentSourceSize()
+        val dimensions = if (size != null && size.first > 0 && size.second > 0) {
+            "${size.first} × ${size.second}"
+        } else {
+            "—"
+        }
+        val info = if (missing) null else pipeline.encodedInfo(index)
+        val format = info?.format?.takeIf { it.isNotBlank() } ?: "—"
+        val byteSize = info?.byteSize?.let { ImageDecodeUtils.formatSize(it) } ?: "—"
+        infoPanel.update(
+            ViewInfoData(
+                fileName = source?.fileName().orEmpty(),
+                postTitle = postTitle,
+                position = if (sources.isEmpty()) {
+                    "0 of 0"
+                } else {
+                    "${index.coerceIn(0, sources.lastIndex) + 1} of ${sources.size}"
+                },
+                dimensions = dimensions,
+                format = format,
+                size = byteSize,
+                status = presentation.text,
+                explanation = presentation.explanation,
+            )
+        )
+    }
+
+    private fun setInfoVisible(shown: Boolean) {
+        infoPanel.setShown(shown)
+        infoPanel.setDisplayed(shown)
+        infoToggle.isSelected = shown
+        if (shown) refreshInfoPanel()
+    }
+
+    private fun updateHintVisibility() {
+        hintLabel.isVisible = !browseMode &&
+                !chromeHidden &&
+                imageView.image != null &&
+                imageView.image !== missingPlaceholder
+    }
+
+    private fun updateHintText() {
+        hintLabel.text = if (wheelZooms()) {
+            "Scroll zoom · Drag pan · ← → browse"
+        } else {
+            "Scroll browse · Drag pan · ← → browse"
+        }
+    }
+
+    private fun updateFilmstripVisibility() {
+        val visible = widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisible
+        val shown = visible && !chromeHidden && !browseMode
+        filmstrip.root.isVisible = shown
+        filmstrip.root.isManaged = shown
+        scheduleResize()
+    }
+
+    private fun nextDownloadedIndex(): Int? {
+        if (sources.size <= 1) return null
+        val current = indexProperty.get().coerceIn(0, sources.lastIndex)
+        for (step in 1 until sources.size) {
+            val candidate = (current + step) % sources.size
+            if (sources[candidate].downloaded) return candidate
+        }
+        return null
+    }
+
+    private fun buildRecoveryUi(): RecoveryUi {
+        val icon = FontIcon().apply { iconSize = 18 }
+        val iconBox = StackPane(icon).apply {
+            alignment = Pos.CENTER
+            minWidth = 40.0
+            prefWidth = 40.0
+            maxWidth = 40.0
+            minHeight = 40.0
+            prefHeight = 40.0
+            maxHeight = 40.0
+            addClass("vripper-recovery-icon")
+        }
+        val title = Label().apply {
+            addClass(Typography.HEADING)
+            alignment = Pos.CENTER
+            textAlignment = TextAlignment.CENTER
+        }
+        val body = Label().apply {
+            addClass(Typography.META, Styles.TEXT_MUTED)
+            isWrapText = true
+            textAlignment = TextAlignment.LEFT
+            maxWidth = Double.MAX_VALUE
+        }
+
+        fun actionButton(text: String, feather: Feather, primary: Boolean, action: () -> Unit) =
+            Button(text, iconGraphic(FontIcon.of(feather).apply { iconSize = 13 })).apply {
+                addClass(Styles.SMALL)
+                if (primary) addClass(Styles.ACCENT)
+                contentDisplay = ContentDisplay.LEFT
+                graphicTextGap = 5.0
+                maxWidth = Double.MAX_VALUE
+                setOnAction { action() }
+            }
+
+        val retryButton = actionButton("Retry load", Feather.REFRESH_CW, true) {
+            reloadCurrent()
+        }
+        val nextButton = actionButton("Next downloaded image", Feather.ARROW_RIGHT, true) {
+            nextDownloadedIndex()?.let { navigateTo(it) }
+        }
+        val photosButton = actionButton("Open Photos", Feather.GRID, false) {
+            showPhotos(indexProperty.get())
+        }
+        val actions = VBox(6.0, nextButton, retryButton, photosButton).apply {
+            alignment = Pos.CENTER
+            maxWidth = Double.MAX_VALUE
+        }
+        val card = VBox(8.0, iconBox, title, body, actions).apply {
+            alignment = Pos.CENTER
+            padding = Insets(16.0, 16.0, 14.0, 16.0)
+            minWidth = 0.0
+            prefWidth = 300.0
+            maxWidth = 300.0
+            // Keep the card sized to its content: the enclosing StackPane would
+            // otherwise stretch it to the full height of the viewer. Leave
+            // prefHeight computed (setting it to USE_PREF_SIZE would resolve to
+            // 0 in Region.prefHeight and clip the wrapped message); pin only
+            // min/max to the computed preferred height.
+            minHeight = Region.USE_PREF_SIZE
+            maxHeight = Region.USE_PREF_SIZE
+            addClass("vripper-recovery")
+            isVisible = false
+            isManaged = false
+        }
+        canvas.centerStack.children.add(card)
+        StackPane.setAlignment(card, Pos.CENTER)
+        return RecoveryUi(card, iconBox, icon, title, body, retryButton, nextButton, photosButton)
+    }
+
+    private fun updateRecoveryCard(missing: Boolean) {
+        if (!missing) {
+            recoveryWasDownloaded = false
+            setRecoveryVisible(false)
+            return
+        }
+        val source = sources.getOrNull(indexProperty.get())
+        val wasDownloaded = source?.downloaded == true
+        recoveryWasDownloaded = wasDownloaded
+        val local = AppEndpointManager.currentAppState() != GuiEventBus.RemoteSession
+        val location = if (local) "on this computer" else "on the server"
+        if (wasDownloaded) {
+            recoveryUi.icon.iconCode = Feather.ALERT_TRIANGLE
+            recoveryUi.icon.withIconColor("-color-danger-emphasis")
+            recoveryUi.iconBox.styleClass.remove("vripper-recovery-icon-danger")
+            recoveryUi.iconBox.styleClass.add("vripper-recovery-icon-danger")
+            recoveryUi.title.text = "Missing or moved"
+            recoveryUi.body.text = "Downloaded before, but no longer available $location. " +
+                    "It may have been moved, renamed or deleted."
+            setRecoveryButtonVisible(recoveryUi.retryButton, true)
+            setRecoveryButtonVisible(recoveryUi.nextButton, false)
+        } else {
+            recoveryUi.icon.iconCode = Feather.CLOUD_OFF
+            recoveryUi.icon.withIconColor("-color-accent-emphasis")
+            recoveryUi.iconBox.styleClass.remove("vripper-recovery-icon-danger")
+            recoveryUi.title.text = "Not downloaded yet"
+            recoveryUi.body.text = "No local or server copy yet. Follow progress in Photos " +
+                    "or jump to the next available image."
+            setRecoveryButtonVisible(recoveryUi.retryButton, false)
+            setRecoveryButtonVisible(recoveryUi.nextButton, nextDownloadedIndex() != null)
+        }
+        setRecoveryButtonVisible(recoveryUi.photosButton, true)
+        setRecoveryVisible(true)
+    }
+
+    private fun setRecoveryButtonVisible(button: Button, visible: Boolean) {
+        button.isVisible = visible
+        button.isManaged = visible
+    }
+
+    private fun setRecoveryVisible(visible: Boolean) {
+        recoveryUi.card.isVisible = visible
+        recoveryUi.card.isManaged = visible
+        updateHintVisibility()
+    }
+
+    private fun onSourceModelUpdated(source: ImageSource, model: ImageModel) {
+        val isCurrent = sources.getOrNull(indexProperty.get()) === source
+        if (isCurrent && !browseMode) {
+            refreshStatusBar()
+        }
+        if (recoveryUi.card.isVisible && imageView.image === missingPlaceholder) {
+            val becameAvailable = isCurrent && !browseMode && source.downloaded && !recoveryWasDownloaded
+            if (becameAvailable) {
+                // The download finished while this image was being viewed as
+                // "Not downloaded yet": load the new file instead of leaving a
+                // stale recovery card on screen.
+                recoveryWasDownloaded = true
+                reloadCurrent()
+            } else if (!isCurrent || !browseMode) {
+                updateRecoveryCard(true)
+            }
+        }
+    }
+
+    private fun onFullScreenChanged(isFullscreen: Boolean) {
+        val wasFullscreen = fullscreenActive
+        fullscreenActive = isFullscreen
+        if (isFullscreen) {
+            nativeFullscreenExitAt = Long.MIN_VALUE
+            fullscreenHideTransition.stop()
+            pointerNearEdge = false
+            setChromeHidden(true)
+        } else {
+            if (wasFullscreen && !expectingFullscreenExit) {
+                // Some window managers exit native fullscreen on Escape before
+                // JavaFX delivers the key event. Remember that so the same Esc
+                // press does not fall through to the window's close handler.
+                nativeFullscreenExitAt = System.nanoTime()
+            }
+            expectingFullscreenExit = false
+            fullscreenHideTransition.stop()
+            pointerNearEdge = false
+            setChromeHidden(false)
+        }
+        fullscreenButton.graphic = iconGraphic(
+            FontIcon.of(if (isFullscreen) Feather.MINIMIZE else Feather.MAXIMIZE).apply { iconSize = 14 }
+        )
+        fullscreenButton.tooltip = Tooltip(if (isFullscreen) "Exit fullscreen [Esc]" else "Fullscreen [F11]")
+    }
+
+    private fun setFullScreen(stage: Stage, fullScreen: Boolean) {
+        if (!fullScreen && stage.isFullScreen) {
+            expectingFullscreenExit = true
+        }
+        stage.isFullScreen = fullScreen
+    }
+
+    private fun toggleFullScreen() {
+        val stage = attachedStage ?: currentStage ?: return
+        setFullScreen(stage, !stage.isFullScreen)
+    }
+
+    private fun setChromeHidden(hidden: Boolean) {
+        if (chromeHidden == hidden) return
+        chromeHidden = hidden
+        val visible = !hidden
+        toolbar.isVisible = visible
+        toolbar.isManaged = visible
+        statusBar.isVisible = visible
+        statusBar.isManaged = visible
+        infoPanel.setDisplayed(visible && infoPanel.isShown)
+        updateFilmstripVisibility()
+        updateHintVisibility()
+        scheduleResize()
+    }
+
+    private fun scheduleResize() {
+        runLater {
+            updateDecodeTarget()
+            viewZoom.recomputeFit(resetToFit = false)
+        }
     }
 
     /**
@@ -1019,7 +1626,7 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             // A rebuild may replace an in-flight navigation, so pick up the
             // file name / download state it would have refreshed.
             val modelDeferred = if (source.fileName().isBlank()) {
-                async { modelsById()[source.imageId] }
+                async { modelById(source.imageId) }
             } else {
                 null
             }
@@ -1044,18 +1651,73 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         return false
     }
 
+    override fun handleEscape(): Boolean {
+        val stage = attachedStage ?: currentStage
+        if (stage?.isFullScreen == true) {
+            setFullScreen(stage, false)
+            return true
+        }
+        if (wasNativeFullScreenExit()) {
+            // The Esc press itself already left fullscreen at the window-manager
+            // level; consume it instead of closing the window as well.
+            nativeFullscreenExitAt = Long.MIN_VALUE
+            return true
+        }
+        if (infoPanel.isShown) {
+            setInfoVisible(false)
+            return true
+        }
+        return false
+    }
+
+    private fun wasNativeFullScreenExit(): Boolean =
+        nativeFullscreenExitAt != Long.MIN_VALUE &&
+                System.nanoTime() - nativeFullscreenExitAt < NATIVE_FULLSCREEN_EXIT_GRACE_NS
+
+    private fun wheelZooms(): Boolean =
+        widgetsController.currentSettings.imageViewerSettingsModel.wheelBehavior !=
+                ImageViewerSettingsModel.WHEEL_NAVIGATE
+
     override fun onDock() {
         val stage = root.scene?.window as? Stage
         if (stage != null) {
             windowGeometry.attach(stage)
+            attachedStage = stage
+            fullscreenActive = stage.isFullScreen
+            // Let the viewer own the Escape fullscreen exit (it also collapses
+            // the info sheet first), and keep JavaFX's built-in exit hint out
+            // of the chrome-less fullscreen view.
+            stage.fullScreenExitHint = ""
+            stage.fullScreenExitKeyCombination = KeyCombination.NO_MATCH
+            stage.fullScreenProperty().addListener(fullScreenListener)
         }
+        widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisibleProperty
+            .addListener(filmstripSettingListener)
+        widgetsController.currentSettings.imageViewerSettingsModel.wheelBehaviorProperty
+            .addListener(wheelBehaviorListener)
+        updateHintText()
+        filmstripToggle.isSelected = widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisible
+        updateFilmstripVisibility()
         // Ensure the viewer has focus so keyboard shortcuts work immediately.
         runLater { root.requestFocus() }
     }
 
     override fun onUndock() {
-        sources.firstOrNull()?.let { openViewers.remove(it.postEntityId, this) }
+        sources.firstOrNull()?.let { openWindows.remove(it.postEntityId, this) }
         windowGeometry.detach()
+        widgetsController.currentSettings.imageViewerSettingsModel.filmstripVisibleProperty
+            .removeListener(filmstripSettingListener)
+        widgetsController.currentSettings.imageViewerSettingsModel.wheelBehaviorProperty
+            .removeListener(wheelBehaviorListener)
+        attachedStage?.let { stage ->
+            stage.fullScreenProperty().removeListener(fullScreenListener)
+            if (stage.isFullScreen) stage.isFullScreen = false
+        }
+        attachedStage = null
+        fullscreenActive = false
+        expectingFullscreenExit = false
+        nativeFullscreenExitAt = Long.MIN_VALUE
+        fullscreenHideTransition.stop()
         resizeDebounce.stop()
         loadingDebounce.stop()
         deepZoom.reset()
@@ -1063,11 +1725,13 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
         // Invalidate runLater callbacks scheduled by loads that were in flight:
         // the fragment is closing and they must not touch the detached UI.
         latestRequest++
+        filmstrip.dispose()
         pipeline.dispose()
         coroutineScope.cancel()
         imageView.image = null
         workspacePane?.dispose()
         workspacePane = null
+        workspaceState?.stop()
     }
 
     /** In-memory cache usage of this window; called on the FX thread. */
@@ -1085,59 +1749,59 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
     }
 
     companion object {
-        // One viewer window per post. Different posts may be open at the same
+        // One Post window per post. Different posts may be open at the same
         // time. Accessed on the JavaFX application thread only.
-        private val openViewers = ConcurrentHashMap<Long, PostWorkspaceFragment>()
+        private val openWindows = ConcurrentHashMap<Long, PostWorkspaceFragment>()
 
         /**
-         * Opens (or re-focuses) the single viewer window for [postEntityId].
+         * Opens (or re-focuses) the Post window for [postEntityId].
          *
-         * Must be called on the JavaFX application thread. If a viewer for that
-         * post is already showing it is restored from the minimized state,
+         * Must be called on the JavaFX application thread. If a Post window for
+         * that post is already showing it is restored from the minimized state,
          * brought to the front and navigated to [initialIndex]; otherwise
-         * [create] is invoked to build a fresh viewer, which is then shown
+         * [create] is invoked to build a fresh window, which is then shown
          * non-modally so it can be minimized.
          */
         fun openForPost(
             postEntityId: Long,
             initialIndex: Int,
-            startInOverview: Boolean = false,
+            startInPhotos: Boolean = false,
             create: () -> PostWorkspaceFragment
         ) {
-            val existing = openViewers[postEntityId]
+            val existing = openWindows[postEntityId]
             if (existing != null) {
                 val stage = existing.windowGeometry.stage
                 if (stage != null && stage.isShowing) {
                     if (stage.isIconified) stage.isIconified = false
                     stage.toFront()
                     stage.requestFocus()
-                    if (startInOverview) {
-                        existing.showOverview(initialIndex)
+                    if (startInPhotos) {
+                        existing.showPhotos(initialIndex)
                     } else {
                         existing.showViewerAt(initialIndex)
                     }
                     return
                 }
                 // Stale entry (window already gone): drop it and rebuild below.
-                openViewers.remove(postEntityId, existing)
+                openWindows.remove(postEntityId, existing)
             }
-            val viewer = create()
-            openViewers[postEntityId] = viewer
-            viewer.openWindow(owner = null)
+            val window = create()
+            openWindows[postEntityId] = window
+            window.openWindow(owner = null)
         }
 
         /**
-         * Closes every open workspace window. Workspace windows are unowned so
-         * they can be minimized independently, which means they would otherwise
-         * survive the main window and keep the application alive.
+         * Closes every open Post window. Post windows are unowned so they can be
+         * minimized independently, which means they would otherwise survive the
+         * main window and keep the application alive.
          */
         fun closeAll() {
-            openViewers.values.toList().forEach { it.close() }
-            openViewers.clear()
+            openWindows.values.toList().forEach { it.close() }
+            openWindows.clear()
         }
 
         /**
-         * Aggregates the in-memory caches of every open workspace window.
+         * Aggregates the in-memory caches of every open Post window.
          * Must be called on the JavaFX application thread.
          */
         fun cacheStats(): WorkspaceCacheStats {
@@ -1146,8 +1810,8 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
             var decodedBytes = 0L
             var thumbnailCount = 0
             var thumbnailBytes = 0L
-            openViewers.values.forEach { viewer ->
-                val stats = viewer.localCacheStats()
+            openWindows.values.forEach { window ->
+                val stats = window.localCacheStats()
                 windows++
                 decodedFrames += stats.decodedFrames
                 decodedBytes += stats.decodedBytes
@@ -1167,6 +1831,17 @@ class PostWorkspaceFragment : Fragment("Image Viewer") {
 
         private const val MAX_ZOOM = 4.0
         private const val ZOOM_STEP = 1.25
+
+        // Wheel zoom sensitivity (scroll delta -> zoom factor) and the
+        // top/bottom reveal band used for fullscreen chrome.
+        private const val WHEEL_ZOOM_SENSITIVITY = 0.004
+        private const val EDGE_REVEAL = 44.0
+
+        // Hide the status-bar hint text when the window gets too narrow.
+        private const val HINTS_MIN_BAR_WIDTH = 640.0
+        private const val VIEW_HINTS = "← → browse · 0 fit · F11 fullscreen"
+        private const val NATIVE_FULLSCREEN_EXIT_GRACE_NS = 500_000_000L
+        private const val BROWSE_HINTS = "Double-click or Enter opens · +/− tile size · 0 reset · Esc closes"
 
         // No scrollbars: the image is panned by dragging (and via the minimap).
         private const val SCROLLBAR_ALLOWANCE = 0.0

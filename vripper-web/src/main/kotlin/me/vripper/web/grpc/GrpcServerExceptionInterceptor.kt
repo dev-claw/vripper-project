@@ -1,18 +1,19 @@
 package me.vripper.web.grpc
 
-import io.grpc.ForwardingServerCall
-import io.grpc.Metadata
-import io.grpc.ServerCall
-import io.grpc.ServerCallHandler
-import io.grpc.ServerInterceptor
-import io.grpc.Status
+import io.grpc.*
+import me.vripper.endpoint.EndpointFailure
+import me.vripper.endpoint.EndpointFailures
+import me.vripper.endpoint.EndpointGrpc
+import me.vripper.utilities.LoggerDelegate
 
 /**
- * Maps domain exceptions escaping coroutine handlers into meaningful gRPC statuses.
- * gRPC reports uncaught exceptions as UNKNOWN; this keeps callers from treating
- * expected outcomes such as a missing post as a transport/server failure.
+ * Maps failures escaping endpoint handlers into the canonical gRPC status plus
+ * structured `vripper-error-*` trailers. Unexpected exceptions become a sanitised
+ * INTERNAL failure with a correlation id logged server-side.
  */
 class GrpcServerExceptionInterceptor : ServerInterceptor {
+
+    private val log by LoggerDelegate()
 
     override fun <ReqT : Any?, RespT : Any?> interceptCall(
         call: ServerCall<ReqT, RespT>,
@@ -21,7 +22,26 @@ class GrpcServerExceptionInterceptor : ServerInterceptor {
     ): ServerCall.Listener<ReqT> {
         val forwardingCall = object : ForwardingServerCall.SimpleForwardingServerCall<ReqT, RespT>(call) {
             override fun close(status: Status, trailers: Metadata) {
-                super.close(mapServerStatus(status), trailers)
+                if (status.code != Status.Code.UNKNOWN) {
+                    super.close(status, trailers)
+                    return
+                }
+                val cause = status.cause
+                if (cause == null) {
+                    super.close(status, trailers)
+                    return
+                }
+                val failure = EndpointFailures.from(cause)
+                val safeFailure = if (failure is EndpointFailure.Internal) {
+                    val correlationId = failure.correlationId ?: EndpointFailures.newCorrelationId()
+                    log.error("Unhandled endpoint failure [{}]", correlationId, cause)
+                    EndpointFailure.Internal("Internal server error", correlationId)
+                } else {
+                    failure
+                }
+                val mapped = EndpointGrpc.toStatus(safeFailure).withCause(cause)
+                trailers.merge(EndpointGrpc.toMetadata(safeFailure))
+                super.close(mapped, trailers)
             }
         }
         return next.startCall(forwardingCall, headers)
@@ -30,14 +50,6 @@ class GrpcServerExceptionInterceptor : ServerInterceptor {
 
 internal fun mapServerStatus(status: Status): Status {
     if (status.code != Status.Code.UNKNOWN) return status
-    val cause = generateSequence(status.cause) { it.cause }.firstOrNull { cause ->
-        cause is NoSuchElementException || cause is IllegalArgumentException
-    } ?: return status
-    val mapped = when (cause) {
-        is NoSuchElementException -> Status.NOT_FOUND
-        is IllegalArgumentException -> Status.INVALID_ARGUMENT
-        else -> return status
-    }
-    val description = cause.message?.takeIf { it.isNotBlank() } ?: status.description
-    return mapped.withDescription(description).withCause(cause)
+    val cause = status.cause ?: return status
+    return EndpointGrpc.toStatus(EndpointFailures.from(cause)).withCause(cause)
 }

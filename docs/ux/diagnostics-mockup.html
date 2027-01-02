@@ -1,0 +1,2027 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VRipper GUI — Diagnostics window UX mockup</title>
+    <style>
+        :root {
+            --bg: #080c12;
+            --window: #0f141c;
+            --sidebar: #0b1017;
+            --panel: #131a24;
+            --panel-2: #18212d;
+            --hover: #1c2735;
+            --border: #273242;
+            --border-soft: #1d2734;
+            --text: #e7eef7;
+            --text-2: #b3bfce;
+            --muted: #7d8b9d;
+            --accent: #4c8dff;
+            --accent-2: #2f6fe4;
+            --accent-soft: rgba(76, 141, 255, .16);
+            --success: #3fb950;
+            --success-soft: rgba(63, 185, 80, .14);
+            --warning: #d8a642;
+            --warning-soft: rgba(216, 166, 66, .15);
+            --danger: #f06a6a;
+            --danger-soft: rgba(240, 106, 106, .14);
+            --shadow: 0 28px 80px rgba(0, 0, 0, .48);
+            --proto-bg: #0a0e15;
+            --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        html[data-theme="light"] {
+            --bg: #e6ebf2;
+            --window: #f8fafc;
+            --sidebar: #eef2f7;
+            --panel: #ffffff;
+            --panel-2: #f3f6fa;
+            --hover: #edf3fb;
+            --border: #cfd8e4;
+            --border-soft: #e2e8f0;
+            --text: #162131;
+            --text-2: #46566a;
+            --muted: #7a8899;
+            --accent: #2563eb;
+            --accent-2: #1d4ed8;
+            --accent-soft: rgba(37, 99, 235, .10);
+            --success: #188544;
+            --success-soft: rgba(24, 133, 68, .11);
+            --warning: #a56a00;
+            --warning-soft: rgba(165, 106, 0, .12);
+            --danger: #c93535;
+            --danger-soft: rgba(201, 53, 53, .10);
+            --shadow: 0 24px 60px rgba(35, 50, 75, .18);
+            --proto-bg: #dfe6ef;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            background: var(--proto-bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+            transition: background .18s ease, color .18s ease;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .ico {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ico.sm {
+            width: 14px;
+            height: 14px;
+        }
+
+        .ico.xs {
+            width: 12px;
+            height: 12px;
+        }
+
+        /* Reference chrome */
+        .proto-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            min-height: 54px;
+            padding: 8px 18px;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(12px);
+        }
+
+        .proto-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .proto-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+            border-radius: 999px;
+            padding: 3px 8px;
+            white-space: nowrap;
+        }
+
+        .proto-title strong {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .proto-title span {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .proto-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .proto-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--panel-2);
+            color: var(--text-2);
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .proto-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .proto-btn[aria-pressed="true"] {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            margin-left: auto;
+        }
+
+        .view-tab {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .view-tab:hover {
+            color: var(--text);
+        }
+
+        .view-tab[aria-selected="true"] {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+        }
+
+        .stage {
+            padding: 26px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            transition: margin-right .2s ease;
+        }
+
+        .caption {
+            width: min(1400px, 100%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .caption strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .caption .right {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .frame-wrap {
+            width: min(1400px, 100%);
+            position: relative;
+        }
+
+        .app-window {
+            width: 1400px;
+            height: 860px;
+            overflow: hidden;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transform-origin: top left;
+        }
+
+        body[data-view="current"] .proposed-frame,
+        body[data-view="proposed"] .current-frame {
+            display: none;
+        }
+
+        /* Backdrop app + OS window */
+        .desk-board {
+            position: relative;
+            flex: 1;
+            overflow: hidden;
+            background: radial-gradient(800px 460px at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+            linear-gradient(180deg, var(--bg), var(--window));
+        }
+
+        .desk-board::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: .5;
+            background-image: radial-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+            background-size: 22px 22px;
+        }
+
+        .board-note {
+            position: absolute;
+            top: 18px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            z-index: 1;
+        }
+
+        .board-note strong {
+            color: var(--text-2);
+            font-weight: 600;
+        }
+
+        .board-note.right {
+            left: auto;
+            right: 24px;
+        }
+
+        .board-note .pill {
+            border: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 70%, transparent);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            letter-spacing: .03em;
+        }
+
+        .fake-app {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: .32;
+            pointer-events: none;
+        }
+
+        .fake-app-bar {
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .fake-pill {
+            height: 9px;
+            width: 92px;
+            border-radius: 99px;
+            background: var(--border);
+        }
+
+        .fake-pill.short {
+            width: 52px;
+        }
+
+        .fake-body {
+            flex: 1;
+            display: flex;
+        }
+
+        .fake-side {
+            width: 210px;
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+            align-content: start;
+            border-right: 1px solid var(--border-soft);
+            background: var(--sidebar);
+        }
+
+        .fake-side i {
+            display: block;
+            height: 26px;
+            border-radius: 6px;
+            background: var(--border-soft);
+        }
+
+        .fake-main {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .fake-main .row {
+            height: 58px;
+            border-radius: 8px;
+            background: var(--border-soft);
+            margin-bottom: 10px;
+        }
+
+        .fake-main .row.short {
+            width: 42%;
+        }
+
+        .os-window {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 2;
+            background: var(--window);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+        }
+
+        .win-titlebar {
+            height: 36px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            background: color-mix(in srgb, var(--window) 82%, var(--sidebar));
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+        }
+
+        .win-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .win-controls {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            height: 100%;
+        }
+
+        .win-controls span {
+            width: 36px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .win-controls span.close {
+            font-size: 15px;
+        }
+
+        /* Shared components (mirror live controls.css) */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: default;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+
+        .btn.small {
+            height: 28px;
+            padding: 0 9px;
+            font-size: 11.5px;
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: max-content;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+
+        .status-pill .ico {
+            width: 11px;
+            height: 11px;
+            stroke-width: 2.1;
+        }
+
+        .status-pill.accent {
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+        }
+
+        .status-pill.success {
+            color: var(--success);
+            background: var(--success-soft);
+            border-color: color-mix(in srgb, var(--success) 22%, transparent);
+        }
+
+        .status-pill.danger {
+            color: var(--danger);
+            background: var(--danger-soft);
+            border-color: color-mix(in srgb, var(--danger) 22%, transparent);
+        }
+
+        .status-pill.neutral {
+            color: var(--text-2);
+            background: var(--panel-2);
+            border-color: var(--border-soft);
+        }
+
+        .status-pill.warning {
+            color: var(--warning);
+            background: var(--warning-soft);
+            border-color: color-mix(in srgb, var(--warning) 22%, transparent);
+        }
+
+        /* ============================================================
+           CURRENT — v7.6 reconstruction
+           ============================================================ */
+        .cur-diag {
+            width: 900px;
+            height: 680px;
+        }
+
+        .cur-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 14px;
+        }
+
+        .cur-top {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cur-title {
+            margin: 0;
+            margin-right: auto;
+            font-size: 21px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .cur-btn {
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--panel);
+            color: var(--text-2);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-btn .ico {
+            width: 13px;
+            height: 13px;
+        }
+
+        .cur-scroll {
+            flex: 1;
+            min-height: 0;
+            margin-top: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 8px;
+        }
+
+        .cur-pane {
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--panel);
+        }
+
+        .cur-pane-head {
+            height: 30px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            border-bottom: 1px solid var(--border-soft);
+            color: var(--text-2);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .cur-grid {
+            display: grid;
+            grid-template-columns: max-content minmax(0, 1fr);
+            column-gap: 18px;
+            row-gap: 7px;
+            padding: 10px;
+            align-items: start;
+        }
+
+        .cur-grid .k {
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .cur-grid .v {
+            color: var(--text);
+            font-size: 12px;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .cur-grid .v.ok {
+            color: var(--success);
+        }
+
+        .cur-updated {
+            flex: none;
+            padding-top: 8px;
+            color: var(--muted);
+            font-size: 11.5px;
+        }
+
+        /* ============================================================
+           PROPOSED — Diagnostics health & report
+           ============================================================ */
+        .pro-diag {
+            width: 900px;
+            height: 680px;
+        }
+
+        .pro-head {
+            flex: none;
+            padding: 12px 20px 10px;
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 45%, var(--window));
+        }
+
+        .pro-head-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .pro-head-row h1 {
+            margin: 0;
+            font-size: 21px;
+            line-height: 1.15;
+            letter-spacing: -.02em;
+            font-weight: 750;
+        }
+
+        .pro-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-left: auto;
+        }
+
+        .pro-head-actions .btn {
+            height: 30px;
+            padding: 0 10px;
+        }
+
+        .pro-head-actions .sep {
+            width: 1px;
+            height: 20px;
+            background: var(--border);
+            margin: 0 2px;
+        }
+
+        .pro-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .pro-meta .dot {
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .pro-meta .readonly {
+            margin-left: auto;
+        }
+
+        .pro-summary {
+            flex: none;
+            display: grid;
+            grid-template-columns: 1.05fr 1fr 1.25fr 1.25fr;
+            gap: 8px;
+            padding: 10px 20px;
+        }
+
+        .stat {
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            background: var(--panel);
+            padding: 8px 10px 9px;
+            min-width: 0;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 4px;
+            font-size: 13px;
+            font-weight: 650;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-sub {
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 10.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .meter {
+            height: 3px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: var(--panel-2);
+            overflow: hidden;
+        }
+
+        .meter i {
+            display: block;
+            height: 100%;
+            border-radius: 99px;
+            background: var(--accent);
+        }
+
+        .meter i.ok {
+            background: var(--success);
+        }
+
+        .pro-command {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 20px;
+            border-top: 1px solid var(--border-soft);
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel) 55%, var(--window));
+        }
+
+        .search {
+            width: 240px;
+            height: 31px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 10px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--window);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .search .ico {
+            width: 14px;
+            height: 14px;
+        }
+
+        .chips {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+            overflow: hidden;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 27px;
+            padding: 0 9px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .chip .count {
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 600;
+        }
+
+        .chip.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .chip.active .count {
+            color: var(--accent);
+        }
+
+        .pro-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 12px 20px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            position: relative;
+        }
+
+        .pro-scroll::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 22px;
+            pointer-events: none;
+            background: linear-gradient(180deg, transparent, var(--window));
+        }
+
+        .card {
+            flex: none;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--panel);
+            overflow: hidden;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border-soft);
+            background: color-mix(in srgb, var(--panel-2) 55%, transparent);
+        }
+
+        .card-head .ico {
+            width: 14px;
+            height: 14px;
+            color: var(--muted);
+        }
+
+        .card-head h2 {
+            margin: 0;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .01em;
+        }
+
+        .card-head .count {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-left: 2px;
+        }
+
+        .card-head .scope {
+            margin-left: auto;
+        }
+
+        .fields {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .frow {
+            display: grid;
+            grid-template-columns: 160px minmax(0, 1fr) 24px;
+            align-items: center;
+            gap: 10px;
+            min-height: 26px;
+            padding: 3px 10px 3px 12px;
+            border-left: 2px solid transparent;
+        }
+
+        .frow + .frow {
+            border-top: 1px solid color-mix(in srgb, var(--border-soft) 65%, transparent);
+        }
+
+        .frow:hover {
+            background: var(--hover);
+            border-left-color: var(--accent);
+        }
+
+        .frow .k {
+            color: var(--muted);
+            font-size: 11.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .frow .v {
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            color: var(--text);
+            font-size: 12px;
+        }
+
+        .frow .v.mono {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--text-2);
+            overflow-wrap: anywhere;
+        }
+
+        .frow .sub {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .frow .row-action {
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--muted);
+            opacity: 0;
+        }
+
+        .frow:hover .row-action {
+            opacity: 1;
+        }
+
+        .frow .row-action .ico {
+            width: 13px;
+            height: 13px;
+        }
+
+        .frow .row-action:hover {
+            background: var(--panel-2);
+            color: var(--text);
+        }
+
+        .bar-mini {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .bar-mini .meter {
+            flex: 1;
+            max-width: 220px;
+            margin-top: 0;
+        }
+
+        .kbd {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .pro-footer {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 20px;
+            border-top: 1px solid var(--border-soft);
+            background: var(--panel);
+        }
+
+        .auto-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 26px;
+            padding: 0 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 999px;
+            background: var(--panel-2);
+            color: var(--text-2);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .auto-toggle .live {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px var(--success-soft);
+        }
+
+        .pro-footer .hint {
+            color: var(--muted);
+            font-size: 10.5px;
+        }
+
+        .pro-footer .spacer {
+            flex: 1;
+        }
+
+        /* Numbered callouts */
+        .callout {
+            position: absolute;
+            z-index: 15;
+            width: 19px;
+            height: 19px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 750;
+            border: 2px solid var(--window);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+            opacity: 0;
+            transform: scale(.85);
+            transition: opacity .16s ease, transform .16s ease;
+            pointer-events: none;
+        }
+
+        body.notes-open .callout {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .c1 {
+            top: 140px;
+            left: 262px;
+        }
+
+        .c2 {
+            top: 140px;
+            left: 1008px;
+        }
+
+        .c3 {
+            top: 222px;
+            left: 262px;
+        }
+
+        .c4 {
+            top: 288px;
+            left: 1010px;
+        }
+
+        .c5 {
+            top: 640px;
+            left: 1000px;
+        }
+
+        .c6 {
+            top: 744px;
+            left: 262px;
+        }
+
+        /* Notes drawer */
+        .notes {
+            position: fixed;
+            top: 54px;
+            right: 0;
+            bottom: 0;
+            width: 364px;
+            z-index: 40;
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            transform: translateX(102%);
+            transition: transform .2s ease;
+            overflow-y: auto;
+            padding: 18px 18px 40px;
+            box-shadow: -18px 0 44px rgba(0, 0, 0, .22);
+        }
+
+        body.notes-open .notes {
+            transform: translateX(0);
+        }
+
+        body.notes-open .stage {
+            margin-right: 364px;
+        }
+
+        @media (max-width: 1180px) {
+            body.notes-open .stage {
+                margin-right: 0;
+            }
+
+            .notes {
+                width: min(360px, 92vw);
+            }
+        }
+
+        .notes-kicker {
+            color: var(--accent);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .11em;
+            text-transform: uppercase;
+        }
+
+        .notes h3 {
+            margin: 4px 0 4px;
+            font-size: 17px;
+            line-height: 1.25;
+            letter-spacing: -.02em;
+        }
+
+        .notes .lede {
+            margin: 0 0 15px;
+            color: var(--muted);
+            font-size: 11.5px;
+            line-height: 1.55;
+        }
+
+        .verdict {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--warning-soft);
+            color: var(--warning);
+            font-size: 11px;
+            font-weight: 650;
+            margin-bottom: 14px;
+        }
+
+        .note-block {
+            padding-top: 13px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .note-block h4 {
+            margin: 0 0 7px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .note-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+        }
+
+        .note-list li {
+            position: relative;
+            padding-left: 24px;
+            color: var(--text-2);
+            font-size: 11.5px;
+            line-height: 1.5;
+        }
+
+        .note-list li .n {
+            position: absolute;
+            left: 0;
+            top: 1px;
+            width: 16px;
+            height: 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 750;
+        }
+
+        .note-list li .b {
+            position: absolute;
+            left: 5px;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .note-list li b {
+            color: var(--text);
+            font-weight: 650;
+        }
+
+        .note-list li code, .note-callout code {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text-2);
+            background: var(--panel-2);
+            border: 1px solid var(--border-soft);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .note-callout {
+            color: var(--muted);
+            font-size: 10.5px;
+            margin-top: 10px;
+            line-height: 1.5;
+        }
+
+        .anchor-list {
+            display: grid;
+            gap: 6px;
+        }
+
+        .anchor-list div {
+            padding: 6px 8px;
+            border: 1px solid var(--border-soft);
+            border-radius: 6px;
+            background: var(--panel-2);
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .anchor-list code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 9.5px;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .anchor-list span {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1080px) {
+            .proto-tag, .proto-title span:last-child {
+                display: none;
+            }
+
+            .proto-bar {
+                gap: 10px;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .proto-bar {
+                flex-wrap: wrap;
+            }
+
+            .view-tabs {
+                margin-left: 0;
+            }
+
+            .proto-title {
+                flex: 1;
+                min-width: 150px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body data-view="proposed">
+
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 11a8 8 0 1 0-2.4 5.7M20 4v7h-7"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2"/>
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-4-4"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19zM12 9v5M12 17.4v.2"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 11v6M12 7.5v.1"/>
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/>
+        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>
+    </symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24">
+        <rect x="7" y="7" width="10" height="10" rx="2"/>
+        <path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+        <path d="M9 5v14M15 5v14"/>
+    </symbol>
+</svg>
+
+<header class="proto-bar">
+    <div class="proto-title">
+        <span class="proto-tag">UX reference</span>
+        <strong>Diagnostics window</strong>
+        <span>· static HTML/CSS mockup · data is illustrative</span>
+    </div>
+    <div class="view-tabs" role="tablist" aria-label="Design view">
+        <button type="button" class="view-tab" role="tab" id="tabCurrent" data-view-for="current" aria-selected="false"
+                aria-controls="frameCurrent">Current · v7.6
+        </button>
+        <button type="button" class="view-tab" role="tab" id="tabProposed" data-view-for="proposed" aria-selected="true"
+                aria-controls="frameProposed">Proposed
+        </button>
+    </div>
+    <div class="proto-actions">
+        <button type="button" class="proto-btn" id="themeToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-sun"/>
+            </svg>
+            <span>Light</span>
+        </button>
+        <button type="button" class="proto-btn" id="notesToggle" aria-pressed="false">
+            <svg class="ico sm">
+                <use href="#i-info"/>
+            </svg>
+            <span>Notes</span>
+        </button>
+    </div>
+</header>
+
+<main class="stage">
+    <div class="caption">
+        <div><strong>Diagnostics</strong> — modal window opened from the app menu (Diagnostics); same local-session data
+            in both views.
+        </div>
+        <div class="right">Open format: self-contained HTML + CSS + SVG, no dependencies</div>
+    </div>
+
+    <div class="frame-wrap">
+        <!-- ========================================================
+             CURRENT — v7.6 reconstruction
+             ======================================================== -->
+        <section class="app-window current-frame" id="frameCurrent" role="tabpanel" aria-labelledby="tabCurrent"
+                 aria-label="Current Diagnostics window reconstruction">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Current · v7.6 reconstruction</strong><span
+                        class="pill">local session</span></div>
+                <div class="board-note right"><span class="pill">900 × 680 · min 600 × 400</span></div>
+
+                <div class="os-window cur-diag">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Diagnostics</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+                    <div class="cur-body">
+                        <div class="cur-top">
+                            <h2 class="cur-title">System diagnostics</h2>
+                            <span class="cur-btn"><svg class="ico"><use href="#i-refresh"/></svg>Refresh</span>
+                            <span class="cur-btn">Run GC</span>
+                            <span class="cur-btn"><svg class="ico"><use href="#i-copy"/></svg>Copy</span>
+                            <span class="cur-btn"><svg class="ico"><use href="#i-folder"/></svg>Open data folder</span>
+                        </div>
+                        <div class="cur-scroll">
+                            <div class="cur-pane">
+                                <div class="cur-pane-head">Status</div>
+                                <div class="cur-grid">
+                                    <span class="k">Overall</span><span class="v ok">OK</span>
+                                    <span class="k">Session</span><span class="v">Local</span>
+                                    <span class="k">Queue</span><span class="v">2 running • 7 remaining</span>
+                                    <span class="k">User</span><span class="v">marwen</span>
+                                    <span class="k">Open post windows</span><span class="v">2</span>
+                                </div>
+                            </div>
+                            <div class="cur-pane">
+                                <div class="cur-pane-head">Application</div>
+                                <div class="cur-grid">
+                                    <span class="k">Version</span><span class="v">7.7.0</span>
+                                    <span class="k">Application folder</span><span
+                                        class="v">/home/marwen/.vripper</span>
+                                    <span class="k">Database</span><span class="v">/home/marwen/.vripper/vripper.db (1.8 MB)</span>
+                                    <span class="k">Log file</span><span class="v">/home/marwen/.vripper/vripper.log (412 KB)</span>
+                                    <span class="k">Settings</span><span class="v">/home/marwen/.vripper/config.json (2.1 KB)</span>
+                                    <span class="k">Widget settings</span><span class="v">/home/marwen/.vripper/widgets-config.json (1.4 KB)</span>
+                                </div>
+                            </div>
+                            <div class="cur-pane">
+                                <div class="cur-pane-head">Environment</div>
+                                <div class="cur-grid">
+                                    <span class="k">Operating system</span><span class="v">Linux 6.8.0 (amd64)</span>
+                                    <span class="k">Java</span><span class="v">21.0.4 (Eclipse Adoptium)</span>
+                                    <span class="k">JavaFX</span><span class="v">21.0.4</span>
+                                    <span class="k">Uptime</span><span class="v">2h 14m</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="cur-updated">Updated 14:32:08 • refreshing every 2s</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================
+             PROPOSED — Diagnostics health & report
+             ======================================================== -->
+        <section class="app-window proposed-frame" id="frameProposed" role="tabpanel" aria-labelledby="tabProposed"
+                 aria-label="Proposed Diagnostics window">
+            <div class="desk-board">
+                <div class="fake-app" aria-hidden="true">
+                    <div class="fake-app-bar"><span class="fake-pill"></span><span class="fake-pill short"></span></div>
+                    <div class="fake-body">
+                        <div class="fake-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="fake-main">
+                            <div class="row short"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                            <div class="row"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-note"><strong>Proposed · Diagnostics health &amp; report</strong><span class="pill">same 900 × 680 window</span>
+                </div>
+                <div class="board-note right"><span class="pill">resizable · min 680 × 480</span></div>
+
+                <div class="os-window pro-diag">
+                    <div class="win-titlebar">
+                        <div class="win-title"><span>Diagnostics</span></div>
+                        <div class="win-controls" aria-hidden="true"><span>—</span><span>□</span><span
+                                class="close">×</span></div>
+                    </div>
+
+                    <header class="pro-head">
+                        <div class="pro-head-row">
+                            <h1>Diagnostics</h1>
+                            <span class="status-pill success"><svg class="ico"><use
+                                    href="#i-check"/></svg>Healthy</span>
+                            <span class="status-pill neutral">Local session</span>
+                            <div class="pro-head-actions">
+                                <span class="btn primary"><svg class="ico sm"><use
+                                        href="#i-refresh"/></svg>Refresh</span>
+                                <span class="btn"><svg class="ico sm"><use href="#i-copy"/></svg>Copy report</span>
+                                <span class="btn"><svg class="ico sm"><use
+                                        href="#i-folder"/></svg>Open data folder</span>
+                                <span class="sep" aria-hidden="true"></span>
+                                <span class="btn"><svg class="ico sm"><use href="#i-cpu"/></svg>Run GC</span>
+                            </div>
+                        </div>
+                        <div class="pro-meta">
+                            <span>VRipper 7.7.0</span><span class="dot"></span>
+                            <span>Updated 14:32:08</span><span class="dot"></span>
+                            <span>Refreshes every 2s</span>
+                            <span class="readonly">Read-only · safe to share</span>
+                        </div>
+                    </header>
+
+                    <section class="pro-summary" aria-label="Summary">
+                        <div class="stat">
+                            <div class="stat-label">Health</div>
+                            <div class="stat-value" style="color:var(--success)">
+                                <svg class="ico sm">
+                                    <use href="#i-check"/>
+                                </svg>
+                                All checks passed
+                            </div>
+                            <div class="stat-sub">Database and endpoint ready</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Queue</div>
+                            <div class="stat-value">2 running</div>
+                            <div class="stat-sub">7 remaining</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Heap memory</div>
+                            <div class="stat-value">184 MB</div>
+                            <div class="stat-sub">4% of 4.1 GB max</div>
+                            <div class="meter"><i class="ok" style="width:4%"></i></div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Caches</div>
+                            <div class="stat-value">312 MB disk</div>
+                            <div class="stat-sub">86 MB decoded · 24 MB thumbs · 15% of 2.0 GB</div>
+                            <div class="meter"><i style="width:15%"></i></div>
+                        </div>
+                    </section>
+
+                    <div class="pro-command">
+                        <div class="search" role="search">
+                            <svg class="ico">
+                                <use href="#i-search"/>
+                            </svg>
+                            <span>Filter fields…</span></div>
+                        <div class="chips" aria-label="Section filters">
+                            <span class="chip active">All <span class="count">23</span></span>
+                            <span class="chip">Status <span class="count">5</span></span>
+                            <span class="chip">Application <span class="count">6</span></span>
+                            <span class="chip">Environment <span class="count">8</span></span>
+                            <span class="chip">Caches <span class="count">4</span></span>
+                        </div>
+                    </div>
+
+                    <div class="pro-scroll">
+                        <section class="card" aria-label="Status">
+                            <div class="card-head">
+                                <svg class="ico">
+                                    <use href="#i-activity"/>
+                                </svg>
+                                <h2>Status</h2><span class="count">5 fields</span>
+                                <span class="status-pill success scope">Healthy</span>
+                            </div>
+                            <div class="fields">
+                                <div class="frow">
+                                    <span class="k">Overall</span>
+                                    <span class="v"><span class="status-pill success"><svg class="ico"><use
+                                            href="#i-check"/></svg>Healthy</span><span class="sub">Database and endpoint ready</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Overall">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Session</span>
+                                    <span class="v">Local</span>
+                                    <button type="button" class="row-action" aria-label="Copy Session">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Queue</span>
+                                    <span class="v">2 running <span class="sub">• 7 remaining</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Queue">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">User</span>
+                                    <span class="v">marwen</span>
+                                    <button type="button" class="row-action" aria-label="Copy User">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Open post windows</span>
+                                    <span class="v">2</span>
+                                    <button type="button" class="row-action" aria-label="Copy Open post windows">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="card" aria-label="Application">
+                            <div class="card-head">
+                                <svg class="ico">
+                                    <use href="#i-folder"/>
+                                </svg>
+                                <h2>Application</h2><span class="count">6 fields</span>
+                                <span class="status-pill neutral scope">This machine</span>
+                            </div>
+                            <div class="fields">
+                                <div class="frow">
+                                    <span class="k">Version</span>
+                                    <span class="v">7.7.0</span>
+                                    <button type="button" class="row-action" aria-label="Copy Version">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Application folder</span>
+                                    <span class="v mono">/home/marwen/.vripper</span>
+                                    <button type="button" class="row-action" aria-label="Copy Application folder">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Database</span>
+                                    <span class="v"><span class="mono">/home/marwen/.vripper/vripper.db</span><span
+                                            class="status-pill success">Present</span><span
+                                            class="sub">1.8 MB</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Database">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Log file</span>
+                                    <span class="v"><span class="mono">/home/marwen/.vripper/vripper.log</span><span
+                                            class="status-pill success">Present</span><span
+                                            class="sub">412 KB</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Log file">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Settings</span>
+                                    <span class="v"><span class="mono">/home/marwen/.vripper/config.json</span><span
+                                            class="status-pill success">Present</span><span
+                                            class="sub">2.1 KB</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Settings">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Widget settings</span>
+                                    <span class="v"><span
+                                            class="mono">/home/marwen/.vripper/widgets-config.json</span><span
+                                            class="status-pill success">Present</span><span
+                                            class="sub">1.4 KB</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Widget settings">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="card" aria-label="Environment">
+                            <div class="card-head">
+                                <svg class="ico">
+                                    <use href="#i-cpu"/>
+                                </svg>
+                                <h2>Environment</h2><span class="count">8 fields</span>
+                                <span class="status-pill neutral scope">This machine</span>
+                            </div>
+                            <div class="fields">
+                                <div class="frow">
+                                    <span class="k">Operating system</span>
+                                    <span class="v">Linux 6.8.0 <span class="sub">(amd64)</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Operating system">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Java</span>
+                                    <span class="v">21.0.4 <span class="sub">(Eclipse Adoptium)</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Java">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">JavaFX</span>
+                                    <span class="v">21.0.4</span>
+                                    <button type="button" class="row-action" aria-label="Copy JavaFX">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Uptime</span>
+                                    <span class="v">2h 14m</span>
+                                    <button type="button" class="row-action" aria-label="Copy Uptime">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Heap memory</span>
+                                    <span class="v"><span class="bar-mini">184 MB / 512 MB / 4.1 GB<span
+                                            class="meter"><i class="ok" style="width:4%"></i></span></span><span
+                                            class="sub">4%</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Heap memory">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Threads</span>
+                                    <span class="v">42</span>
+                                    <button type="button" class="row-action" aria-label="Copy Threads">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Processors</span>
+                                    <span class="v">12</span>
+                                    <button type="button" class="row-action" aria-label="Copy Processors">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Garbage collections</span>
+                                    <span class="v">14 collections <span class="sub">• 186 ms</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Garbage collections">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="card" aria-label="Caches">
+                            <div class="card-head">
+                                <svg class="ico">
+                                    <use href="#i-database"/>
+                                </svg>
+                                <h2>Caches</h2><span class="count">4 fields</span>
+                                <span class="status-pill neutral scope">This client</span>
+                            </div>
+                            <div class="fields">
+                                <div class="frow">
+                                    <span class="k">Cache folder</span>
+                                    <span class="v mono">/home/marwen/.vripper/cache</span>
+                                    <button type="button" class="row-action" aria-label="Copy Cache folder">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Disk cache</span>
+                                    <span class="v"><span class="bar-mini">1,284 entries · 312 MB / 2.0 GB<span
+                                            class="meter"><i style="width:15%"></i></span></span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Disk cache">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Decoded image cache</span>
+                                    <span class="v">148 frames <span
+                                            class="sub">• 86 MB / 256 MB · 2 windows</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Decoded image cache">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="frow">
+                                    <span class="k">Thumbnails</span>
+                                    <span class="v">412 images <span class="sub">• 24 MB</span></span>
+                                    <button type="button" class="row-action" aria-label="Copy Thumbnails">
+                                        <svg class="ico">
+                                            <use href="#i-copy"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="pro-footer">
+                        <span class="auto-toggle"><span class="live"></span>Auto-refresh · 2s<svg class="ico xs"><use
+                                href="#i-pause"/></svg></span>
+                        <span class="hint">Selection is preserved across refreshes</span>
+                        <span class="spacer"></span>
+                        <span class="hint"><span class="kbd">Esc</span> closes</span>
+                    </footer>
+                </div>
+
+                <span class="callout c1" aria-hidden="true">1</span>
+                <span class="callout c2" aria-hidden="true">2</span>
+                <span class="callout c3" aria-hidden="true">3</span>
+                <span class="callout c4" aria-hidden="true">4</span>
+                <span class="callout c5" aria-hidden="true">5</span>
+                <span class="callout c6" aria-hidden="true">6</span>
+            </div>
+        </section>
+    </div>
+</main>
+
+<aside class="notes" aria-label="UX notes">
+    <div class="notes-kicker">Diagnostics · review</div>
+    <h3>Make health scannable,<br>make the report trustworthy</h3>
+    <p class="lede">Diagnostics is opened when something feels wrong, or when filing a bug report. Today it is a flat,
+        auto-refreshing key/value dump with no health hierarchy, no file-state cues and no per-field copy.</p>
+    <div class="verdict" style="background:var(--success-soft);color:var(--success)">
+        <svg class="ico sm">
+            <use href="#i-check"/>
+        </svg>
+        Proposal · implemented in DiagnosticsFragment.kt
+    </div>
+    <div class="note-block">
+        <h4>What already works</h4>
+        <ul class="note-list">
+            <li><span class="b"></span>Single 900 × 680 resizable window from the app menu, covering local and remote
+                sessions with separate Server / This client sections.
+            </li>
+            <li><span class="b"></span>Real operational data: endpoint state, queue, files with sizes, OS/Java/JavaFX,
+                uptime, threads, heap, processors, GC counts, disk/decoded/thumbnail caches.
+            </li>
+            <li><span class="b"></span>Actions persist: Refresh, Run GC, Copy plain-text report, Open data folder; 2 s
+                auto-refresh while docked.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Current friction</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>Two headings, one job.</b> The OS title says “Diagnostics” and the page
+                repeats “System diagnostics”; a third of the top strip is an ungrouped row of four buttons.
+            </li>
+            <li><span class="n">2</span><b>State is buried in the first grid row.</b> Overall is just green “OK” text
+                inside “Status”; if the database is missing, the reason is inside a long string with no warning
+                treatment.
+            </li>
+            <li><span class="n">3</span><b>Buttons have no hierarchy.</b> Refresh (read), Copy report (portable output),
+                Open folder (navigate) and Run GC (mutates the running JVM) all look identical, with no separator or
+                tooltip on Copy.
+            </li>
+            <li><span class="n">4</span><b>Files are just strings.</b> Paths, sizes and “(missing)” are concatenated in
+                proportional text, wrapping mid-path; missing files are not visually distinct from present ones.
+            </li>
+            <li><span class="n">5</span><b>No search or scoping; every section always expanded.</b> 23 rows (20 in
+                remote) in a single scroll; “Queue: Unavailable” and “User: —” look like real values.
+            </li>
+            <li><span class="n">6</span><b>Refresh &amp; feedback collide.</b> Auto-refresh every 2 s rewrites “Updated
+                …” and overwrites “Diagnostics copied to the clipboard”; there is no way to pause it while selecting or
+                copying a value. Values are not individually copyable.
+            </li>
+        </ul>
+    </div>
+    <div class="note-block">
+        <h4>Proposed direction (shipped)</h4>
+        <ul class="note-list">
+            <li><span class="n">1</span><b>One header + hierarchy.</b> Single “Diagnostics” title with <b>Healthy /
+                Degraded</b> and session pills; Refresh is primary, Copy report / Open data folder secondary, Run GC
+                separated as a JVM action. Same 900 × 680 default, min 680 × 480.
+            </li>
+            <li><span class="n">2</span><b>Summary strip.</b> Four stat tiles (Health, Queue, Heap, Caches) with meters
+                for heap and disk, so the answer to “is anything wrong?” is visible without scrolling.
+            </li>
+            <li><span class="n">3</span><b>Filter bar.</b> Shared 240–280 px search box + counted filter chips (All /
+                Status / Application / Environment / Caches) reusing the shared command-bar, chip and search language.
+            </li>
+            <li><span class="n">4</span><b>Section cards with state.</b> Each shared card has an icon, field count and
+                scope pill (This machine / This client / Server). File rows show a monospace path, a <b>Present /
+                    Missing</b> pill (warning when missing) and the size as muted secondary text.
+            </li>
+            <li><span class="n">5</span><b>Row-level copy + selection.</b> Hovering a field reveals a shared row-action
+                copy icon; the whole value is selectable, and the 3 px accent inset marks hovered rows.
+            </li>
+            <li><span class="n">6</span><b>Pausable auto-refresh + stable feedback.</b> Footer shows a live Auto-refresh
+                · 2s toggle with pause, states that selection survives refreshes, and copy confirmation shows on the
+                action itself instead of replacing the timestamp. Remote mode keeps Server vs This client as separate
+                scoped cards.
+            </li>
+        </ul>
+        <p class="note-callout">Callouts map to the proposed frame. Preserved: every field in
+            <code>LOCAL_SECTIONS</code> / <code>REMOTE_SECTIONS</code>, the 2 s refresh cadence, Copy plain-text report,
+            Open data folder, Run GC, and 900 × 680 window sizing. Missing/degraded states use the shared <code>StatusPill</code>
+            danger/warning tones.</p>
+    </div>
+    <div class="note-block">
+        <h4>Source references</h4>
+        <div class="anchor-list">
+            <div>
+                <code>vripper-gui/src/main/kotlin/me/vripper/gui/components/fragments/DiagnosticsFragment.kt</code><span>Window shell, sections/fields map, 2 s refresh, copy report, Run GC, sizing and remote/local section definitions.</span>
+            </div>
+            <div><code>.../components/views/MenuBarView.kt</code><span>App menu entry opens Diagnostics as a modal window.</span>
+            </div>
+            <div><code>.../components/SearchField.kt</code> · <code>.../components/QuickFilterPills.kt</code><span>Shared <code>tableSearchBox(...)</code> and <code>countedFilterPills(...)</code> for the filter bar.</span>
+            </div>
+            <div><code>.../components/StatusPills.kt</code> · <code>.../components/IconGraphic.kt</code><span>Healthy/Degraded/Present/Missing pills and 14 px row-action copy icons via <code>StatusPill</code> and <code>rowActionIcon(...)</code>.</span>
+            </div>
+            <div><code>.../utils/Typography.kt</code> · <code>typography.css</code><span>Page title, heading, secondary, meta and mono roles; relative <code>em</code> sizing guarded by <code>TypographyTest</code>.</span>
+            </div>
+            <div><code>vripper-gui/src/main/resources/me/vripper/gui/controls.css</code><span>Shared page header, command bar, search, chips, rows and inspector/card classes; add only diagnostics-specific stat/card classes.</span>
+            </div>
+            <div><code>.../utils/WidgetSettings.kt</code> · <code>.../controller/StatusBarController.kt</code> · <code>.../controller/PostController.kt</code><span>Session, connection state, queue and workspace cache data feeding the report.</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<script>
+    (function () {
+        const body = document.body;
+        const html = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeLabel = themeToggle.querySelector('span');
+        const notesToggle = document.getElementById('notesToggle');
+        const tabs = Array.from(document.querySelectorAll('.view-tab'));
+        const DESIGN_WIDTH = 1400, DESIGN_HEIGHT = 860;
+        const frameWrap = document.querySelector('.frame-wrap');
+        const windows = Array.from(document.querySelectorAll('.app-window'));
+
+        function fitFrames() {
+            const available = frameWrap.clientWidth;
+            const scale = Math.min(1, available / DESIGN_WIDTH);
+            windows.forEach(win => {
+                win.style.transform = scale < 0.999 ? 'scale(' + scale + ')' : '';
+                win.style.margin = scale < 0.999 ? '0' : '0 auto';
+            });
+            frameWrap.style.height = scale < 0.999 ? Math.round(DESIGN_HEIGHT * scale) + 'px' : '';
+        }
+
+        window.addEventListener('resize', fitFrames);
+        fitFrames();
+
+        function setView(view, updateHash) {
+            const next = view === 'current' ? 'current' : 'proposed';
+            body.dataset.view = next;
+            tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.viewFor === next)));
+            if (updateHash) history.replaceState(null, '', '#' + next);
+            requestAnimationFrame(fitFrames);
+        }
+
+        tabs.forEach(tab => tab.addEventListener('click', () => setView(tab.dataset.viewFor, true)));
+
+        function syncFromHash() {
+            if (location.hash === '#current') setView('current', false);
+            else if (location.hash === '#proposed') setView('proposed', false);
+        }
+
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+
+        function setTheme(theme) {
+            html.dataset.theme = theme;
+            const light = theme === 'light';
+            themeToggle.setAttribute('aria-pressed', String(light));
+            themeLabel.textContent = light ? 'Dark' : 'Light';
+        }
+
+        themeToggle.addEventListener('click', () => setTheme(html.dataset.theme === 'light' ? 'dark' : 'light'));
+
+        function setNotes(open) {
+            body.classList.toggle('notes-open', open);
+            notesToggle.setAttribute('aria-pressed', String(open));
+            requestAnimationFrame(fitFrames);
+        }
+
+        notesToggle.addEventListener('click', () => setNotes(!body.classList.contains('notes-open')));
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && body.classList.contains('notes-open')) setNotes(false);
+        });
+    })();
+</script>
+</body>
+</html>

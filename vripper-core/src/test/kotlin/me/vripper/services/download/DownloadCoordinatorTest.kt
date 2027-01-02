@@ -1,5 +1,9 @@
 package me.vripper.services.download
 
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import me.vripper.entities.ImageEntity
 import me.vripper.entities.PostEntity
 import me.vripper.entities.Status
@@ -15,28 +19,17 @@ import me.vripper.services.DownloadPersistence
 import me.vripper.services.DownloadSpeedService
 import me.vripper.services.RetryPolicyService
 import me.vripper.services.SettingsService
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onSubscription
-import kotlinx.coroutines.withTimeout
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.lang.Class
+import java.lang.InterruptedException
+import java.lang.Runnable
+import java.lang.System
+import java.lang.Thread
 import java.nio.file.Path
 import java.time.LocalDateTime
-import java.util.concurrent.AbstractExecutorService
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -681,6 +674,8 @@ class DownloadCoordinatorTest {
         override fun flushPersistenceNow() = Unit
 
         override fun findAllPosts(): List<PostEntity> = posts.values.map { it.first }
+
+        override fun findPost(postEntityId: Long): PostEntity? = posts[postEntityId]?.first
 
         override fun findPostAndImagesNotCompleted(postEntityId: Long): Pair<PostEntity, List<ImageEntity>>? {
             findCalls.incrementAndGet()

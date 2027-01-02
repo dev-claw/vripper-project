@@ -9,19 +9,21 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Region
 import me.vripper.gui.fx.addClass
 import me.vripper.gui.fx.onChange
+import me.vripper.gui.fx.tooltip
+import me.vripper.gui.utils.Typography
 
 fun gridTileSizeSelector(property: DoubleProperty, min: Double, max: Double): Region {
     val current = property.get().coerceIn(min, max)
     property.set(current)
     val valueLabel = Label("${current.toInt()} px").apply {
-        addClass(Styles.TEXT_MUTED)
+        addClass(Typography.META, Styles.TEXT_MUTED)
+        minWidth = 42.0
+        alignment = Pos.CENTER_RIGHT
     }
     val slider = Slider(min, max, current).apply {
-        prefWidth = 220.0
+        prefWidth = 150.0
         blockIncrement = 10.0
-        isShowTickMarks = true
-        majorTickUnit = 40.0
-        minorTickCount = 3
+        tooltip("Post tile size in pixels")
     }
     slider.valueProperty().onChange { value ->
         val size = value.toDouble().coerceIn(min, max)

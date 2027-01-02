@@ -7,6 +7,7 @@ import javafx.geometry.Pos
 import javafx.scene.control.Label
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Region
+import me.vripper.gui.utils.Typography
 import org.kordamp.ikonli.Ikon
 import org.kordamp.ikonli.javafx.FontIcon
 
@@ -24,7 +25,7 @@ object EmptyState {
         }
         val label = Label().apply {
             textProperty().bind(message)
-            styleClass.add(Styles.TEXT_MUTED)
+            styleClass.addAll(Typography.SECONDARY, Styles.TEXT_MUTED)
         }
         children.addAll(iconNode, label)
     }

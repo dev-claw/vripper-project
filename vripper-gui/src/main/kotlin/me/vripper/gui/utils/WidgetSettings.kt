@@ -1,11 +1,8 @@
 package me.vripper.gui.utils
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import me.vripper.gui.model.WidgetsViewModel
@@ -53,6 +50,7 @@ object WidgetSettings {
         val host: String = "",
         val port: Int = 30000,
         val passPhrase: String = "",
+        val transport: String = "TLS",
     )
 
     @Serializable
@@ -63,6 +61,8 @@ object WidgetSettings {
         val decodePreloadConcurrency: Int = 1,
         val diskCacheMb: Int = 512,
         val fadeAnimation: Boolean = true,
+        val filmstripVisible: Boolean = true,
+        val wheelBehavior: String = "ZOOM",
         val windowWidth: Double = 800.0,
         val windowHeight: Double = 600.0,
         val windowX: Double = Double.NaN,
@@ -75,7 +75,8 @@ object WidgetSettings {
         val browseLayout: String = "GRID",
         val detailsPanelVisible: Boolean = true,
         val detailsPanelDividerPosition: Double = 0.7,
-        val overviewGridTileSize: Double = 200.0,
+        @SerialName("overviewGridTileSize")
+        val postWindowGridTileSize: Double = 168.0,
         val windowWidth: Double = 900.0,
         val windowHeight: Double = 650.0,
         val windowX: Double = Double.NaN,
@@ -87,7 +88,11 @@ object WidgetSettings {
     data class WidgetsSettings(
         val localSession: Boolean = true,
         val visibleInfoPanel: Boolean = true,
-        val visibleToolbarPanel: Boolean = true,
+        val visibleThreadDetailsPanel: Boolean = true,
+        val visibleSubscriptionDetailsPanel: Boolean = true,
+        val visibleTaskDetailsPanel: Boolean = true,
+        val visibleLogDetailsPanel: Boolean = true,
+        val visibleSidebar: Boolean = true,
         val visibleStatusBarPanel: Boolean = true,
         val darkMode: Boolean = false,
         val theme: String = "CupertinoLight",
@@ -104,6 +109,7 @@ object WidgetSettings {
         val postsViewMode: String = "TABLE",
         val postsGridTileSize: Double = 200.0,
         val postsPreviewPopup: Boolean = true,
+        val postsCondensedRows: Boolean = false,
     )
 
     fun loadSettings(): WidgetsSettings {
@@ -138,7 +144,11 @@ object WidgetSettings {
             WidgetsSettings(
                 localSession = currentSettings.localSession,
                 visibleInfoPanel = currentSettings.visibleInfoPanel,
-                visibleToolbarPanel = currentSettings.visibleToolbarPanel,
+                visibleThreadDetailsPanel = currentSettings.visibleThreadDetailsPanel,
+                visibleSubscriptionDetailsPanel = currentSettings.visibleSubscriptionDetailsPanel,
+                visibleTaskDetailsPanel = currentSettings.visibleTaskDetailsPanel,
+                visibleLogDetailsPanel = currentSettings.visibleLogDetailsPanel,
+                visibleSidebar = currentSettings.visibleSidebar,
                 visibleStatusBarPanel = currentSettings.visibleStatusBarPanel,
                 darkMode = currentSettings.darkMode,
                 theme = currentSettings.theme,
@@ -153,6 +163,7 @@ object WidgetSettings {
                     host = currentSettings.remoteSessionModel.host,
                     port = currentSettings.remoteSessionModel.port,
                     passPhrase = currentSettings.remoteSessionModel.passcode,
+                    transport = currentSettings.remoteSessionModel.transport.setting,
                 ),
                 imageViewerSettings = ImageViewerSettings(
                     decodedCacheMb = currentSettings.imageViewerSettingsModel.decodedCacheMb,
@@ -161,6 +172,8 @@ object WidgetSettings {
                     decodePreloadConcurrency = currentSettings.imageViewerSettingsModel.decodePreloadConcurrency,
                     diskCacheMb = currentSettings.imageViewerSettingsModel.diskCacheMb,
                     fadeAnimation = currentSettings.imageViewerSettingsModel.fadeAnimation,
+                    filmstripVisible = currentSettings.imageViewerSettingsModel.filmstripVisible,
+                    wheelBehavior = currentSettings.imageViewerSettingsModel.wheelBehavior,
                     windowWidth = currentSettings.imageViewerSettingsModel.windowWidth,
                     windowHeight = currentSettings.imageViewerSettingsModel.windowHeight,
                     windowX = currentSettings.imageViewerSettingsModel.windowX,
@@ -171,7 +184,7 @@ object WidgetSettings {
                     browseLayout = currentSettings.workspaceSettingsModel.browseLayout,
                     detailsPanelVisible = currentSettings.workspaceSettingsModel.detailsPanelVisible,
                     detailsPanelDividerPosition = currentSettings.workspaceSettingsModel.detailsPanelDividerPosition,
-                    overviewGridTileSize = currentSettings.workspaceSettingsModel.overviewGridTileSize,
+                    postWindowGridTileSize = currentSettings.workspaceSettingsModel.postWindowGridTileSize,
                     windowWidth = currentSettings.workspaceSettingsModel.windowWidth,
                     windowHeight = currentSettings.workspaceSettingsModel.windowHeight,
                     windowX = currentSettings.workspaceSettingsModel.windowX,
@@ -181,6 +194,7 @@ object WidgetSettings {
                 postsViewMode = currentSettings.postsViewMode,
                 postsGridTileSize = currentSettings.postsGridTileSize,
                 postsPreviewPopup = currentSettings.postsPreviewPopup,
+                postsCondensedRows = currentSettings.postsCondensedRows,
             )
         )
         try {

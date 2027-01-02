@@ -21,6 +21,7 @@ import me.vripper.data.RemoteImageChunk
 import me.vripper.data.Settings
 import me.vripper.data.ThreadPostRef
 import me.vripper.data.ThreadSelection
+import me.vripper.data.VersionInfo
 import me.vripper.data.toDomain
 import me.vripper.data.toProto
 import me.vripper.proto.DownloadRequest
@@ -53,6 +54,7 @@ actual fun createEndpointApi(host: String, port: Int, passPhrase: String): Endpo
         .dispatcher(dispatcher)
         .protocols(listOf(Protocol.H2_PRIOR_KNOWLEDGE))
         .readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor(EndpointAuthInterceptor(passPhrase))
         .addInterceptor(E2eEncryptionInterceptor(passPhrase, createAesGcm()))
         .build()
 
@@ -77,8 +79,13 @@ private class WireEndpointApi(
     private val client: EndpointServiceClient,
     private val httpClient: OkHttpClient,
 ) : EndpointApi {
-    override suspend fun getVersion(): String =
-        client.getVersion().execute(EmptyRequest()).version
+    override suspend fun getVersion(): VersionInfo =
+        client.getVersion().execute(EmptyRequest()).let {
+            VersionInfo(
+                version = it.version,
+                protocolVersion = it.protocolVersion,
+            )
+        }
 
     override suspend fun loggedInUser(): String =
         client.loggedInUser().execute(EmptyRequest()).user

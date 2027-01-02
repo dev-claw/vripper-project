@@ -25,4 +25,10 @@ data class ServerInfo(
     val processors: Int,
     val gcCount: Long,
     val gcTimeMillis: Long,
+    val tlsEnabled: Boolean = false,
+    val tlsCertificateSubject: String = "",
+    val tlsCertificateIssuer: String = "",
+    val tlsCertificateNotAfter: Long = 0L,
+    val tlsCertificateFingerprint: String = "",
+    val tlsCertificateSans: List<String> = emptyList(),
 )

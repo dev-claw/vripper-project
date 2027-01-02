@@ -2,39 +2,43 @@ package me.vripper.gui.components.views
 
 import atlantafx.base.theme.Styles
 import atlantafx.base.theme.Tweaks
+import javafx.beans.binding.Bindings
+import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.ListChangeListener
 import javafx.collections.ObservableList
+import javafx.geometry.Insets
 import javafx.geometry.Pos
+import javafx.geometry.Side
 import javafx.scene.control.*
 import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyEvent
 import javafx.scene.input.MouseButton
 import javafx.scene.input.MouseEvent
+import javafx.scene.layout.StackPane
 import javafx.util.Callback
 import kotlinx.coroutines.*
 import me.vripper.gui.components.PostsPlaceholder
-import me.vripper.gui.components.cells.PreviewTableCell
-import me.vripper.gui.components.cells.ProgressTableCell
-import me.vripper.gui.components.cells.StatusTableCell
+import me.vripper.gui.components.cells.*
 import me.vripper.gui.components.fragments.AddLinksFragment
+import me.vripper.gui.components.iconGraphic
+import me.vripper.gui.components.tableMenuIcon
 import me.vripper.gui.controller.PostsTabController
+import me.vripper.gui.controller.WidgetsController
+import me.vripper.gui.fx.*
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.utils.Preview
-import me.vripper.gui.utils.TableId
-import me.vripper.gui.utils.displayActionState
-import me.vripper.gui.utils.showPostPreviewOnHover
+import me.vripper.gui.utils.*
 import org.kordamp.ikonli.feather.Feather
 import org.kordamp.ikonli.javafx.FontIcon
-import me.vripper.gui.fx.*
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class PostsTableView : View("Posts") {
 
-    override val root = vbox {}
+    override val root = StackPane()
 
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val postsController: PostsTabController by inject()
+    private val widgetsController: WidgetsController by inject()
     private val mainView: MainView by inject()
 
     val tableView: TableView<PostModel>
@@ -45,20 +49,24 @@ class PostsTableView : View("Posts") {
     init {
         with(root) {
             tableView = tableview(postsController.items) {
-                isTableMenuButtonVisible = true
+                isTableMenuButtonVisible = false
                 primaryStage.addEventFilter(KeyEvent.KEY_PRESSED) { event ->
                     if (event.code == KeyCode.DELETE) {
                         if (isCurrentTab() && selectionModel.selectedItems.isNotEmpty() && this.isFocused) {
                             postsController.deleteSelected()
+                            // Match the list/grid handlers: stop the stage-level
+                            // event from reaching other global key handlers.
+                            event.consume()
                         }
                     }
                 }
-                addClass(Styles.DENSE, Tweaks.EDGE_TO_EDGE)
+                addClass(Tweaks.EDGE_TO_EDGE)
+                styleClass.add("vripper-table")
                 selectionModel.selectionMode = SelectionMode.MULTIPLE
                 setRowFactory {
                     val tableRow = TableRow<PostModel>()
                     tableRow.setOnMouseClicked { event ->
-                        if (event.clickCount == 2) tableRow.item?.let { postsController.openOverview(it) }
+                        if (event.clickCount == 2) tableRow.item?.let { postsController.openPostWindow(it) }
                     }
                     tableRow.addEventFilter(MouseEvent.MOUSE_PRESSED) { event ->
                         if (event.button == MouseButton.SECONDARY &&
@@ -79,13 +87,70 @@ class PostsTableView : View("Posts") {
                     action {
                         find<AddLinksFragment>().apply {
                             input.clear()
-                        }.openModal()?.apply {
-                            minWidth = 100.0
-                            minHeight = 100.0
-                        }
+                        }.openModal()
                     }
                 })
-                persistedColumn(TableId.POSTS, "order", "#", PostModel::orderProperty, 100.0) {
+
+                persistedColumn(
+                    TableId.POSTS,
+                    "title",
+                    "TITLE",
+                    defaultWidth = 360.0,
+                    valueFactory = Callback { ReadOnlyObjectWrapper(it.value) },
+                ) {
+                    comparator = Comparator { a, b ->
+                        displayTitle(a).compareTo(displayTitle(b), ignoreCase = true)
+                    }
+                    cellFactory = Callback {
+                        PostsTitleTableCell(
+                            scope = coroutineScope,
+                            preview = preview,
+                            loadPreviews = postsController::findPreviews,
+                            isCondensed = { widgetsController.currentSettings.postsCondensedRows },
+                            isPreviewPopupEnabled = { widgetsController.currentSettings.postsPreviewPopup },
+                        )
+                    }
+                }
+                persistedColumn(TableId.POSTS, "status", "STATUS", PostModel::statusProperty, 135.0) {
+                    cellFactory = Callback { PostsStatusPillCell() }
+                }
+                persistedColumn(
+                    TableId.POSTS,
+                    "progress",
+                    "PROGRESS",
+                    defaultWidth = 210.0,
+                    valueFactory = Callback { cell ->
+                        Bindings.createObjectBinding(
+                            {
+                                PostProgressSnapshot(
+                                    progress = cell.value.progress,
+                                    status = parseStatus(cell.value.status),
+                                    done = cell.value.done,
+                                    total = cell.value.total,
+                                )
+                            },
+                            cell.value.progressProperty,
+                            cell.value.statusProperty,
+                            cell.value.doneProperty,
+                            cell.value.totalProperty,
+                        )
+                    },
+                ) {
+                    cellFactory = Callback { PostsProgressTableCell() }
+                }
+                persistedColumn(TableId.POSTS, "addedOn", "ADDED", PostModel::addedOnProperty, 150.0) {
+                    sortType = TableColumn.SortType.DESCENDING
+                    sortOrder.add(this)
+                    cellFactory = Callback {
+                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
+                    }
+                }
+
+                // Secondary columns stay available from the table menu without
+                // competing with the main scan path on a fresh layout.
+                persistedColumn(
+                    TableId.POSTS, "order", "#", PostModel::orderProperty, 80.0, defaultVisible = false
+                ) {
                     cellFactory = Callback {
                         object : TableCell<PostModel, Number>() {
                             override fun updateItem(item: Number?, empty: Boolean) {
@@ -112,12 +177,15 @@ class PostsTableView : View("Posts") {
                         }
                     }
                 }
-                persistedColumn(TableId.POSTS, "preview", "Preview", PostModel::previewListProperty, 100.0) {
+                persistedColumn(
+                    TableId.POSTS, "preview", "PREVIEW", PostModel::previewListProperty, 100.0, defaultVisible = false
+                ) {
                     cellFactory = Callback {
                         val cell = PreviewTableCell<PostModel, ObservableList<String>>()
                         cell.showPostPreviewOnHover(
                             preview = preview,
                             scope = coroutineScope,
+                            enabledProvider = { widgetsController.currentSettings.postsPreviewPopup },
                             loadPreviews = postsController::findPreviews,
                             postProvider = { cell.tableRow?.item },
                             onPreviewsLoaded = { id, urls ->
@@ -130,104 +198,62 @@ class PostsTableView : View("Posts") {
                         cell
                     }
                 }
-                persistedColumn(TableId.POSTS, "title", "Title", PostModel::titleProperty, 250.0) {
+                persistedColumn(
+                    TableId.POSTS, "prefix", "PREFIX", PostModel::prefixIdProperty, 120.0, defaultVisible = false
+                )
+                persistedColumn(
+                    TableId.POSTS,
+                    "automation",
+                    "AUTOMATION",
+                    PostModel::actionStateProperty,
+                    140.0,
+                    defaultVisible = false
+                ) {
+                    cellFactory = Callback { AutomationStateBadgeCell() }
+                }
+                persistedColumn(
+                    TableId.POSTS, "path", "PATH", PostModel::pathProperty, 250.0, defaultVisible = false
+                ) {
                     cellFactory = Callback {
                         TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
                     }
                 }
-                persistedColumn(TableId.POSTS, "prefix", "Prefix", PostModel::prefixIdProperty, 120.0)
-                persistedColumn(TableId.POSTS, "progress", "Progress", PostModel::progressProperty, 100.0) {
+                persistedColumn(
+                    TableId.POSTS, "total", "TOTAL", PostModel::progressCountProperty, 150.0, defaultVisible = false
+                ) {
                     cellFactory = Callback {
-                        val cell = ProgressTableCell<PostModel>()
-                        cell.alignment = Pos.CENTER
-                        cell.setOnMouseClick {
-                            when (it.button) {
-                                MouseButton.SECONDARY -> {
-                                    this@tableview.requestFocus()
-                                    this@tableview.focusModel.focus(cell.tableRow.index)
-                                    if (!this@tableview.selectionModel.isSelected(cell.tableRow.index)) {
-                                        this@tableview.selectionModel.clearSelection()
-                                        this@tableview.selectionModel.select(cell.tableRow.index)
-                                    }
-                                }
+                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
+                    }
+                }
+                persistedColumn(
+                    TableId.POSTS, "hosts", "HOSTS", PostModel::hostsProperty, 100.0, defaultVisible = false
+                ) {
+                    cellFactory = Callback {
+                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
+                    }
+                }
 
-                                MouseButton.PRIMARY -> {
-                                    if (it.clickCount == 1) {
-                                        this@tableview.requestFocus()
-                                        this@tableview.focusModel.focus(cell.tableRow.index)
-                                        if (it.isControlDown) {
-                                            if (this@tableview.selectionModel.isSelected(cell.tableRow.index)) {
-                                                this@tableview.selectionModel.clearSelection(cell.tableRow.index)
-                                            } else {
-                                                this@tableview.selectionModel.select(cell.tableRow.index)
-                                            }
-                                        } else {
-                                            this@tableview.selectionModel.clearSelection()
-                                            this@tableview.selectionModel.select(cell.tableRow.index)
-                                        }
-                                    }
-                                }
-
-                                else -> {}
-                            }
-                        }
-                        cell as TableCell<PostModel, Number>
-                    }
-                }
-                persistedColumn(TableId.POSTS, "status", "Status", PostModel::statusProperty, 100.0) {
-                    cellFactory = Callback {
-                        StatusTableCell<PostModel>()
-                    }
-                }
-                persistedColumn(TableId.POSTS, "automation", "Automation", PostModel::actionStateProperty, 140.0) {
-                    cellFactory = Callback {
-                        object : TableCell<PostModel, String>() {
-                            override fun updateItem(item: String?, empty: Boolean) {
-                                super.updateItem(item, empty)
-                                text = if (empty) null else item?.displayActionState()
-                                styleClass.removeAll(
-                                    Styles.ACCENT,
-                                    Styles.SUCCESS,
-                                    Styles.DANGER,
-                                    Styles.WARNING,
-                                    Styles.TEXT_MUTED,
-                                )
-                                val style = when (item?.uppercase()) {
-                                    "AWAITING_REVIEW" -> Styles.WARNING
-                                    "READY", "RUNNING" -> Styles.ACCENT
-                                    "DONE" -> Styles.SUCCESS
-                                    "FAILED" -> Styles.DANGER
-                                    else -> Styles.TEXT_MUTED
-                                }
-                                styleClass.add(style)
-                            }
-                        }
-                    }
-                }
-                persistedColumn(TableId.POSTS, "path", "Path", PostModel::pathProperty, 250.0) {
-                    cellFactory = Callback {
-                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
-                    }
-                }
-                persistedColumn(TableId.POSTS, "total", "Total", PostModel::progressCountProperty, 150.0) {
-                    cellFactory = Callback {
-                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
-                    }
-                }
-                persistedColumn(TableId.POSTS, "hosts", "Hosts", PostModel::hostsProperty, 100.0) {
-                    cellFactory = Callback {
-                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
-                    }
-                }
-                persistedColumn(TableId.POSTS, "addedOn", "Added On", PostModel::addedOnProperty, 125.0) {
-                    sortType = TableColumn.SortType.DESCENDING
-                    sortOrder.add(this)
-                    cellFactory = Callback {
-                        TextFieldTableCell<PostModel?, String?>().apply { alignment = Pos.CENTER_LEFT }
-                    }
-                }
             }
         }
+        root.styleClass.add("vripper-table-pane")
+        root.maxWidth = Double.MAX_VALUE
+        root.maxHeight = Double.MAX_VALUE
+        val columnChooser = buildColumnChooser()
+        val tableMenuButton = Button(
+            "",
+            iconGraphic(
+                tableMenuIcon()
+            ),
+        ).apply {
+            contentDisplay = ContentDisplay.GRAPHIC_ONLY
+            styleClass.add("vripper-table-menu")
+            tooltip("Show/hide columns")
+            setOnAction { columnChooser.show(this, Side.BOTTOM, -190.0, 0.0) }
+        }
+        root.children.add(tableMenuButton)
+        StackPane.setAlignment(tableMenuButton, Pos.TOP_RIGHT)
+        StackPane.setMargin(tableMenuButton, Insets(6.0, 8.0, 0.0, 0.0))
+
         postsController.bindSortRequest { tableView.sort() }
         postsController.requestSort()
         tableView.prefHeightProperty().bind(root.heightProperty())
@@ -238,6 +264,30 @@ class PostsTableView : View("Posts") {
         tableView.selectionModel.selectedItems.addListener(ListChangeListener { publishSelection() })
         tableView.selectionModel.selectedItemProperty().onChange { publishSelection() }
         publishSelection()
+        applyRowDensity()
+        widgetsController.currentSettings.postsCondensedRowsProperty.onChange { applyRowDensity() }
+    }
+
+    private fun buildColumnChooser(): ContextMenu {
+        val menu = ContextMenu()
+        AppThemeManager.stylePopup(menu)
+        tableView.columns.filter { it.text.isNotBlank() }.forEach { column ->
+            val item = CheckMenuItem(column.text)
+            item.selectedProperty().bindBidirectional(column.visibleProperty())
+            menu.items.add(item)
+        }
+        return menu
+    }
+
+    private fun applyRowDensity() {
+        val condensed = widgetsController.currentSettings.postsCondensedRows
+        tableView.fixedCellSize = if (condensed) CONDENSED_ROW_HEIGHT else NORMAL_ROW_HEIGHT
+        if (condensed) {
+            if (!tableView.styleClass.contains(Styles.DENSE)) tableView.styleClass.add(Styles.DENSE)
+        } else {
+            tableView.styleClass.remove(Styles.DENSE)
+        }
+        tableView.refresh()
     }
 
     fun syncSelectionFromController(requestFocus: Boolean = true) {
@@ -275,6 +325,21 @@ class PostsTableView : View("Posts") {
         }
     }
 
+    fun clearSelection() {
+        syncingSelection = true
+        try {
+            tableView.selectionModel.clearSelection()
+            postsController.setSelection(emptyList(), null)
+        } finally {
+            syncingSelection = false
+        }
+    }
+
+    /** Hides/cancels the open preview when popups are turned off. */
+    fun setPreviewPopupEnabled(enabled: Boolean) {
+        if (!enabled) preview.cleanup()
+    }
+
     private fun publishSelection() {
         if (syncingSelection || !root.isVisible) return
         val selected = tableView.selectionModel.selectedItems.toList()
@@ -282,5 +347,13 @@ class PostsTableView : View("Posts") {
         postsController.setSelection(selected, active)
     }
 
-    private fun isCurrentTab(): Boolean = mainView.root.selectionModel.selectedItem.id == "download-tab"
+    private fun displayTitle(post: PostModel?): String =
+        post?.title?.ifBlank { post.folderName.ifBlank { "Post ${post.vgPostId}" } }.orEmpty()
+
+    private fun isCurrentTab(): Boolean = mainView.isActive("download-tab")
+
+    private companion object {
+        const val NORMAL_ROW_HEIGHT = 70.0
+        const val CONDENSED_ROW_HEIGHT = 44.0
+    }
 }

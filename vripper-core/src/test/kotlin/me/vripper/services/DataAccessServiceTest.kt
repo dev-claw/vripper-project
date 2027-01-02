@@ -410,7 +410,9 @@ class DataAccessServiceTest {
         assertEquals(5, data.findImageByIdAsync(image.id).orElseThrow().downloaded)
 
         val missingError = runCatching { data.findPostByEntityIdAsync(99_999L) }.exceptionOrNull()
-        assertTrue(missingError is NoSuchElementException)
+        assertTrue(missingError is me.vripper.exception.NotFoundException)
+        assertEquals("post", (missingError as me.vripper.exception.NotFoundException).resource)
+        assertEquals("99999", missingError.id)
 
         data.shutdown()
         data.shutdown()

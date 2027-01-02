@@ -1,6 +1,7 @@
 package me.vripper.gui.utils
 
 import kotlinx.coroutines.runBlocking
+import me.vripper.endpoint.getOrNull
 import me.vripper.services.IAppEndpointService
 import me.vripper.utilities.ApplicationProperties.VRIPPER_DIR
 import me.vripper.utilities.LoggerDelegate
@@ -75,12 +76,12 @@ object Watcher : KoinComponent {
                         val service =
                             if (WidgetSettings.loadSettings().localSession) localAppEndpointService
                             else remoteAppEndpointService
-                        val host = GuiErrorReporter.call("watcher.settings") {
-                            service.getSettings().viperSettings.host
+                        val host = EndpointGateway.call("watcher.settings", service = service) {
+                            getSettings().viperSettings.host
                         }.getOrNull()
                         if (host != null) {
-                            GuiErrorReporter.call("watcher.scan") {
-                                service.scanLinks("$host/threads/${it.context()}")
+                            EndpointGateway.command("watcher.scan", service = service) {
+                                scanLinks("$host/threads/${it.context()}")
                             }
                         }
                         path.resolve(it.context().toString()).deleteIfExists()

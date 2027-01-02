@@ -3,11 +3,7 @@ package me.vripper.gui.fx
 import javafx.beans.value.ObservableValue
 import javafx.event.EventTarget
 import javafx.scene.Node
-import javafx.scene.control.CheckMenuItem
-import javafx.scene.control.Menu
-import javafx.scene.control.MenuBar
-import javafx.scene.control.MenuItem
-import javafx.scene.control.SeparatorMenuItem
+import javafx.scene.control.*
 import javafx.scene.input.KeyCombination
 
 fun EventTarget.menubar(op: MenuBar.() -> Unit = {}): MenuBar = attachTo(this, MenuBar(), op)
@@ -17,6 +13,13 @@ fun MenuBar.menu(name: String, op: Menu.() -> Unit = {}): Menu {
     menus.add(menu)
     op(menu)
     return menu
+}
+
+fun Menu.menu(name: String, op: Menu.() -> Unit = {}): Menu {
+    val submenu = Menu(name)
+    items.add(submenu)
+    op(submenu)
+    return submenu
 }
 
 fun Menu.item(
@@ -37,6 +40,20 @@ fun Menu.separator(): SeparatorMenuItem {
     val separator = SeparatorMenuItem()
     items.add(separator)
     return separator
+}
+
+fun Menu.radiomenuitem(
+    name: String,
+    toggleGroup: ToggleGroup? = null,
+    keyCombination: KeyCombination? = null,
+    op: RadioMenuItem.() -> Unit = {},
+): RadioMenuItem {
+    val menuItem = RadioMenuItem(name)
+    if (toggleGroup != null) menuItem.toggleGroup = toggleGroup
+    if (keyCombination != null) menuItem.accelerator = keyCombination
+    items.add(menuItem)
+    op(menuItem)
+    return menuItem
 }
 
 fun Menu.checkmenuitem(

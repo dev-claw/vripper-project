@@ -7,16 +7,18 @@ import javafx.collections.FXCollections
 import javafx.collections.ObservableList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filter
+import me.vripper.endpoint.EndpointResult
 import me.vripper.entities.Status
 import me.vripper.gui.controller.ImageController
 import me.vripper.gui.controller.PostController
+import me.vripper.gui.fx.runLater
 import me.vripper.gui.model.ImageModel
 import me.vripper.gui.model.PostModel
-import me.vripper.gui.fx.runLater
 import me.vripper.model.Post
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Shared state for a single post workspace: the post itself and its images,
+ * Shared state for a single Post window: the post itself and its images,
  * kept live-updated from the endpoint. Owned by the workspace fragment; all
  * mutation of the observable models happens on the FX thread.
  */
@@ -31,8 +33,25 @@ class PostWorkspaceState(
     val selectedIndex = SimpleIntegerProperty(initialIndex.coerceAtLeast(0))
     val postModel: ObjectProperty<PostModel> = SimpleObjectProperty()
 
+    private val imagesById = ConcurrentHashMap<Long, ImageModel>()
+    private val imageListeners = mutableListOf<(ImageModel) -> Unit>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = mutableListOf<Job>()
+
+    fun imageById(id: Long): ImageModel? = imagesById[id]
+
+    /** Registers a callback invoked on the FX thread after a model is loaded or updated. */
+    fun addImageListener(listener: (ImageModel) -> Unit) {
+        if (listener !in imageListeners) imageListeners += listener
+    }
+
+    fun removeImageListener(listener: (ImageModel) -> Unit) {
+        imageListeners -= listener
+    }
+
+    private fun notifyImageUpdated(model: ImageModel) {
+        imageListeners.toList().forEach { it(model) }
+    }
 
     fun start() {
         var pendingPostUpdate: Post? = null
@@ -51,22 +70,28 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            val list = imageController.findImages(postEntityId)
+            val result = imageController.findImages(postEntityId)
+            if (result is EndpointResult.Failure) return@launch
+            val list = (result as EndpointResult.Success).value
             runLater {
+                imagesById.clear()
+                list.forEach { imagesById[it.id] = it }
                 images.setAll(list)
                 selectedIndex.set(selectedIndex.get().coerceIn(0, (images.size - 1).coerceAtLeast(0)))
+                list.forEach(::notifyImageUpdated)
             }
         }
 
         jobs += scope.launch {
             imageController.onUpdateImages(postEntityId).collect { image ->
                 runLater {
-                    val model = images.find { it.id == image.id } ?: return@runLater
+                    val model = imagesById[image.id] ?: return@runLater
                     model.size = image.size
                     model.status = image.status.name
                     model.filename = image.filename
                     model.downloaded = image.downloaded
                     model.progress = imageController.progress(image.size, image.downloaded)
+                    notifyImageUpdated(model)
                 }
             }
         }
@@ -76,7 +101,9 @@ class PostWorkspaceState(
                 runLater {
                     images.forEach { model ->
                         if (model.status != Status.FINISHED.name) {
+                            val previous = model.status
                             model.status = Status.STOPPED.name
+                            if (model.status != previous) notifyImageUpdated(model)
                         }
                     }
                 }
@@ -84,7 +111,7 @@ class PostWorkspaceState(
         }
 
         jobs += scope.launch {
-            val model = postController.find(postEntityId)
+            val model = runCatching { postController.find(postEntityId) }.getOrNull()
             runLater {
                 // A live update may have installed a fresher model already.
                 if (model != null && postModel.get() == null) {
@@ -151,6 +178,7 @@ class PostWorkspaceState(
     fun stop() {
         jobs.forEach { it.cancel() }
         jobs.clear()
+        imageListeners.clear()
         scope.cancel()
     }
 }
