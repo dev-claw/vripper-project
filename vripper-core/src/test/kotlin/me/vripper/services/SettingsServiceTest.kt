@@ -129,6 +129,32 @@ class SettingsServiceTest {
     }
 
     @Test
+    fun `restore only resets the download folder when it is missing`() {
+        val downloads = Files.createDirectory(tempDir.resolve("downloads"))
+        val saved = SettingsService(EventBus, tempDir)
+        saved.init()
+        saved.newSettings(
+            Settings(
+                downloadSettings = DownloadSettings(downloadPath = downloads.toString(), autoStart = false),
+                viperSettings = ViperSettings(login = true, username = "user", password = "secret"),
+            )
+        )
+        Files.delete(downloads)
+        val expected = saved.settings.copy(
+            downloadSettings = saved.settings.downloadSettings.copy(downloadPath = DownloadSettings().downloadPath)
+        )
+
+        // The second start also covers what the first one wrote back to the file.
+        repeat(2) {
+            val restarted = SettingsService(EventBus, tempDir)
+            restarted.init()
+
+            assertEquals(expected, restarted.settings)
+        }
+        assertFalse(Files.exists(downloads))
+    }
+
+    @Test
     fun `newSettings hashes changed passwords without rehashing and clears credentials when disabled`() {
         val service = SettingsService(EventBus, tempDir)
         val received = CopyOnWriteArrayList<Settings>()

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.vripper.event.EventBus
 import me.vripper.event.SettingsUpdateEvent
 import me.vripper.exception.ValidationException
+import me.vripper.model.DownloadSettings
 import me.vripper.model.ProxyType
 import me.vripper.model.Settings
 import me.vripper.model.TriggerAction
@@ -143,6 +144,14 @@ class SettingsService(
         if (!proxies.contains(settings.viperSettings.host)) {
             val viperSetting = settings.viperSettings.copy(host = "https://vipergirls.to")
             settings = settings.copy(viperSettings = viperSetting)
+        }
+        val downloadPath = settings.downloadSettings.downloadPath
+        if (!runCatching { Files.isDirectory(Path.of(downloadPath)) }.getOrDefault(false)) {
+            // For example an unplugged drive. Only the folder is reset, not every other setting.
+            log.error("Download folder $downloadPath is not available, using the default folder")
+            settings = settings.copy(
+                downloadSettings = settings.downloadSettings.copy(downloadPath = DownloadSettings().downloadPath)
+            )
         }
         try {
             check(settings)
