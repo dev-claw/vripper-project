@@ -17,6 +17,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -32,6 +33,8 @@ import {
 } from '../domain/settings.model';
 import { ApplicationEndpointService } from '../services/application-endpoint.service';
 
+const DEFAULT_LIKES_PERCENTAGE = 50;
+
 @Component({
   selector: 'app-settings',
   imports: [
@@ -42,6 +45,7 @@ import { ApplicationEndpointService } from '../services/application-endpoint.ser
     MatIconModule,
     MatInputModule,
     MatOptionModule,
+    MatRadioModule,
     MatSelectModule,
     MatTabsModule,
     MatTooltipModule,
@@ -66,6 +70,7 @@ export class SettingsComponent {
     username: new FormControl(''),
     password: new FormControl(''),
     thanks: new FormControl(false),
+    thanksThreshold: new FormControl(DEFAULT_LIKES_PERCENTAGE),
     host: new FormControl(''),
     requestLimit: new FormControl(2),
     fetchMetadata: new FormControl(false),
@@ -73,6 +78,9 @@ export class SettingsComponent {
     watchThreads: new FormControl(false),
     watchIntervalMinutes: new FormControl(15),
   });
+
+  /** Saved as `thanks` plus `thanksThreshold`, where 0 means no minimum. */
+  readonly likes = new FormControl<'YES' | 'NO' | 'IF_AT_LEAST'>('NO');
 
   readonly downloadSettingsForm = new FormGroup({
     downloadPath: new FormControl(''),
@@ -125,7 +133,16 @@ export class SettingsComponent {
   });
 
   constructor() {
-    this.viperGirlsSettingsForm.reset(this.data.viperSettings);
+    const { thanks, thanksThreshold } = this.data.viperSettings;
+    this.viperGirlsSettingsForm.reset({
+      ...this.data.viperSettings,
+      thanksThreshold: thanksThreshold || DEFAULT_LIKES_PERCENTAGE,
+    });
+    if (thanks) {
+      this.likes.setValue(thanksThreshold > 0 ? 'IF_AT_LEAST' : 'YES');
+    }
+    this.updateLikesPercentage();
+    this.likes.valueChanges.subscribe(this.updateLikesPercentage);
     this.downloadSettingsForm.reset(this.data.downloadSettings);
     this.connectionSettingsForm.reset(this.data.connectionSettings);
     this.systemSettingsForm.reset(this.data.systemSettings);
@@ -157,6 +174,25 @@ export class SettingsComponent {
       });
   }
 
+  private readonly updateLikesPercentage = () => {
+    const { thanksThreshold } = this.viperGirlsSettingsForm.controls;
+    if (this.likes.value === 'IF_AT_LEAST') {
+      thanksThreshold.enable();
+    } else {
+      thanksThreshold.disable();
+    }
+  };
+
+  private readonly likesThreshold = () => {
+    if (this.likes.value !== 'IF_AT_LEAST') {
+      return 0;
+    }
+    const percentage =
+      this.viperGirlsSettingsForm.controls.thanksThreshold.value ??
+      DEFAULT_LIKES_PERCENTAGE;
+    return Math.min(100, Math.max(1, Math.round(percentage)));
+  };
+
   onProxyTypeChange = (proxyType: ProxyType) => {
     const port = this.connectionSettingsForm.controls.proxyPort.value;
     if (proxyType === 'HTTP' && (port === 1080 || port === 443)) {
@@ -177,6 +213,8 @@ export class SettingsComponent {
       .newSettings({
         viperSettings: {
           ...(this.viperGirlsSettingsForm.value as ViperSettings),
+          thanks: this.likes.value !== 'NO',
+          thanksThreshold: this.likesThreshold(),
         },
         connectionSettings: {
           ...(this.connectionSettingsForm.value as ConnectionSettings),

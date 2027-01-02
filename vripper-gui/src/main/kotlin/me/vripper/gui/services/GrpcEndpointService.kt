@@ -404,6 +404,7 @@ internal class GrpcEndpointService(
             watchSubscriptions = settings.viperSettings.watchSubscriptions,
             watchIntervalMinutes = settings.viperSettings.watchIntervalMinutes,
             watchThreads = settings.viperSettings.watchThreads,
+            thanksThreshold = settings.viperSettings.thanksThreshold,
         ),
         downloadSettings = DownloadSettings(
             downloadPath = settings.downloadSettings.downloadPath,
@@ -478,6 +479,7 @@ internal class GrpcEndpointService(
             watchSubscriptions = this@toProto.viperSettings.watchSubscriptions
             watchIntervalMinutes = this@toProto.viperSettings.watchIntervalMinutes
             watchThreads = this@toProto.viperSettings.watchThreads
+            thanksThreshold = this@toProto.viperSettings.thanksThreshold
             build()
         }
 

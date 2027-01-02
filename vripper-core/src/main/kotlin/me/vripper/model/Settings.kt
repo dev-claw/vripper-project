@@ -42,6 +42,8 @@ data class ViperSettings(
     val watchSubscriptions: Boolean = false,
     val watchIntervalMinutes: Int = 15,
     val watchThreads: Boolean = false,
+    /** Percentage of a post's images that must be downloaded before thanks are sent. 0 sends them right away. */
+    val thanksThreshold: Int = 0,
 )
 
 @Serializable

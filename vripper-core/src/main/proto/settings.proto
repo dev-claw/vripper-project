@@ -12,6 +12,7 @@ message ViperSettings {
   bool watchSubscriptions = 8;
   int32 watchIntervalMinutes = 9;
   bool watchThreads = 10;
+  int32 thanksThreshold = 11;
 }
 
 message DownloadSettings {

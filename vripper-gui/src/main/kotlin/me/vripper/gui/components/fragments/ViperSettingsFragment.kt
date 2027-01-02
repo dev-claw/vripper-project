@@ -2,13 +2,50 @@ package me.vripper.gui.components.fragments
 
 import atlantafx.base.controls.ToggleSwitch
 import javafx.collections.FXCollections
+import javafx.event.EventTarget
+import javafx.scene.control.Label
+import javafx.scene.control.RadioButton
 import javafx.scene.control.Spinner
+import javafx.scene.control.ToggleGroup
 import kotlinx.coroutines.runBlocking
 import me.vripper.endpoint.getOrNull
 import me.vripper.gui.controller.SettingsController
 import me.vripper.gui.model.settings.ViperSettingsModel
 import me.vripper.model.ViperSettings
 import me.vripper.gui.fx.*
+
+private const val DEFAULT_LIKES_PERCENTAGE = 50
+
+/** Shows the thanks switch and its threshold (0 = no minimum) as a single choice. */
+internal fun EventTarget.leaveLikesField(model: ViperSettingsModel) = field("Leave likes") {
+    inputContainer.spacing = 8.0
+    val choices = ToggleGroup()
+    val yes = RadioButton("Yes").apply { toggleGroup = choices }
+    val no = RadioButton("No").apply { toggleGroup = choices }
+    val ifAtLeast = RadioButton("If at least").apply { toggleGroup = choices }
+    choices.selectToggle(
+        when {
+            !model.thanks -> no
+            model.thanksThreshold > 0 -> ifAtLeast
+            else -> yes
+        }
+    )
+    val initial = model.thanksThreshold.takeIf { it > 0 } ?: DEFAULT_LIKES_PERCENTAGE
+    val percentage = Spinner<Int>(1, 100, initial).apply {
+        prefWidth = 90.0
+        isEditable = true
+        atlantafx.base.util.IntegerStringConverter.createFor(this)
+        enableWhen(ifAtLeast.selectedProperty())
+    }
+    listOf(yes, no, ifAtLeast, percentage, Label("% downloaded")).forEach { add(it) }
+
+    fun update() {
+        model.thanks = !no.isSelected
+        model.thanksThreshold = if (ifAtLeast.isSelected) percentage.value else 0
+    }
+    choices.selectedToggleProperty().onChange { update() }
+    percentage.valueProperty().onChange { update() }
+}
 
 class ViperSettingsFragment : Fragment("Viper Settings") {
 
@@ -23,6 +60,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
         viperSettingsModel.username = viperSettings.username
         viperSettingsModel.password = viperSettings.password
         viperSettingsModel.thanks = viperSettings.thanks
+        viperSettingsModel.thanksThreshold = viperSettings.thanksThreshold
         viperSettingsModel.host = viperSettings.host
         viperSettingsModel.requestLimit = viperSettings.requestLimit
         viperSettingsModel.fetchMetadata = viperSettings.fetchMetadata
@@ -66,11 +104,7 @@ class ViperSettingsFragment : Fragment("Viper Settings") {
                         field("Password") {
                             passwordfield(viperSettingsModel.passwordProperty)
                         }
-                        field("Leave likes") {
-                            checkbox {
-                                bind(viperSettingsModel.thanksProperty)
-                            }
-                        }
+                        leaveLikesField(viperSettingsModel)
                     }
                 }
                 fieldset("Watcher", "Background subscription and thread checks") {

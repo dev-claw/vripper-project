@@ -20,6 +20,9 @@ class ViperSettingsModel {
     val thanksProperty = SimpleBooleanProperty()
     var thanks: Boolean by thanksProperty
 
+    val thanksThresholdProperty = SimpleIntegerProperty()
+    var thanksThreshold: Int by thanksThresholdProperty
+
     val hostProperty = SimpleStringProperty()
     var host: String by hostProperty
 

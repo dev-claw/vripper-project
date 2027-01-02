@@ -6,11 +6,20 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import me.vripper.event.EventBus
 import me.vripper.event.VGUserLoginEvent
+import me.vripper.host.DownloadedImage
+import me.vripper.host.Host
+import me.vripper.host.HostRegistry
+import me.vripper.host.ImageMimeType
+import me.vripper.model.DownloadSettings
 import me.vripper.model.Settings
+import me.vripper.model.SystemSettings
 import me.vripper.model.ViperSettings
+import me.vripper.services.download.DownloadService
+import me.vripper.services.download.ImageDownloadRunnable
 import me.vripper.tasks.TaskCategory
 import me.vripper.tasks.TaskStatus
 import org.junit.jupiter.api.AfterAll
@@ -25,7 +34,9 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import java.net.InetSocketAddress
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 class VGAuthServiceTest {
 
@@ -276,6 +287,82 @@ class VGAuthServiceTest {
         assertEquals(1, tasks.size)
         assertEquals(TaskCategory.THANKS, tasks.single().taskCategory)
         assertEquals(TaskStatus.SUCCESS, tasks.single().status)
+    }
+
+    @Test
+    fun `thanks wait until enough of the post has downloaded and count later retries`() = runBlocking {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/login.php") { exchange ->
+                exchange.responseHeaders.add("Set-Cookie", "vg_userid=42; Path=/")
+                exchange.responseHeaders.add("Set-Cookie", "vg_password=secret; Path=/")
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+            }
+            start()
+        }
+        fixture.settingsService.settings = Settings(
+            downloadSettings = DownloadSettings(downloadPath = fixture.workDir.resolve("downloads").toString()),
+            systemSettings = SystemSettings(tempPath = fixture.workDir.resolve("temp").toString()),
+            viperSettings = ViperSettings(
+                login = true,
+                username = "alice",
+                password = "hash",
+                thanks = true,
+                thanksThreshold = 75,
+                host = "http://127.0.0.1:${server!!.address.port}",
+            ),
+        )
+        authService.authenticate(fixture.settingsService.settings)
+        assertTrue(authService.isAuthenticated())
+
+        val workingImages = AtomicInteger(2)
+        val host = object : Host("fake", listOf("example.com"), 1) {
+            override fun resolve(context: ImageDownloadRunnable.Context): Pair<String, String> = error("unused")
+
+            override fun downloadInternal(context: ImageDownloadRunnable.Context): DownloadedImage {
+                check(context.imageEntity.index < workingImages.get()) { "simulated dead image" }
+                val directory = Files.createDirectories(fixture.workDir.resolve("temp"))
+                val file = Files.write(Files.createTempFile(directory, "fake-", ".tmp"), ByteArray(64))
+                context.updateSize(64)
+                context.imageEntity.downloaded = 64
+                return DownloadedImage("image-${context.imageEntity.index}.jpg", file, ImageMimeType.IMAGE_JPEG)
+            }
+        }
+        val downloads = DownloadService(
+            fixture.settingsService,
+            fixture.dataAccessService,
+            RetryPolicyService().apply { maxAttempts = 1 },
+            EventBus,
+            HostRegistry(listOf(host)),
+            authService,
+        )
+        suspend fun downloadUntil(postId: Long, done: Int) {
+            downloads.restartAll(listOf(fixture.dataAccessService.findPostByEntityId(postId)))
+            withTimeout(10_000) {
+                while (fixture.dataAccessService.findPostByEntityId(postId).done != done ||
+                    downloads.getQueueState().progress.let { it.remaining + it.running } != 0
+                ) {
+                    delay(20)
+                }
+            }
+        }
+        try {
+            downloads.init()
+            val post = fixture.savePost(vgPostId = 78, total = 4, imageCount = 4)
+
+            downloadUntil(post.id, done = 2)
+            assertTrue(fixture.taskService.findAll().none { it.taskCategory == TaskCategory.THANKS })
+
+            workingImages.set(3)
+            downloadUntil(post.id, done = 3)
+            assertEquals(1, fixture.taskService.findAll().count { it.taskCategory == TaskCategory.THANKS })
+
+            workingImages.set(4)
+            downloadUntil(post.id, done = 4)
+            assertEquals(1, fixture.taskService.findAll().count { it.taskCategory == TaskCategory.THANKS })
+        } finally {
+            downloads.shutdown()
+        }
     }
 
     companion object {

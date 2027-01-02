@@ -429,13 +429,34 @@ private fun ViperSection(
         TextButton(onClick = { showPassword = !showPassword }) {
             Text(if (showPassword) "Hide password" else "Show password")
         }
-        SettingsSwitch(
-            label = "Thank posts",
-            checked = settings.viper.thanks,
-            onCheckedChange = { value ->
-                update { it.copy(viper = it.viper.copy(thanks = value)) }
-            },
-        )
+        val hasMinimum = settings.viper.thanks && settings.viper.thanksThreshold > 0
+        fun setLikes(thanks: Boolean, threshold: Int) =
+            update { it.copy(viper = it.viper.copy(thanks = thanks, thanksThreshold = threshold)) }
+        Text("Leave likes", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = settings.viper.thanks && !hasMinimum,
+                onClick = { setLikes(true, 0) },
+                label = { Text("Yes") },
+            )
+            FilterChip(
+                selected = !settings.viper.thanks,
+                onClick = { setLikes(false, 0) },
+                label = { Text("No") },
+            )
+            FilterChip(
+                selected = hasMinimum,
+                onClick = { if (!hasMinimum) setLikes(true, 50) },
+                label = { Text("If at least % downloaded") },
+            )
+        }
+        if (hasMinimum) {
+            IntField(
+                label = "% downloaded",
+                value = settings.viper.thanksThreshold,
+                onValueChange = { value -> setLikes(true, value.coerceIn(1, 100)) },
+            )
+        }
         SettingsTextField(
             label = "Preferred host",
             value = settings.viper.host,

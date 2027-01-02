@@ -224,6 +224,7 @@ data class ViperSettings(
     val watchSubscriptions: Boolean = false,
     val watchIntervalMinutes: Int = 15,
     val watchThreads: Boolean = false,
+    val thanksThreshold: Int = 0,
 )
 
 data class DownloadSettings(
@@ -464,6 +465,7 @@ fun ProtoViperSettings.toDomain(): ViperSettings = ViperSettings(
     watchSubscriptions = watchSubscriptions,
     watchIntervalMinutes = watchIntervalMinutes,
     watchThreads = watchThreads,
+    thanksThreshold = thanksThreshold,
 )
 
 fun ProtoDownloadSettings.toDomain(): DownloadSettings = DownloadSettings(
@@ -517,6 +519,7 @@ fun ViperSettings.toProto(): ProtoViperSettings = ProtoViperSettings(
     watchSubscriptions = watchSubscriptions,
     watchIntervalMinutes = watchIntervalMinutes,
     watchThreads = watchThreads,
+    thanksThreshold = thanksThreshold,
 )
 
 fun DownloadSettings.toProto(): ProtoDownloadSettings = ProtoDownloadSettings(
