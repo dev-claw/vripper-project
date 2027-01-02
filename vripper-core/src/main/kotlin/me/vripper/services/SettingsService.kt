@@ -241,6 +241,12 @@ class SettingsService(
             )
         }
 
+        if (settings.viperSettings.thanksThreshold !in 0..100) {
+            throw ValidationException(
+                "Invalid leave likes percentage, values must be in [0,100]"
+            )
+        }
+
         if ((settings.viperSettings.watchSubscriptions || settings.viperSettings.watchThreads) &&
             (settings.viperSettings.watchIntervalMinutes !in 5..1440)
         ) {

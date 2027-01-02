@@ -225,7 +225,8 @@ account** using the username and password entered there.
 When enabled, it allows VRipper to:
 
 - fetch and watch your ViperGirls **Subscriptions**
-- leave likes/thanks on posts when **Leave likes** is enabled
+- leave likes/thanks on posts when **Leave likes** is enabled, optionally only if at least a set percentage
+  of the post's images has downloaded
 - perform other actions that require an authenticated ViperGirls session
 
 When disabled or when the credentials are empty, VRipper works anonymously: public links and Thread Library features

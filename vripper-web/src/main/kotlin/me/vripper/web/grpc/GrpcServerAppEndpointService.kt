@@ -302,6 +302,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
                     watchSubscriptions = request.viperSettings.watchSubscriptions,
                     watchIntervalMinutes = request.viperSettings.watchIntervalMinutes,
                     watchThreads = request.viperSettings.watchThreads,
+                    thanksThreshold = request.viperSettings.thanksThreshold,
                 ), systemSettings = SystemSettings(
                     tempPath = request.systemSettings.tempPath,
                     enableClipboardMonitoring = request.systemSettings.enableClipboardMonitoring,
@@ -440,6 +441,7 @@ class GrpcServerAppEndpointService : EndpointServiceGrpcKt.EndpointServiceCorout
             host = settings.viperSettings.host
             requestLimit = settings.viperSettings.requestLimit
             fetchMetadata = settings.viperSettings.fetchMetadata
+            thanksThreshold = settings.viperSettings.thanksThreshold
             build()
         }
 

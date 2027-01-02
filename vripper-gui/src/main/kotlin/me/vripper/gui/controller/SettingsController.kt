@@ -57,6 +57,7 @@ class SettingsController : Controller() {
                         viperSettingsModel.watchSubscriptions,
                         viperSettingsModel.watchIntervalMinutes,
                         viperSettingsModel.watchThreads,
+                        viperSettingsModel.thanksThreshold,
                     ),
                     systemSettings =
                         SystemSettings(

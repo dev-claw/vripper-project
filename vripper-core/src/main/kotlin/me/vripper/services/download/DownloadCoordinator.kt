@@ -1222,6 +1222,7 @@ internal class DownloadCoordinator(
                     val (updatedPost, finished) = markImageFinished(post, imageState, finalImage)
                     entry.post = updatedPost
                     downloadPersistence.queuePostAndImage(updatedPost.copy(), finished)
+                    leaveThanks(updatedPost)
                 } else {
                     entry.post = addSizeIfUnknown(post, imageState.image.size, finalImage.size)
                     val failed = markImageFailed(imageState, finalImage, Status.ERROR)
@@ -1279,6 +1280,15 @@ internal class DownloadCoordinator(
         return updatedPost to finished
     }
 
+    /** Re-checks the thanks threshold after a post's downloaded count went up. */
+    private fun leaveThanks(post: PostEntity) {
+        try {
+            vgAuthService?.leaveThanks(post)
+        } catch (e: Exception) {
+            log.error("Failed to request thanks for post {}", post.id, e)
+        }
+    }
+
     private fun markImageFailed(
         imageState: ImageState,
         finalImage: ImageEntity,
@@ -1309,6 +1319,7 @@ internal class DownloadCoordinator(
                 val (updatedPost, finished) = markImageFinished(post, imageState, finalImage)
                 entry.post = updatedPost
                 downloadPersistence.queuePostAndImage(updatedPost.copy(), finished)
+                leaveThanks(updatedPost)
             } else {
                 runCatching { downloadPersistence.updateImage(finalImage.copy(status = Status.FINISHED)) }
             }

@@ -119,6 +119,12 @@ class SettingsValidationTest {
         assertValidationError("rate limit") {
             settings(viper = ViperSettings(requestLimit = 6))
         }
+        assertValidationError("likes percentage") {
+            settings(viper = ViperSettings(thanksThreshold = -1))
+        }
+        assertValidationError("likes percentage") {
+            settings(viper = ViperSettings(thanksThreshold = 101))
+        }
         assertValidationError("interval") {
             settings(viper = ViperSettings(watchSubscriptions = true, watchIntervalMinutes = 4))
         }

@@ -243,9 +243,30 @@
                 <input formControlName="password" matInput name="password" type="password" />
               </mat-form-field>
               <div class="settings-inline">
-                <mat-checkbox color="primary" formControlName="thanks" name="thanks">
-                  Leave likes
-                </mat-checkbox>
+                <span id="leave-likes-label">Leave likes</span>
+                <mat-radio-group
+                  aria-labelledby="leave-likes-label"
+                  class="settings-inline"
+                  color="primary"
+                  [formControl]="likes">
+                  <mat-radio-button value="YES">Yes</mat-radio-button>
+                  <mat-radio-button value="NO">No</mat-radio-button>
+                  <mat-radio-button value="IF_AT_LEAST">If at least</mat-radio-button>
+                </mat-radio-group>
+                <mat-form-field
+                  appearance="outline"
+                  class="settings-percentage"
+                  subscriptSizing="dynamic">
+                  <input
+                    aria-label="Minimum percentage downloaded"
+                    formControlName="thanksThreshold"
+                    matInput
+                    max="100"
+                    min="1"
+                    name="thanksThreshold"
+                    type="number" />
+                </mat-form-field>
+                <span>% downloaded</span>
                 <mat-icon matTooltip="Automatically send a like to the poster">
                   info
                 </mat-icon>

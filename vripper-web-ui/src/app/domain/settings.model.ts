@@ -41,6 +41,7 @@ export interface ViperSettings {
   username: string;
   password: string;
   thanks: boolean;
+  thanksThreshold: number;
   host: string;
   requestLimit: number;
   fetchMetadata: boolean;

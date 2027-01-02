@@ -134,8 +134,16 @@ internal class VGAuthService(
         log.info("Successfully logged in as: {}", loggedUser)
     }
 
+    /**
+     * Sends thanks at most once per post, and only once the configured percentage of its
+     * images has been downloaded. Safe to call repeatedly as a post progresses.
+     */
     fun leaveThanks(postEntity: PostEntity) {
         if (!settingsService.settings.viperSettings.login || !authenticated || !settingsService.settings.viperSettings.thanks) {
+            return
+        }
+        val threshold = settingsService.settings.viperSettings.thanksThreshold
+        if (postEntity.done * 100L < postEntity.total.toLong() * threshold) {
             return
         }
         if (!thanksRequested.add(postEntity.id)) {
